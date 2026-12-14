@@ -129,3 +129,13 @@ describe('Narrator', () => {
     expect(narrator.describe([{ kind: 'moved', actor: 'prospector', from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, direction: 'east' }])).toEqual([]);
   });
 });
+
+describe('HUD words', () => {
+  it('describes health in words, as the game does by default', async () => {
+    const { healthInWords } = await import('../../src/lab/hud');
+    expect(healthInWords(6, 6)).toBe('Unhurt');
+    expect(healthInWords(5, 6)).toBe('Bruised');
+    expect(healthInWords(2, 6)).toBe('Badly hurt');
+    expect(healthInWords(0, 6)).toBe('Near collapse');
+  });
+});

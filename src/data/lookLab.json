@@ -23,7 +23,7 @@
   },
   "wallHeights": { "full": 1.0, "half": 0.55, "low": 0.2 },
   "view": {
-    "tilesTall": 15,
+    "tilesTall": 11,
     "perspectiveFov": 35,
     "followPerSecond": 6,
     "fadeAcross": 2,

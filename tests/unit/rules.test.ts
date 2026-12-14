@@ -199,3 +199,14 @@ describe('LabWorld', () => {
     expect(world.sight.canSee({ x: 16, y: 3 })).toBe(true);
   });
 });
+
+describe('LabWorld reach', () => {
+  it('lists the squares one step away that can be walked to or struck', () => {
+    const world = new LabWorld(testLevel, creatures.creatures, 1, 3);
+    // In the room's top-left corner only three squares are in reach.
+    for (let i = 0; i < 6; i++) world.act({ kind: 'step', direction: 'west' });
+    for (let i = 0; i < 4; i++) world.act({ kind: 'step', direction: 'north' });
+    expect(world.prospector).toEqual({ x: 3, y: 2 });
+    expect(world.reach()).toHaveLength(3);
+  });
+});

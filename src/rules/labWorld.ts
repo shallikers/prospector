@@ -147,6 +147,13 @@ export class LabWorld {
     });
   }
 
+  /** The squares the prospector could step to, or strike at, this turn. */
+  reach(): Point[] {
+    return DIRECTIONS.map((direction) => add(this.#prospector, STEP[direction])).filter(
+      (to) => this.monsterAt(to) !== undefined || this.#refusal(this.#prospector, to) === null,
+    );
+  }
+
   /** Why a step from one square to its neighbour is refused, or null if it is allowed. */
   #refusal(from: Point, to: Point): BlockedBy | null {
     const kind = this.map.at(to).kind;

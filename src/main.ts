@@ -1,48 +1,144 @@
 /**
- * A holding page until the look lab arrives.
+ * The look lab: one hand-made test level where Steve settles the look and
+ * the HUD by experiment. This file only connects the parts:
  *
- * It shows a single low-poly gem turning under a light, to prove the build,
- * the hosting and three.js all work end to end.
+ *   input → rules engine (LabWorld) → events → narrator → HUD
+ *                                          └→ renderer (LabView)
+ *   look lab settings → renderer, HUD and lantern, live
  */
-import * as THREE from 'three';
+import creatures from './data/creatures.json';
+import lookLab from './data/lookLab.json';
+import testLevel from './data/testLevel.json';
+import { Input } from './input/input';
+import { Hud, LAB_STATUS } from './lab/hud';
+import { LookLab, Presets, browserStore, paletteFor, type LookChange, type LookSettings } from './lab/lookSettings';
+import { SettingsPanel } from './lab/settingsPanel';
+import { Narrator } from './presentation/narrator';
+import { LabView } from './render/labView';
+import { Stage } from './render/stage';
+import type { LabEvent } from './rules/events';
+import { samePoint, type Point } from './rules/grid';
+import { LabWorld, nextStep, type Command } from './rules/labWorld';
 
+/** The look lab's monsters wander the same way every visit. */
+const LAB_SEED = 1;
+
+const app = document.querySelector<HTMLElement>('#app');
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
-if (!canvas) throw new Error('The page has no #game canvas');
+const panelRoot = document.querySelector<HTMLElement>('#panel');
+const lookButton = document.querySelector<HTMLButtonElement>('#look-button');
+if (!app || !canvas || !panelRoot || !lookButton) throw new Error('The page is missing part of the look lab');
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const look = new LookLab(browserStore('prospector.lookLab.current'));
+const presets = new Presets(browserStore('prospector.lookLab.presets'));
+const world = new LabWorld(testLevel, creatures.creatures, LAB_SEED, look.settings.lanternRadius);
+const narrator = new Narrator(world, creatures.items);
+const stage = new Stage(canvas, look.settings.camera);
+const view = new LabView(stage, world, look.settings);
+const hud = new Hud(app);
+const panel = new SettingsPanel(panelRoot, look, presets);
+const input = new Input(canvas);
 
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
-camera.position.set(0, 0.6, 5);
-
-// A cut gem: a low-poly octahedron with flat faces, so each facet catches the light.
-const gem = new THREE.Mesh(
-  new THREE.OctahedronGeometry(1, 0),
-  new THREE.MeshStandardMaterial({ color: 0x3fd0ff, roughness: 0.15, metalness: 0.1, flatShading: true }),
-);
-gem.scale.set(1, 1.3, 1);
-scene.add(gem);
-
-scene.add(new THREE.AmbientLight(0x6a5acd, 0.6));
-const key = new THREE.PointLight(0xffffff, 40);
-key.position.set(2, 3, 4);
-scene.add(key);
-
-function resize(): void {
-  const width = window.innerWidth;
-  const height = window.innerHeight;
-  renderer.setSize(width, height, false);
-  camera.aspect = width / height;
-  camera.updateProjectionMatrix();
+function applyLook(settings: LookSettings): void {
+  hud.setLayout(settings.hud);
+  hud.setColours(paletteFor(settings).hud);
+  world.setLanternRadius(settings.lanternRadius);
+  view.apply(settings);
 }
-window.addEventListener('resize', resize);
-resize();
+look.changed.connect(applyLook);
+applyLook(look.settings);
+hud.setStatus(LAB_STATUS);
+hud.say(['Welcome to the look lab. Walk with the arrows, the number pad, the Hack keys or a click.']);
 
-renderer.setAnimationLoop((time: number) => {
-  gem.rotation.y = time / 1500;
-  renderer.render(scene, camera);
+function takeTurn(command: Command): LabEvent[] {
+  const events = world.act(command);
+  view.play(events);
+  hud.say(narrator.describe(events));
+  return events;
+}
+
+// Click to move: the walk goes one step at a time, and stops when anything new happens.
+let walk: Point[] = [];
+let walkTimer: number | undefined;
+
+function stopWalking(): void {
+  walk = [];
+  window.clearTimeout(walkTimer);
+}
+
+function walkOn(): void {
+  const direction = nextStep(world.prospector, walk);
+  if (!direction) {
+    stopWalking();
+    return;
+  }
+  walk.shift();
+  const events = takeTurn({ kind: 'step', direction });
+  const surprise = events.some((event) => event.kind !== 'moved' && event.kind !== 'sightChanged' && event.kind !== 'enteredArea');
+  if (surprise || walk.length === 0) stopWalking();
+  else walkTimer = window.setTimeout(walkOn, lookLab.animation.walkStepMs);
+}
+
+input.interrupted.connect(stopWalking);
+input.action.connect((action) => takeTurn(action));
+input.pointerPressed.connect((point) => {
+  const square = stage.rig.pick(point);
+  if (!square) return;
+  // Clicking the prospector waits a turn.
+  if (samePoint(square, world.prospector)) {
+    takeTurn({ kind: 'wait' });
+    return;
+  }
+  const path = world.pathTo(square);
+  if (!path || path.length === 0) return;
+  walk = path;
+  walkOn();
+});
+input.pointerMoved.connect((point) => view.setHover(point ? stage.rig.pick(point) : null));
+
+// The settings panel opens and closes with its button, or the key left of 1.
+panel.toggle(false);
+lookButton.addEventListener('click', () => {
+  panel.toggle();
+  lookButton.blur();
+});
+window.addEventListener('keydown', (event) => {
+  if (event.key === '`' && !(event.target instanceof HTMLInputElement && event.target.type === 'text')) panel.toggle();
 });
 
-// A testing aid: browser tests wait for this before checking the page.
-(window as Window & { prospector?: { ready: boolean } }).prospector = { ready: true };
+let last = performance.now();
+stage.renderer.setAnimationLoop((now: number) => {
+  const delta = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  view.frame(now / 1000, delta);
+});
+
+/** A testing aid: browser tests drive and read the lab through this. */
+interface TestHook {
+  ready: boolean;
+  prospector: () => Point;
+  look: (change: LookChange) => void;
+  settings: () => LookSettings;
+  messages: () => string[];
+  /** Finish every animation at once, and let the camera catch up, so a screenshot shows things at rest. */
+  settle: () => void;
+  /** Where a square is on the page, in pixels, for tests that click it. */
+  screenOf: (square: Point) => { x: number; y: number };
+}
+const hook: TestHook = {
+  ready: true,
+  prospector: () => world.prospector,
+  look: (change) => look.change(change),
+  settings: () => look.settings,
+  messages: () => [...document.querySelectorAll('#messages li')].map((item) => item.textContent ?? ''),
+  settle: () => {
+    view.tweens.finish();
+    view.frame(performance.now() / 1000, 10);
+  },
+  screenOf: (square) => {
+    const point = stage.rig.project(square);
+    const box = canvas.getBoundingClientRect();
+    return { x: box.left + ((point.x + 1) / 2) * box.width, y: box.top + ((1 - point.y) / 2) * box.height };
+  },
+};
+(window as Window & { prospector?: TestHook }).prospector = hook;
