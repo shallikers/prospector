@@ -26,11 +26,10 @@ export const LAB_STATUS: Status = {
 /** Health in words, as the game shows it by default. */
 export function healthInWords(health: number, maxHealth: number): string {
   const share = maxHealth > 0 ? health / maxHealth : 0;
-  if (share >= 1) return 'Unhurt';
-  if (share >= 0.75) return 'Bruised';
-  if (share >= 0.5) return 'Hurt';
-  if (share >= 0.25) return 'Badly hurt';
-  return 'Near collapse';
+  for (const [least, word] of HUD.healthWords) {
+    if (share >= Number(least)) return String(word);
+  }
+  return String(HUD.healthWords.at(-1)?.[1] ?? '');
 }
 
 /**

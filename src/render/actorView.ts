@@ -79,9 +79,11 @@ export class ActorView {
     const step = STEP[direction];
     this.#tweens.add(MOTION.recoilMs, (t) => {
       // The blow lands as the lunge reaches its furthest, so the recoil waits for the first part of the lunge.
-      const k = outAndBack(Math.max(0, (t - 0.3) / 0.7)) * MOTION.recoilDistance;
+      const wait = MOTION.recoilWaitShare;
+      const k = outAndBack(Math.max(0, (t - wait) / (1 - wait))) * MOTION.recoilDistance;
       this.#offset.set(step.x * k, 0, step.y * k);
-      this.#model.scale.set(1 + k * 0.6, 1 - k, 1 + k * 0.6);
+      const squash = k * MOTION.recoilSquash;
+      this.#model.scale.set(1 + squash, 1 - k, 1 + squash);
       this.#apply();
     });
   }

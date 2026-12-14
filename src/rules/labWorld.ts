@@ -143,15 +143,20 @@ export class LabWorld {
     return findPath(this.#prospector, goal, (from, to) => {
       if (!this.sight.knows(to)) return false;
       if (this.#refusal(from, to) !== null) return false;
-      return samePoint(to, goal) || !this.monsterAt(to);
+      return samePoint(to, goal) || !this.#seenMonsterAt(to);
     });
   }
 
   /** The squares the prospector could step to, or strike at, this turn. */
   reach(): Point[] {
     return DIRECTIONS.map((direction) => add(this.#prospector, STEP[direction])).filter(
-      (to) => this.monsterAt(to) !== undefined || this.#refusal(this.#prospector, to) === null,
+      (to) => this.#seenMonsterAt(to) !== undefined || this.#refusal(this.#prospector, to) === null,
     );
+  }
+
+  /** A monster the prospector can see on a square. Unseen monsters must not show through the highlights. */
+  #seenMonsterAt(point: Point): Monster | undefined {
+    return this.sight.canSee(point) ? this.monsterAt(point) : undefined;
   }
 
   /** Why a step from one square to its neighbour is refused, or null if it is allowed. */

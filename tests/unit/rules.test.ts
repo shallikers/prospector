@@ -210,3 +210,23 @@ describe('LabWorld reach', () => {
     expect(world.reach()).toHaveLength(3);
   });
 });
+
+describe('LabWorld keeps unseen monsters secret', () => {
+  it('plans a walk through a remembered square as if an unseen monster there were not', () => {
+    const world = new LabWorld(testLevel, creatures.creatures, 1, 1);
+    // Walk into the corridor and back, so its first squares are remembered but out of view.
+    for (let i = 0; i < 4; i++) world.act({ kind: 'step', direction: 'east' });
+    world.act({ kind: 'step', direction: 'northeast' });
+    world.act({ kind: 'step', direction: 'north' });
+    for (let i = 0; i < 5; i++) world.act({ kind: 'step', direction: 'east' });
+    expect(world.prospector).toEqual({ x: 18, y: 3 });
+    for (let i = 0; i < 6; i++) world.act({ kind: 'step', direction: 'west' });
+    expect(world.prospector).toEqual({ x: 12, y: 3 });
+    expect(world.sight.knowledge({ x: 16, y: 3 })).toBe('remembered');
+    const rat = world.monsters[0];
+    if (!rat) throw new Error('The test level should hold a rat');
+    rat.position = { x: 16, y: 3 };
+    // The only way east is through the rat's square. Seeing no rat, the walk goes straight through.
+    expect(world.pathTo({ x: 17, y: 3 })?.some((p) => p.x === 16 && p.y === 3)).toBe(true);
+  });
+});

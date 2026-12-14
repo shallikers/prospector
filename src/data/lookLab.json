@@ -1,27 +1,74 @@
 {
   "about": "The look lab's starting settings, the limits of each slider, and the numbers that set how movement feels. Every value here can be changed without touching code.",
   "defaults": {
-    "camera": { "view": "tilted", "tilt": 55, "perspective": true },
-    "walls": { "height": "half", "fadeNear": true },
-    "grid": { "gaps": true, "lineStrength": 0.35, "reach": false, "target": true },
-    "light": { "litRoom": 1.0, "corridor": 0.35, "darkRoom": 0.25 },
+    "camera": {
+      "view": "tilted",
+      "tilt": 55,
+      "perspective": true
+    },
+    "walls": {
+      "height": "half",
+      "fadeNear": true
+    },
+    "grid": {
+      "gaps": true,
+      "lineStrength": 0.35,
+      "reach": false,
+      "target": true
+    },
+    "light": {
+      "litRoom": 1.0,
+      "corridor": 0.35,
+      "darkRoom": 0.25
+    },
     "lanternRadius": 3,
-    "memory": { "brightness": 0.3, "colour": 0.15 },
+    "memory": {
+      "brightness": 0.3,
+      "colour": 0.15
+    },
     "palette": "lamplight",
     "hud": "hybrid",
     "letters": false
   },
   "ranges": {
-    "tilt": [30, 70],
-    "litRoom": [0.4, 1.4],
-    "corridor": [0, 0.8],
-    "darkRoom": [0, 0.8],
-    "lanternRadius": [1, 8],
-    "memoryBrightness": [0.05, 0.6],
-    "memoryColour": [0, 1],
-    "lineStrength": [0, 1]
+    "tilt": [
+      30,
+      70
+    ],
+    "litRoom": [
+      0.4,
+      1.4
+    ],
+    "corridor": [
+      0,
+      0.8
+    ],
+    "darkRoom": [
+      0,
+      0.8
+    ],
+    "lanternRadius": [
+      1,
+      8
+    ],
+    "memoryBrightness": [
+      0.05,
+      0.6
+    ],
+    "memoryColour": [
+      0,
+      1
+    ],
+    "lineStrength": [
+      0,
+      1
+    ]
   },
-  "wallHeights": { "full": 1.0, "half": 0.55, "low": 0.2 },
+  "wallHeights": {
+    "full": 1.0,
+    "half": 0.55,
+    "low": 0.2
+  },
   "view": {
     "tilesTall": 11,
     "perspectiveFov": 35,
@@ -30,7 +77,10 @@
     "fadeDepth": 3,
     "fadedOpacity": 0.22
   },
-  "lantern": { "strength": 1.0 },
+  "lantern": {
+    "strength": 1.0,
+    "visibleOverMemory": 1.35
+  },
   "animation": {
     "hopMs": 120,
     "hopHeight": 0.22,
@@ -40,7 +90,15 @@
     "recoilDistance": 0.2,
     "walkStepMs": 140,
     "gemSpinPerSecond": 0.5,
-    "gemGlintEverySeconds": 2.6
+    "gemGlintEverySeconds": 2.6,
+    "recoilWaitShare": 0.3,
+    "recoilSquash": 0.6,
+    "gemFloatHeight": 0.34,
+    "gemBobPerSecond": 2.1,
+    "gemBobHeight": 0.03,
+    "gemPoolOpacity": 0.42,
+    "gemPoolPulse": 0.08,
+    "gemGlintShare": 0.12
   },
   "hud": {
     "messagesKept": 6,
@@ -49,6 +107,29 @@
     "weapon": "a plain pick",
     "armour": "light armour",
     "depth": 1,
-    "deepest": 1
+    "deepest": 1,
+    "healthWords": [
+      [
+        1,
+        "Unhurt"
+      ],
+      [
+        0.75,
+        "Bruised"
+      ],
+      [
+        0.5,
+        "Hurt"
+      ],
+      [
+        0.25,
+        "Badly hurt"
+      ],
+      [
+        0,
+        "Near collapse"
+      ]
+    ],
+    "about_healthWords": "Each pair is the least share of health and the word shown from there up."
   }
 }

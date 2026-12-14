@@ -139,3 +139,13 @@ describe('HUD words', () => {
     expect(healthInWords(0, 6)).toBe('Near collapse');
   });
 });
+
+describe('shading never draws what is in view darker than what is remembered', () => {
+  it('holds at the lantern’s edge, even with dark rooms at nothing and memory at its brightest', () => {
+    const darkFloor = { kind: 'floor', lit: false, area: 'darkRoom' } as const;
+    const harsh = changeLook(DEFAULT_LOOK, { light: { darkRoom: 0, corridor: 0 }, memory: { brightness: 0.6 } });
+    for (let distance = 0; distance <= harsh.lanternRadius + 0.5; distance += 0.25) {
+      expect(shadeFor(darkFloor, 'visible', distance, harsh).brightness).toBeGreaterThan(shadeFor(darkFloor, 'remembered', distance, harsh).brightness);
+    }
+  });
+});

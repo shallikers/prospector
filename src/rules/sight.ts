@@ -1,3 +1,4 @@
+import tuning from '../data/tuning.json';
 import { distance, key, type Point } from './grid';
 import { shadowcast } from './shadowcast';
 import { isOpaque, type TileMap } from './tileMap';
@@ -5,8 +6,6 @@ import { isOpaque, type TileMap } from './tileMap';
 /** How the prospector knows a square: never seen, seen before and remembered, or in view now. */
 export type Knowledge = 'unseen' | 'remembered' | 'visible';
 
-/** Sight is never worked out further than this, however large a lit room is. */
-const SIGHT_LIMIT = 60;
 
 /**
  * What the prospector can see, and what they remember.
@@ -28,13 +27,13 @@ export class Sight {
    * @param lanternRadius How far the lantern lights, in squares.
    */
   update(viewer: Point, lanternRadius: number): void {
-    const inLine = shadowcast(viewer, (point) => isOpaque(this.#map.at(point).kind), SIGHT_LIMIT);
+    const inLine = shadowcast(viewer, (point) => isOpaque(this.#map.at(point).kind), tuning.sight.sightLimit);
     const visible = new Set<string>();
     for (const square of inLine) {
       const [x = 0, y = 0] = square.split(',').map(Number);
       const point = { x, y };
       if (!this.#map.inBounds(point)) continue;
-      if (this.#map.at(point).lit || distance(viewer, point) <= lanternRadius + 0.5) visible.add(square);
+      if (this.#map.at(point).lit || distance(viewer, point) <= lanternRadius + tuning.sight.lanternEdgeSlack) visible.add(square);
     }
     this.#visible = visible;
     for (const square of visible) this.#remembered.add(square);

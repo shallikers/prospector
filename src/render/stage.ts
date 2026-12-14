@@ -121,7 +121,7 @@ export class Stage {
   readonly rig: CameraRig;
 
   constructor(canvas: HTMLCanvasElement, settings: LookSettings['camera']) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+    this.renderer = new WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     // Unexplored squares are black.
     this.scene.background = new Color(0x000000);

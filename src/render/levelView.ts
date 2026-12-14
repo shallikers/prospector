@@ -4,6 +4,7 @@ import {
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
+  Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
   Quaternion,
@@ -39,6 +40,9 @@ interface Feature {
   readonly point: Point;
   readonly object: Group;
   readonly shade: ShadeUniform;
+  /** Doors stand in walls, so they fade with them. */
+  readonly fades: boolean;
+  faded: boolean;
 }
 
 /** What the level view needs to know each time it redraws its light. */
@@ -181,6 +185,11 @@ export class LevelView {
       const shade = shadeAt(feature.point, this.#map.at(feature.point));
       feature.object.visible = shade.brightness > 0;
       setShade(feature.shade, shade);
+      const faded = feature.fades && fading && isInFront(feature.point, prospector);
+      if (faded !== feature.faded) {
+        feature.faded = faded;
+        setSeeThrough(feature.object, faded);
+      }
     }
   }
 
@@ -209,7 +218,7 @@ export class LevelView {
       const shade = makeShadeUniform();
       shadeObject(object, shade);
       this.object.add(object);
-      this.#features.push({ point, object, shade });
+      this.#features.push({ point, object, shade, fades: tile.kind === 'door', faded: false });
     }
   }
 
@@ -218,6 +227,21 @@ export class LevelView {
     const wallTo = (dx: number, dy: number): boolean => this.#map.at({ x: point.x + dx, y: point.y + dy }).kind === 'wall';
     return wallTo(-1, 0) || wallTo(1, 0) ? 'northSouth' : 'eastWest';
   }
+}
+
+/** Draw every part of an object see-through, or solid again. */
+function setSeeThrough(object: Group, seeThrough: boolean): void {
+  object.traverse((child) => {
+    const mesh = child as Mesh;
+    if (!mesh.isMesh) return;
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const material of materials) {
+      material.transparent = seeThrough;
+      material.opacity = seeThrough ? VIEW.fadedOpacity : 1;
+      material.depthWrite = !seeThrough;
+      material.needsUpdate = true;
+    }
+  });
 }
 
 /** Give a geometry an aShade attribute for every copy, starting fully lit. */

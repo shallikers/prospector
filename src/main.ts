@@ -9,7 +9,7 @@
 import creatures from './data/creatures.json';
 import lookLab from './data/lookLab.json';
 import testLevel from './data/testLevel.json';
-import { Input } from './input/input';
+import { Input, type PlayPoint } from './input/input';
 import { Hud, LAB_STATUS } from './lab/hud';
 import { LookLab, Presets, browserStore, paletteFor, type LookChange, type LookSettings } from './lab/lookSettings';
 import { SettingsPanel } from './lab/settingsPanel';
@@ -42,7 +42,8 @@ const input = new Input(canvas);
 function applyLook(settings: LookSettings): void {
   hud.setLayout(settings.hud);
   hud.setColours(paletteFor(settings).hud);
-  world.setLanternRadius(settings.lanternRadius);
+  // A bigger lantern can bring a monster into view, which is worth a message.
+  hud.say(narrator.describe(world.setLanternRadius(settings.lanternRadius)));
   view.apply(settings);
 }
 look.changed.connect(applyLook);
@@ -54,8 +55,10 @@ function takeTurn(command: Command): LabEvent[] {
   const events = world.act(command);
   view.play(events);
   hud.say(narrator.describe(events));
+  turnTaken = true;
   return events;
 }
+let turnTaken = false;
 
 // Click to move: the walk goes one step at a time, and stops when anything new happens.
 let walk: Point[] = [];
@@ -68,7 +71,10 @@ function stopWalking(): void {
 
 function walkOn(): void {
   const direction = nextStep(world.prospector, walk);
-  if (!direction) {
+  const next = walk[0];
+  // A monster that has stepped into the way stops the walk: the player chooses whether to attack it.
+  const blocked = next !== undefined && walk.length > 1 && world.monsterAt(next) !== undefined;
+  if (!direction || blocked) {
     stopWalking();
     return;
   }
@@ -94,7 +100,18 @@ input.pointerPressed.connect((point) => {
   walk = path;
   walkOn();
 });
-input.pointerMoved.connect((point) => view.setHover(point ? stage.rig.pick(point) : null));
+// The target highlight follows the pointer, and is checked again each frame, as the camera glides after the prospector.
+let pointer: PlayPoint | null = null;
+let hovered: Point | null = null;
+input.pointerMoved.connect((point) => {
+  pointer = point;
+});
+function updateHover(force: boolean): void {
+  const square = pointer ? stage.rig.pick(pointer) : null;
+  if (!force && (square === hovered || (square && hovered && samePoint(square, hovered)))) return;
+  hovered = square;
+  view.setHover(square);
+}
 
 // The settings panel opens and closes with its button, or the key left of 1.
 panel.toggle(false);
@@ -102,14 +119,14 @@ lookButton.addEventListener('click', () => {
   panel.toggle();
   lookButton.blur();
 });
-window.addEventListener('keydown', (event) => {
-  if (event.key === '`' && !(event.target instanceof HTMLInputElement && event.target.type === 'text')) panel.toggle();
-});
+input.panelToggled.connect(() => panel.toggle());
 
 let last = performance.now();
 stage.renderer.setAnimationLoop((now: number) => {
   const delta = Math.min(0.1, (now - last) / 1000);
   last = now;
+  updateHover(turnTaken);
+  turnTaken = false;
   view.frame(now / 1000, delta);
 });
 

@@ -34,7 +34,7 @@ export class ItemView {
     if (this.#glint) this.object.add(this.#glint);
     this.#pool = this.#isGem ? colourPool(0xff2f6a) : null;
     if (this.#pool) this.object.add(this.#pool);
-    if (this.#isGem) this.#model.position.y = 0.34;
+    if (this.#isGem) this.#model.position.y = MOTION.gemFloatHeight;
   }
 
   setShade(shade: Shade, inView: boolean): void {
@@ -48,12 +48,14 @@ export class ItemView {
   animate(seconds: number): void {
     if (!this.#isGem) return;
     this.#model.rotation.y = seconds * MOTION.gemSpinPerSecond * Math.PI * 2;
-    this.#model.position.y = 0.34 + Math.sin(seconds * 2.1) * 0.03;
-    if (this.#pool) (this.#pool.material as MeshBasicMaterial).opacity = 0.42 + Math.sin(seconds * 2.1) * 0.08;
+    const bob = Math.sin(seconds * MOTION.gemBobPerSecond);
+    this.#model.position.y = MOTION.gemFloatHeight + bob * MOTION.gemBobHeight;
+    if (this.#pool) (this.#pool.material as MeshBasicMaterial).opacity = MOTION.gemPoolOpacity + bob * MOTION.gemPoolPulse;
     if (!this.#glint) return;
     // A brief star of light once each glint period, only while the gem is in view.
     const cycle = (seconds / MOTION.gemGlintEverySeconds + this.#phase) % 1;
-    const flash = cycle < 0.12 ? Math.sin((cycle / 0.12) * Math.PI) : 0;
+    const window = MOTION.gemGlintShare;
+    const flash = cycle < window ? Math.sin((cycle / window) * Math.PI) : 0;
     this.#glint.visible = this.#lit && flash > 0;
     this.#glint.material.rotation = seconds * 1.5;
     this.#glint.scale.setScalar(0.2 + flash * 0.6);

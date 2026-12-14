@@ -30,7 +30,9 @@ export function shadeFor(tile: Tile, knowledge: Knowledge, distance: number, set
     : tile.area === 'darkRoom'
       ? settings.light.darkRoom
       : settings.light.corridor;
-  return { brightness: Math.max(ambient, lanternLight(distance, settings.lanternRadius)), saturation: 1 };
+  // Whatever is in view is always drawn brighter than what is only remembered, as the requirements fix.
+  const floor = settings.memory.brightness * lookLab.lantern.visibleOverMemory;
+  return { brightness: Math.max(ambient, lanternLight(distance, settings.lanternRadius), floor), saturation: 1 };
 }
 
 /** The lantern's light at a distance: full at the prospector's feet, fading to nothing just past its radius. */

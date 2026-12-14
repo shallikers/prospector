@@ -44,7 +44,14 @@ export function paintWall(geometry: BufferGeometry, palette: Palette): void {
     const colour = normals.getY(i) > 0.5 ? top : side;
     colour.toArray(colours, i * 3);
   }
-  geometry.setAttribute('color', new Float32BufferAttribute(colours, 3));
+  const existing = geometry.getAttribute('color');
+  if (existing && existing.count === normals.count) {
+    // Repaint the colours already on the graphics card rather than leave an old buffer behind.
+    (existing.array as Float32Array).set(colours);
+    existing.needsUpdate = true;
+  } else {
+    geometry.setAttribute('color', new Float32BufferAttribute(colours, 3));
+  }
 }
 
 /** A square outline lying on the floor, for grid lines and highlights. */

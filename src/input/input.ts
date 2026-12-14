@@ -55,10 +55,18 @@ export function actionForKey(event: Pick<KeyboardEvent, 'key' | 'code'>): Action
   return BY_CODE[event.code] ?? BY_KEY[event.key] ?? null;
 }
 
-/** Whether a key press is meant for a text box or other control, not the game. */
+/** The key that opens and closes the look lab's settings panel: the one left of 1. */
+const PANEL_KEY = '`';
+
+/**
+ * Whether a key press is typing into a text box, not meant for the game.
+ * Lists and sliders do not count: the game keeps the arrow keys even when
+ * one of them still has focus.
+ */
 function typingInControl(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName);
+  if (target.isContentEditable || target.tagName === 'TEXTAREA') return true;
+  return target instanceof HTMLInputElement && target.type === 'text';
 }
 
 /**
@@ -74,6 +82,8 @@ export class Input {
   readonly pointerMoved = new Signal<PlayPoint | null>();
   /** The player pressed any key that asks for an action, or clicked: used to stop a walk part way. */
   readonly interrupted = new Signal();
+  /** The player asked to open or close the look lab's settings panel. */
+  readonly panelToggled = new Signal();
 
   readonly #area: HTMLElement;
   readonly #stop = new AbortController();
@@ -84,9 +94,13 @@ export class Input {
     const options = { signal: this.#stop.signal };
     window.addEventListener('keydown', (event) => {
       if (typingInControl(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === PANEL_KEY) {
+        this.panelToggled.emit();
+        return;
+      }
       const action = actionForKey(event);
       if (!action) return;
-      // Stop the arrows scrolling the page.
+      // Stop the arrows scrolling the page, or changing a list or slider that still has focus.
       event.preventDefault();
       this.interrupted.emit();
       this.action.emit(action);

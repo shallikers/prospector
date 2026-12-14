@@ -52,6 +52,7 @@ export const RANGES = Object.fromEntries(
   }),
 ) as Readonly<Record<keyof typeof lookLab.ranges, readonly [number, number]>>;
 export const WALL_HEIGHTS: Readonly<Record<WallHeight, number>> = lookLab.wallHeights;
+if (!(lookLab.defaults.palette in PALETTES)) throw new Error(`The look lab's default palette "${lookLab.defaults.palette}" is not in the palettes data file`);
 export const DEFAULT_LOOK: LookSettings = sanitiseLook(lookLab.defaults);
 
 export function paletteFor(settings: LookSettings): Palette {
