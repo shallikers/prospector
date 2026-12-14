@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#000000" />
+    <title>Prospector</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #07040f; overflow: hidden; }
+      #title { position: fixed; left: 0; right: 0; bottom: 12vh; text-align: center; pointer-events: none;
+        color: #ffc21f; font: 900 6vw/1 system-ui, sans-serif; letter-spacing: 0.25em; text-shadow: 0.05em 0.05em 0 #3a1f72; }
+      #subtitle { position: fixed; left: 0; right: 0; bottom: 7vh; text-align: center; pointer-events: none;
+        color: #b9a7f0; font: 400 1.6vw/1 system-ui, sans-serif; letter-spacing: 0.3em; }
+    </style>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <div id="title">PROSPECTOR</div>
+    <div id="subtitle">THE LOOK LAB IS ON ITS WAY</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
