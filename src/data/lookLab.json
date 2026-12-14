@@ -1,0 +1,54 @@
+{
+  "about": "The look lab's starting settings, the limits of each slider, and the numbers that set how movement feels. Every value here can be changed without touching code.",
+  "defaults": {
+    "camera": { "view": "tilted", "tilt": 55, "perspective": true },
+    "walls": { "height": "half", "fadeNear": true },
+    "grid": { "gaps": true, "lineStrength": 0.35, "reach": false, "target": true },
+    "light": { "litRoom": 1.0, "corridor": 0.35, "darkRoom": 0.25 },
+    "lanternRadius": 3,
+    "memory": { "brightness": 0.3, "colour": 0.15 },
+    "palette": "lamplight",
+    "hud": "hybrid",
+    "letters": false
+  },
+  "ranges": {
+    "tilt": [30, 70],
+    "litRoom": [0.4, 1.4],
+    "corridor": [0, 0.8],
+    "darkRoom": [0, 0.8],
+    "lanternRadius": [1, 8],
+    "memoryBrightness": [0.05, 0.6],
+    "memoryColour": [0, 1],
+    "lineStrength": [0, 1]
+  },
+  "wallHeights": { "full": 1.0, "half": 0.55, "low": 0.2 },
+  "view": {
+    "tilesTall": 15,
+    "perspectiveFov": 35,
+    "followPerSecond": 6,
+    "fadeAcross": 2,
+    "fadeDepth": 3,
+    "fadedOpacity": 0.22
+  },
+  "lantern": { "strength": 1.0 },
+  "animation": {
+    "hopMs": 120,
+    "hopHeight": 0.22,
+    "lungeMs": 200,
+    "lungeReach": 0.4,
+    "recoilMs": 220,
+    "recoilDistance": 0.2,
+    "walkStepMs": 140,
+    "gemSpinPerSecond": 0.5,
+    "gemGlintEverySeconds": 2.6
+  },
+  "hud": {
+    "messagesKept": 6,
+    "health": 5,
+    "maxHealth": 6,
+    "weapon": "a plain pick",
+    "armour": "light armour",
+    "depth": 1,
+    "deepest": 1
+  }
+}
