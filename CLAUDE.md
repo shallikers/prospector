@@ -1,6 +1,6 @@
 # Prospector: Project Instructions
 
-Claude reads this file at the start of every session. It is the working model for the project. Steve approves every change to it.
+Claude reads this file at the start of every session. It is the working model for the project. Steve approves every change to it. A new project in the series starts from this file.
 
 ## Purpose
 
@@ -37,7 +37,7 @@ Prospector principles:
 
 - **Steve** is the product owner. He sets direction and judges the result. Reading code is not part of his role. He judges each change by its summary and by playing the build.
 - **Claude** writes every line: code, shaders, tests and documentation.
-- **The reviewer** is a separate Claude instance that has not seen the work being written. It reviews every pull request against this file.
+- **The reviewer** is a separate Claude instance that has not seen the work being written. It reviews feature and structural pull requests against this file.
 
 Steve judges what the game does. The reviewer and the automated tests judge the code.
 
@@ -78,6 +78,18 @@ Steve does not do GitHub admin. Claude does all of it: issues, branches, pull re
 
 ## Change Flow
 
+**Process by size of change.** Steve is a solo developer, so the process matches the size of the change and does not burn tokens on small things.
+
+| Kind of change | Tests | Review | Paperwork |
+|---|---|---|---|
+| **Preview loop**: trying a look | None. The build only has to compile. | None | None |
+| **Small change**: approved preview values, tuning numbers, docs, small fixes | Unit tests. GitHub runs the light gate. | None | A short summary |
+| **Feature or structural change**: new objects, new rules, architecture | Unit tests, plus browser tests for the part changed | Independent review | The full format below |
+
+**Preview loop.** For visual tweaks, Claude works on a preview branch and publishes a private preview page after each change. There is no issue, pull request or review. Steve looks, comments, and Claude changes it again. Nothing from the preview reaches main until Steve approves the look. The approved result then goes in as one small change.
+
+The steps below are the full flow for a feature or structural change. A small change skips the review and the screenshots.
+
 1. **Issue.** Each piece of work starts as a GitHub issue. Claude writes and files it from what Steve agrees in chat. What Steve agrees in chat sets the priority, so he never has to work in GitHub. Work starts only on work Steve has agreed.
 2. **Branch.** Claude works on a branch, never on main.
 3. **Self-check.** Claude runs the tests and takes screenshots before handing over.
@@ -101,7 +113,9 @@ A pull request is ready to merge only when all of these are true:
 
 Point 5 matters. Do not tidy, rename or improve anything the issue did not ask for. Raise it as a new issue instead.
 
-A point that cannot apply is marked "not applicable" in the pull request, with the reason. Points 2, 4 and 5 always apply.
+A point that cannot apply is marked "not applicable" in the pull request, with the reason. Points 4 and 5 always apply.
+
+Points 2, 3 and 6 apply to feature and structural changes only.
 
 ## Pull Request Format
 
@@ -168,7 +182,7 @@ Test in proportion to the change, so work moves quickly.
 - Run the unit tests after each change. They are fast, so this costs little.
 - While working, run only the browser tests for the part being changed.
 - The light gate runs on every pull request: build, start and a short scripted play.
-- The full cycle runs overnight, and whenever Steve says "run the full test": rules engine tests, scripted runs across many seeds, the reviewer's full pass and debugging. Each problem found becomes an issue.
+- The full cycle runs only when Steve says "run the full test". Nothing runs in the background on a schedule. It covers: rules engine tests, scripted runs across many seeds, the reviewer's full pass and debugging. Each problem found becomes an issue.
 - Every dungeon is built from a seed, so any bug can be replayed exactly. Record the seed in every bug report.
 
 ### Architecture
@@ -190,3 +204,4 @@ Steve thinks in objects and reusable components, and knows Godot's scene tree an
 - Ask one question at a time.
 - When teaching a modern practice, relate it to what a developer of the 1990s and 2000s would know.
 - Propose changes and let Steve approve them. His wording wins.
+- Put every link in the chat as soon as it exists, such as a preview page, an issue, a pull request or the deployed build. Do not hold links back until the end.
