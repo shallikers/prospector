@@ -1,0 +1,249 @@
+import lookLab from '../data/lookLab.json';
+import palettes from '../data/palettes.json';
+import { Signal } from '../core/signal';
+
+export type CameraView = 'topDown' | 'tilted';
+export type WallHeight = 'full' | 'half' | 'low';
+export type HudLayout = 'classic' | 'modern' | 'hybrid';
+
+/** Every choice the look lab's settings panel can make. */
+export interface LookSettings {
+  readonly camera: { readonly view: CameraView; readonly tilt: number; readonly perspective: boolean };
+  readonly walls: { readonly height: WallHeight; readonly fadeNear: boolean };
+  readonly grid: { readonly gaps: boolean; readonly lineStrength: number; readonly reach: boolean; readonly target: boolean };
+  readonly light: { readonly litRoom: number; readonly corridor: number; readonly darkRoom: number };
+  readonly lanternRadius: number;
+  readonly memory: { readonly brightness: number; readonly colour: number };
+  readonly palette: string;
+  readonly hud: HudLayout;
+  readonly letters: boolean;
+}
+
+export interface HudColours {
+  readonly panel: string;
+  readonly text: string;
+  readonly dim: string;
+  readonly accent: string;
+}
+
+export interface Palette {
+  readonly name: string;
+  readonly about: string;
+  readonly floor: string;
+  readonly floorAlt: string;
+  readonly corridor: string;
+  readonly wallTop: string;
+  readonly wallSide: string;
+  readonly door: string;
+  readonly trim: string;
+  readonly lowerFloor: string;
+  readonly grid: string;
+  readonly letter: string;
+  readonly hud: HudColours;
+}
+
+export const PALETTES: Readonly<Record<string, Palette>> = palettes.palettes;
+/** Each slider's lowest and highest value. JSON has no pairs, so each is checked to hold two numbers. */
+export const RANGES = Object.fromEntries(
+  Object.entries(lookLab.ranges).map(([name, range]) => {
+    const [low, high] = range;
+    if (low === undefined || high === undefined) throw new Error(`The look lab range ${name} needs two numbers`);
+    return [name, [low, high] as const];
+  }),
+) as Readonly<Record<keyof typeof lookLab.ranges, readonly [number, number]>>;
+export const WALL_HEIGHTS: Readonly<Record<WallHeight, number>> = lookLab.wallHeights;
+if (!(lookLab.defaults.palette in PALETTES)) throw new Error(`The look lab's default palette "${lookLab.defaults.palette}" is not in the palettes data file`);
+export const DEFAULT_LOOK: LookSettings = sanitiseLook(lookLab.defaults);
+
+export function paletteFor(settings: LookSettings): Palette {
+  const palette = PALETTES[settings.palette] ?? Object.values(PALETTES)[0];
+  if (!palette) throw new Error('The palettes data file holds no palettes');
+  return palette;
+}
+
+/** A change to some settings: any part, any depth. */
+export type LookChange = {
+  readonly [K in keyof LookSettings]?: LookSettings[K] extends object ? Partial<LookSettings[K]> : LookSettings[K];
+};
+
+/**
+ * Turn anything, such as a preset read back from the browser's storage,
+ * into whole, valid settings. Missing or damaged values fall back to the
+ * defaults, and numbers are kept inside their ranges.
+ */
+export function sanitiseLook(raw: unknown, fallback?: LookSettings): LookSettings {
+  const base = fallback ?? (lookLab.defaults as unknown as LookSettings);
+  const o = record(raw);
+  const camera = record(o.camera);
+  const walls = record(o.walls);
+  const grid = record(o.grid);
+  const light = record(o.light);
+  const memory = record(o.memory);
+  return {
+    camera: {
+      view: oneOf(camera.view, ['topDown', 'tilted'], base.camera.view),
+      tilt: within(camera.tilt, RANGES.tilt, base.camera.tilt),
+      perspective: flag(camera.perspective, base.camera.perspective),
+    },
+    walls: {
+      height: oneOf(walls.height, ['full', 'half', 'low'], base.walls.height),
+      fadeNear: flag(walls.fadeNear, base.walls.fadeNear),
+    },
+    grid: {
+      gaps: flag(grid.gaps, base.grid.gaps),
+      lineStrength: within(grid.lineStrength, RANGES.lineStrength, base.grid.lineStrength),
+      reach: flag(grid.reach, base.grid.reach),
+      target: flag(grid.target, base.grid.target),
+    },
+    light: {
+      litRoom: within(light.litRoom, RANGES.litRoom, base.light.litRoom),
+      corridor: within(light.corridor, RANGES.corridor, base.light.corridor),
+      darkRoom: within(light.darkRoom, RANGES.darkRoom, base.light.darkRoom),
+    },
+    lanternRadius: Math.round(within(o.lanternRadius, RANGES.lanternRadius, base.lanternRadius)),
+    memory: {
+      brightness: within(memory.brightness, RANGES.memoryBrightness, base.memory.brightness),
+      colour: within(memory.colour, RANGES.memoryColour, base.memory.colour),
+    },
+    palette: typeof o.palette === 'string' && o.palette in PALETTES ? o.palette : base.palette,
+    hud: oneOf(o.hud, ['classic', 'modern', 'hybrid'], base.hud),
+    letters: flag(o.letters, base.letters),
+  };
+}
+
+/** Apply a change to settings, keeping the result valid. */
+export function changeLook(settings: LookSettings, change: LookChange): LookSettings {
+  const merged: Record<string, unknown> = { ...settings };
+  for (const [name, value] of Object.entries(change)) {
+    const current = merged[name];
+    merged[name] = typeof current === 'object' && current !== null ? { ...current, ...(value as object) } : value;
+  }
+  return sanitiseLook(merged, settings);
+}
+
+/** Somewhere to keep text between visits, such as the browser's local storage. */
+export interface TextStore {
+  load(): string | null;
+  save(text: string): void;
+}
+
+/** A text store kept in the browser's local storage under one name. */
+export function browserStore(name: string): TextStore {
+  return {
+    load: () => {
+      try {
+        return window.localStorage.getItem(name);
+      } catch {
+        return null;
+      }
+    },
+    save: (text) => {
+      try {
+        window.localStorage.setItem(name, text);
+      } catch {
+        // Storage can be full or switched off. The lab still works; it just forgets.
+      }
+    },
+  };
+}
+
+/**
+ * The look lab's current settings. Changing them emits `changed`, and every
+ * view listening redraws at once, with no reload. The current settings are
+ * kept between visits.
+ */
+export class LookLab {
+  readonly changed = new Signal<LookSettings>();
+  #settings: LookSettings;
+  readonly #store: TextStore;
+
+  constructor(store: TextStore) {
+    this.#store = store;
+    this.#settings = DEFAULT_LOOK;
+    const saved = store.load();
+    if (saved) {
+      try {
+        this.#settings = sanitiseLook(JSON.parse(saved));
+      } catch {
+        // Damaged settings: keep the defaults.
+      }
+    }
+  }
+
+  get settings(): LookSettings {
+    return this.#settings;
+  }
+
+  change(change: LookChange): void {
+    this.replace(changeLook(this.#settings, change));
+  }
+
+  /** Swap in whole settings, such as a loaded preset. */
+  replace(settings: LookSettings): void {
+    this.#settings = sanitiseLook(settings);
+    this.#store.save(JSON.stringify(this.#settings));
+    this.changed.emit(this.#settings);
+  }
+}
+
+/** Named presets: saved settings to load again and compare. */
+export class Presets {
+  readonly changed = new Signal();
+  readonly #store: TextStore;
+  #presets: Record<string, LookSettings> = {};
+
+  constructor(store: TextStore) {
+    this.#store = store;
+    try {
+      const saved = record(JSON.parse(store.load() ?? '{}'));
+      for (const [name, settings] of Object.entries(saved)) this.#presets[name] = sanitiseLook(settings);
+    } catch {
+      // Damaged presets are dropped.
+    }
+  }
+
+  /** The preset names, in alphabetical order. */
+  get names(): string[] {
+    return Object.keys(this.#presets).sort((a, b) => a.localeCompare(b));
+  }
+
+  get(name: string): LookSettings | undefined {
+    return this.#presets[name];
+  }
+
+  /** Save settings under a name, replacing any preset of that name. Blank names are refused. */
+  save(name: string, settings: LookSettings): boolean {
+    const trimmed = name.trim();
+    if (!trimmed) return false;
+    this.#presets[trimmed] = settings;
+    this.#write();
+    return true;
+  }
+
+  remove(name: string): void {
+    delete this.#presets[name];
+    this.#write();
+  }
+
+  #write(): void {
+    this.#store.save(JSON.stringify(this.#presets));
+    this.changed.emit();
+  }
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+}
+
+function flag(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+function within(value: unknown, [low, high]: readonly [number, number], fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(high, Math.max(low, value));
+}
+
+function oneOf<T extends string>(value: unknown, options: readonly T[], fallback: T): T {
+  return options.includes(value as T) ? (value as T) : fallback;
+}

@@ -1,0 +1,23 @@
+{
+  "about": "Look lab creatures. In the look lab they only idle or wander. idleChance is the chance each turn of staying put. wanderRadius is how far, in squares, they stray from where they started.",
+  "creatures": {
+    "rat": {
+      "name": "rat",
+      "letter": "r",
+      "idleChance": 0.5,
+      "wanderRadius": 3
+    },
+    "jackal": {
+      "name": "jackal",
+      "letter": "d",
+      "idleChance": 0.35,
+      "wanderRadius": 2
+    }
+  },
+  "items": {
+    "potion": { "name": "a bottle of fizzy blue stuff" },
+    "scroll": { "name": "a scroll labelled XOR FEB" },
+    "gem": { "name": "a glittering stone" },
+    "pick": { "name": "a pick" }
+  }
+}

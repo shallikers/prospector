@@ -1,0 +1,7 @@
+{
+  "about": "Rules tuning for sight. lanternEdgeSlack lets the lantern light squares whose centres sit just past its radius, so its pool looks round. sightLimit is the furthest sight is ever worked out, in squares.",
+  "sight": {
+    "lanternEdgeSlack": 0.5,
+    "sightLimit": 60
+  }
+}
