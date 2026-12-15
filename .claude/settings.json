@@ -40,7 +40,9 @@
       "Bash(gh api repos/shallikers/prospector/issues -F title=@*)",
       "Bash(gh api repos/shallikers/prospector/pulls -f title=*)",
       "Bash(gh api repos/shallikers/prospector/pulls -F title=@*)",
-      "Bash(gh api repos/shallikers/prospector/issues/*/comments -F body=@*)"
+      "Bash(gh api repos/shallikers/prospector/issues/*/comments -F body=@*)",
+      "Bash(gh pr merge * --auto --squash)",
+      "Bash(gh pr merge * --auto --squash --delete-branch)"
     ],
     "ask": [
       "Bash(git push *)",
@@ -77,7 +79,6 @@
       "Bash(git push -d *)",
       "Bash(git push * -d *)",
       "Bash(git push * :*)",
-      "Bash(gh pr merge *)",
       "Bash(gh pr close *--delete-branch*)",
       "Bash(gh pr close * -d*)",
       "Bash(gh api *merge*)",
@@ -103,7 +104,6 @@
       "Bash(git push *HEAD*)",
       "Bash(git push *heads/main*)",
       "Bash(gh pr merge)",
-      "Bash(gh pr *merge*)",
       "Bash(gh issue close *)",
       "Bash(gh issue transfer *)",
       "Bash(gh issue delete *)",
