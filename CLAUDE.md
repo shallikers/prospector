@@ -45,6 +45,7 @@ Steve judges what the game does. The reviewer and the automated tests judge the 
 
 Steve decides:
 - the scope of each stage and what is in it
+- the priority of the work, agreed in chat
 - the look and feel: style, models, colours and sound
 - any change to the design or the requirements
 - anything published outside this repository, such as a release on itch.io (issues, branches and pull requests in this repository are public, and are allowed)
@@ -59,7 +60,7 @@ Claude decides, and explains the reason in each pull request:
 At autonomy level 2 and above, Claude does these without asking, and reports them in the pull request:
 - commit and push to its own work branches, and to the `pr-media` branch, which holds screenshots and clips for pull requests and is never merged
 - install development tooling within the agreed stack
-- open issues it has drafted, without setting their priority
+- file issues for work Steve has agreed in chat, with the priority he gave
 - run the independent review, and fix or explain its findings
 - open a pull request once its self-check passes
 
@@ -73,11 +74,11 @@ Claude asks Steve first before it does any of these:
 - add a licence file
 - change the agreed scope or style
 
-Whenever Steve has to do something on GitHub himself, such as changing a setting, Claude sends him the direct link to the page where it is done.
+Steve does not do GitHub admin. Claude does all of it: issues, branches, pull requests, merges and settings. Only when something truly cannot be done without him does Claude send him the direct link to the page where it is done.
 
 ## Change Flow
 
-1. **Issue.** Each piece of work starts as a GitHub issue. Claude writes it and Steve sets the priority. Work starts only on an issue Steve has prioritised.
+1. **Issue.** Each piece of work starts as a GitHub issue. Claude writes and files it from what Steve agrees in chat. What Steve agrees in chat sets the priority, so he never has to work in GitHub. Work starts only on work Steve has agreed.
 2. **Branch.** Claude works on a branch, never on main.
 3. **Self-check.** Claude runs the tests and takes screenshots before handing over.
 4. **Pull request.** Claude opens a pull request in the format set out below.
