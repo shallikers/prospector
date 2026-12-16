@@ -20,7 +20,7 @@ import { WALL_HEIGHTS, type LookSettings, type Palette } from '../lab/lookSettin
 import { shadeFor, type Shade } from '../lab/shading';
 import { distance, type Point } from '../rules/grid';
 import type { Sight } from '../rules/sight';
-import type { Tile, TileKind, TileMap } from '../rules/tileMap';
+import type { Tile, TileMap } from '../rules/tileMap';
 import {
   chasmModel,
   doorModel,
@@ -34,6 +34,8 @@ import {
   type WallKind,
 } from './models/features';
 import { openField, planWalls, VOID, type OpenField, type WallBox } from './wallPlan';
+import { StoneSet, bedGeometry, blockGeometry, pebbleGeometry, rockGeometry, slabGeometry } from './stoneSet';
+import { blocksFor, hash, kerbsFor, pebblesFor, rocksFor, squareArea, wallFaces, type FloorArea, type Stone, type WallFace } from './stonework';
 import {
   disposeObject,
   makeShadeUniform,
@@ -46,12 +48,11 @@ import {
 } from './shadeMaterial';
 
 const SHAPE = lookLab.wallShape;
+const STONE = lookLab.stonework;
 
 /** How far walls reach below the floor's top, past the slabs and mortar. */
 const FOOTING = 0.12;
 
-/** The mortar under a set-back wall is a hair smaller than its square, so it stays inside the wall. */
-const LEDGE_MORTAR = new Matrix4().makeScale(0.98, 1, 0.98);
 
 /** Squares that have a floor slab under them. */
 const FLOORED = new Set(['floor', 'corridor', 'door', 'well']);
@@ -70,13 +71,24 @@ interface WallSet {
   readonly mesh: InstancedMesh;
 }
 
-/** A floor slab: an open square, or the strip of floor in front of a set-back wall. */
+/** An open square of floor: tiled in a room, gravel in a corridor. Both carry grid lines. */
 interface Slab {
   readonly point: Point;
-  /** The kind of floor it shows, for its colour. */
-  readonly looksLike: TileKind;
-  /** Only open squares carry grid lines. */
-  readonly gridded: boolean;
+  readonly gravel: boolean;
+}
+
+/** Every kind of stonework, each drawn by its own stone set. */
+interface Stonework {
+  /** The packed base of a corridor floor. */
+  readonly gravelBed: StoneSet;
+  readonly pebbles: StoneSet;
+  /** The dark bed the kerb stones sit in, showing in the joints between them. */
+  readonly kerbBed: StoneSet;
+  readonly kerbs: StoneSet;
+  /** Blocks laid like brickwork on room walls. */
+  readonly blocks: StoneSet;
+  /** Rough rocks bedded into corridor walls. */
+  readonly rocks: StoneSet;
 }
 
 /** What the level view needs to know each time it redraws its light. */
@@ -92,7 +104,9 @@ export interface LevelLight {
  *
  * Walls stand back from the floor by a share of a square, set in the data
  * file, and rock beside a corridor becomes the corridor's walls. A strip of
- * floor shows in front of each set-back wall.
+ * floor shows in front of each set-back wall: kerb stones in a room, gravel
+ * in a corridor. Room walls are faced with blocks and corridor walls with
+ * rough rock; each kind of stone is a StoneSet.
  *
  * Slabs, walls and grid lines are instanced: one mesh draws every copy, in
  * one draw call, each copy with its own place and shade. This is how
@@ -109,6 +123,11 @@ export class LevelView {
   readonly #wallField: WallFieldUniforms;
   readonly #gridMesh: InstancedMesh;
   readonly #gridMaterial: MeshBasicMaterial;
+  readonly #stonework: Stonework;
+  /** The wall faces that look onto floor, which the blocks and rocks are laid on. */
+  readonly #faces: readonly WallFace[];
+  /** The wall height the blocks and rocks were last laid for. */
+  #laidFor = -1;
   #features: Feature[] = [];
   #palette: Palette;
   #featureKey = '';
@@ -117,10 +136,41 @@ export class LevelView {
     this.#map = map;
     this.#palette = palette;
     for (const [point, tile] of map.each()) {
-      if (FLOORED.has(tile.kind)) this.#floors.push({ point, looksLike: tile.kind, gridded: true });
+      if (FLOORED.has(tile.kind) || tile.kind === 'corridor') this.#floors.push({ point, gravel: tile.kind === 'corridor' });
     }
     const plan = planWalls(map, SHAPE.setback);
-    for (const ledge of plan.ledges) this.#floors.push({ point: ledge.cell, looksLike: ledge.beside, gridded: false });
+    this.#faces = wallFaces(map, plan);
+
+    // Gravel covers each corridor square and the strips beside corridor walls; kerbs line the strips beside room walls.
+    const corridorStrips = plan.strips.filter((strip) => strip.beside === 'corridor');
+    const roomStrips = plan.strips.filter((strip) => strip.beside !== 'corridor');
+    const gravelAreas: FloorArea[] = [...this.#floors.filter((slab) => slab.gravel).map((slab) => squareArea(slab.point)), ...corridorStrips];
+    const bed = (area: FloorArea, top: number, depth: number, tone: number): Stone => ({
+      cell: area.cell,
+      x: (area.west + area.east) / 2,
+      y: top,
+      z: (area.north + area.south) / 2,
+      width: area.east - area.west,
+      height: depth,
+      depth: area.south - area.north,
+      turn: 0,
+      tilt: [0, 0],
+      tone,
+    });
+    this.#stonework = {
+      gravelBed: new StoneSet(bedGeometry(), (p) => p.corridor),
+      pebbles: new StoneSet(pebbleGeometry(), (p) => p.corridor),
+      kerbBed: new StoneSet(bedGeometry(), (p) => p.strip),
+      kerbs: new StoneSet(slabGeometry(), (p) => p.strip),
+      blocks: new StoneSet(blockGeometry(), (p) => p.roomWall),
+      rocks: new StoneSet(rockGeometry(), (p) => p.corridorWall),
+    };
+    const work = this.#stonework;
+    work.gravelBed.setStones(gravelAreas.map((area) => bed(area, 0, 0.1, STONE.gravelBaseShade)), palette);
+    work.pebbles.setStones(gravelAreas.flatMap((area) => pebblesFor(area, STONE)), palette);
+    work.kerbBed.setStones(roomStrips.map((strip) => bed(strip, -0.02, 0.08, SHAPE.mortarShade)), palette);
+    work.kerbs.setStones(roomStrips.flatMap((strip) => kerbsFor(strip, STONE)), palette);
+    for (const set of Object.values(work)) this.object.add(set.object);
 
     const floorMaterial = new MeshLambertMaterial({ color: 0xffffff, flatShading: true });
     shadeWithAttribute(floorMaterial);
@@ -165,18 +215,18 @@ export class LevelView {
     const floor = new Color(palette.floor);
     const floorAlt = new Color(palette.floorAlt);
     const corridor = new Color(palette.corridor);
-    const strip = new Color(palette.strip);
-    this.#floors.forEach(({ point, looksLike, gridded }, i) => {
-      // A gentle chequer of two stone tones, so the grid reads even with no lines.
-      // The strip along the foot of a room wall has its own colour; along a corridor wall, the corridor's.
-      const colour =
-        looksLike === 'corridor' ? corridor : !gridded ? strip : (point.x * 7 + point.y * 13) % 3 === 0 ? floorAlt : floor;
+    this.#floors.forEach(({ point, gravel }, i) => {
+      // A gentle chequer of two stone tones, so the grid reads even with no lines, and each tile a shade of its own.
+      const tone = 1 + (hash(point.x, point.y, 20) * 2 - 1) * STONE.tileTone;
+      const colour = (gravel ? corridor : (point.x * 7 + point.y * 13) % 3 === 0 ? floorAlt : floor).clone().multiplyScalar(tone);
       this.#floorMesh.setColorAt(i, colour);
       this.#mortarMesh.setColorAt(i, colour.clone().multiplyScalar(SHAPE.mortarShade));
     });
     if (this.#floorMesh.instanceColor) this.#floorMesh.instanceColor.needsUpdate = true;
     if (this.#mortarMesh.instanceColor) this.#mortarMesh.instanceColor.needsUpdate = true;
-    for (const set of this.#wallSets) paintWall(set.mesh.geometry, palette, set.kind);
+    // The wall behind the stones is darker, so it reads as mortar in the joints.
+    for (const set of this.#wallSets) paintWall(set.mesh.geometry, palette, set.kind, STONE.mortarBehind);
+    for (const set of Object.values(this.#stonework)) set.paint(palette);
     this.#gridMaterial.color.set(palette.grid);
     this.#featureKey = '';
     this.#rebuildFeatures(settings);
@@ -190,7 +240,18 @@ export class LevelView {
     this.#gridMaterial.opacity = settings.grid.lineStrength;
     this.#gridMesh.visible = settings.grid.lineStrength > 0;
     this.#wallField.uFadeTops.value = settings.walls.tops === 'fade' ? 1 : 0;
+    this.#layWallStones(WALL_HEIGHTS[settings.walls.height]);
     this.#rebuildFeatures(settings);
+  }
+
+  /** Lay the blocks and rocks on the wall faces again, for a new wall height. */
+  #layWallStones(wallHeight: number): void {
+    if (wallHeight === this.#laidFor) return;
+    this.#laidFor = wallHeight;
+    const room = this.#faces.filter((face) => face.kind === 'room');
+    const corridor = this.#faces.filter((face) => face.kind === 'corridor');
+    this.#stonework.blocks.setStones(room.flatMap((face) => blocksFor(face, wallHeight, STONE)), this.#palette);
+    this.#stonework.rocks.setStones(corridor.flatMap((face) => rocksFor(face, wallHeight, STONE)), this.#palette);
   }
 
   /** Redraw every square's light. */
@@ -199,19 +260,19 @@ export class LevelView {
     const shadeAt = (point: Point, tile: Tile): Shade => shadeFor(tile, sight.knowledge(point), distance(point, prospector), settings);
     const matrix = new Matrix4();
     const hidden = new Matrix4().makeScale(0, 0, 0);
-    const ledgeMortar = new Matrix4();
 
     const floorShade = this.#floorMesh.geometry.getAttribute('aShade') as InstancedBufferAttribute;
     const mortarShade = this.#mortarMesh.geometry.getAttribute('aShade') as InstancedBufferAttribute;
     const gridShade = this.#gridMesh.geometry.getAttribute('aShade') as InstancedBufferAttribute;
-    this.#floors.forEach(({ point, gridded }, i) => {
+    this.#floors.forEach(({ point, gravel }, i) => {
       const shade = shadeAt(point, this.#map.at(point));
       const seen = shade.brightness > 0;
-      this.#floorMesh.setMatrixAt(i, seen ? matrix.makeTranslation(point.x, 0, point.y) : hidden);
-      // Under a wall, the mortar stops just inside the wall's faces.
-      this.#mortarMesh.setMatrixAt(i, !seen ? hidden : gridded ? matrix : ledgeMortar.copy(matrix).multiply(LEDGE_MORTAR));
+      // Each tile sits a hair higher or lower than its neighbours, as laid stone does. Corridors have gravel instead.
+      const rise = (hash(point.x, point.y, 21) * 2 - 1) * STONE.tileRise;
+      this.#floorMesh.setMatrixAt(i, seen && !gravel ? matrix.makeTranslation(point.x, rise, point.y) : hidden);
+      this.#mortarMesh.setMatrixAt(i, seen && !gravel ? matrix : hidden);
       mortarShade.setXY(i, shade.brightness, shade.saturation);
-      this.#gridMesh.setMatrixAt(i, seen && gridded ? matrix.makeTranslation(point.x, 0.004, point.y) : hidden);
+      this.#gridMesh.setMatrixAt(i, seen ? matrix.makeTranslation(point.x, gravel ? 0.012 : 0.004, point.y) : hidden);
       floorShade.setXY(i, shade.brightness, shade.saturation);
       gridShade.setXY(i, shade.brightness, shade.saturation);
     });
@@ -237,6 +298,9 @@ export class LevelView {
       mesh.instanceMatrix.needsUpdate = true;
       (mesh.geometry.getAttribute('aShade') as InstancedBufferAttribute).needsUpdate = true;
     }
+
+    const shadeOfCell = (cell: Point): Shade => shadeAt(cell, this.#map.at(cell));
+    for (const set of Object.values(this.#stonework)) set.shade(shadeOfCell);
 
     for (const feature of this.#features) {
       const shade = shadeAt(feature.point, this.#map.at(feature.point));

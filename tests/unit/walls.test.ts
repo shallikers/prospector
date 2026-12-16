@@ -17,7 +17,8 @@ describe('wall plan', () => {
     '  #  ',
     '  #  ',
   ]);
-  const { boxes, ledges } = planWalls(map, 0.25);
+  const plan = planWalls(map, 0.25);
+  const { boxes, ledges } = plan;
 
   it('stands a room wall back a quarter of a square from the floor', () => {
     // The north wall, at row 0: solid up to a quarter short of the room, open beyond.
@@ -68,7 +69,7 @@ describe('wall plan', () => {
   });
 
   describe('open field', () => {
-    const field = openField(map, { boxes, ledges }, 8);
+    const field = openField(map, plan, 8);
     /** The field's value at a point, in world units. */
     const at = (f: OpenField, x: number, y: number): number =>
       f.distance[Math.floor((y + 0.5) * f.perSquare) * f.width + Math.floor((x + 0.5) * f.perSquare)] ?? Number.NaN;

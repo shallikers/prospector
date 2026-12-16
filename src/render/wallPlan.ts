@@ -18,10 +18,17 @@ export interface Ledge {
   readonly beside: TileKind;
 }
 
-/** Where every wall block goes, and which wall squares need floor under them. */
+/** A strip of floor in front of a set-back wall: its edges in world units, like a wall block's. */
+export interface Strip extends WallBox {
+  /** The kind of open square beside it. */
+  readonly beside: TileKind;
+}
+
+/** Where every wall block goes, which wall squares need floor under them, and the strips of floor themselves. */
 export interface WallPlan {
   readonly boxes: readonly WallBox[];
   readonly ledges: readonly Ledge[];
+  readonly strips: readonly Strip[];
 }
 
 /** Squares a wall stands back from: everything with a floor, or a drop. */
@@ -43,6 +50,7 @@ const OPEN: ReadonlySet<TileKind> = new Set(['floor', 'corridor', 'door', 'stair
 export function planWalls(map: TileMap, setback: number): WallPlan {
   const boxes: WallBox[] = [];
   const ledges: Ledge[] = [];
+  const strips: Strip[] = [];
   const kindAt = (x: number, y: number): TileKind => map.at({ x, y }).kind;
   const open = (x: number, y: number): boolean => OPEN.has(kindAt(x, y));
   // A door beside a wall continues the wall's line, so the wall does not stand back from it.
@@ -83,24 +91,46 @@ export function planWalls(map: TileMap, setback: number): WallPlan {
 
     let setBack = false;
     for (let j = 0; j < 3; j++) {
-      // Join the solid strips of each band into as few blocks as possible.
-      let start = -1;
-      for (let i = 0; i <= 3; i++) {
-        const isSolid = i < 3 && solid(i, j);
-        if (i < 3 && !isSolid) setBack = true;
-        if (isSolid && start < 0) start = i;
-        if (!isSolid && start >= 0) {
-          const [west] = bands[start] ?? [0, 0];
-          const [, east] = bands[i - 1] ?? [0, 0];
-          const [north, south] = bands[j] ?? [0, 0];
-          boxes.push({ cell, west: x + west, east: x + east, north: y + north, south: y + south });
-          start = -1;
+      // Join the solid strips of each band into as few blocks as possible, and the open ones into strips of floor.
+      const [north, south] = bands[j] ?? [0, 0];
+      for (const wanted of [true, false]) {
+        let start = -1;
+        for (let i = 0; i <= 3; i++) {
+          const matches = i < 3 && solid(i, j) === wanted;
+          if (i < 3 && !solid(i, j)) setBack = true;
+          if (matches && start < 0) start = i;
+          if (!matches && start >= 0) {
+            const [west] = bands[start] ?? [0, 0];
+            const [, east] = bands[i - 1] ?? [0, 0];
+            const edges = { cell, west: x + west, east: x + east, north: y + north, south: y + south };
+            if (wanted) boxes.push(edges);
+            else strips.push({ ...edges, beside });
+            start = -1;
+          }
         }
       }
     }
     if (setBack) ledges.push({ cell, beside });
   }
-  return { boxes, ledges };
+  return { boxes, ledges, strips };
+}
+
+/**
+ * A test for whether a point, in world units, is open floor: an open square,
+ * or a strip of floor in front of a set-back wall.
+ */
+export function openTest(map: TileMap, plan: WallPlan): (wx: number, wz: number) => boolean {
+  const boxesAt = new Map<string, WallBox[]>();
+  for (const box of plan.boxes) {
+    const key = `${box.cell.x},${box.cell.y}`;
+    boxesAt.set(key, [...(boxesAt.get(key) ?? []), box]);
+  }
+  return (wx, wz) => {
+    const cell = { x: Math.round(wx), y: Math.round(wz) };
+    if (OPEN.has(map.at(cell).kind)) return true;
+    const boxes = boxesAt.get(`${cell.x},${cell.y}`);
+    return boxes !== undefined && !boxes.some((b) => wx > b.west && wx < b.east && wz > b.north && wz < b.south);
+  };
 }
 
 /**

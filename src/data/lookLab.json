@@ -139,5 +139,31 @@
     "fieldPerSquare": 16,
     "mortarShade": 0.3,
     "about": "setback: how far a wall face stands back from the edge of its square, as a share of the square. doorHeight: the doorway opening, in squares; lower walls cut it down to their own height. topLitEdge and topFadeLength: with tops set to fade, how far a wall top stays lit from its front edge, then how far it takes to fade to black, in squares. fieldPerSquare: how finely the walls know where the floor is. mortarShade: how dark the mortar between floor tiles is, as a share of the floor colour."
+  },
+  "stonework": {
+    "about": "Sizes for the dungeon's stonework, in squares. Room walls are blocks laid like brickwork; corridor walls are rough rocks; corridor floors are pebbles on a packed base; the strip by a room wall is kerb stones. Tones vary each stone's colour by up to that share either way.",
+    "courseHeight": 0.22,
+    "blockLength": 0.42,
+    "blockGap": 0.024,
+    "blockDepth": 0.035,
+    "shortestBlock": 0.1,
+    "blockTone": 0.1,
+    "rockSpacing": 0.3,
+    "rockRow": 0.3,
+    "rockSize": 0.36,
+    "rockDepth": 0.12,
+    "rockTone": 0.14,
+    "pebblesPerSquare": 26,
+    "pebbleSmallest": 0.06,
+    "pebbleLargest": 0.13,
+    "pebbleTone": 0.25,
+    "gravelBaseShade": 0.55,
+    "kerbLength": 0.5,
+    "kerbGap": 0.02,
+    "kerbRise": 0.012,
+    "kerbTone": 0.06,
+    "tileTone": 0.06,
+    "tileRise": 0.006,
+    "mortarBehind": 0.5
   }
 }

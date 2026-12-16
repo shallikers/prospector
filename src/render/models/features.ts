@@ -37,11 +37,11 @@ export function wallGeometry(palette: Palette, kind: WallKind): BufferGeometry {
 /** Which kind of wall a block belongs to, for its colour. */
 export type WallKind = 'room' | 'corridor';
 
-/** Repaint a wall block for a new palette. */
-export function paintWall(geometry: BufferGeometry, palette: Palette, kind: WallKind = 'room'): void {
+/** Repaint a wall block for a new palette. `sideShade` darkens its sides, where stones are laid over them. */
+export function paintWall(geometry: BufferGeometry, palette: Palette, kind: WallKind = 'room', sideShade = 1): void {
   const normals = geometry.getAttribute('normal');
   const top = new Color(palette.wallTop);
-  const side = new Color(kind === 'room' ? palette.roomWall : palette.corridorWall);
+  const side = new Color(kind === 'room' ? palette.roomWall : palette.corridorWall).multiplyScalar(sideShade);
   const colours = new Float32Array(normals.count * 3);
   for (let i = 0; i < normals.count; i++) {
     const colour = normals.getY(i) > 0.5 ? top : side;
@@ -89,15 +89,17 @@ export function doorModel(palette: Palette, facing: DoorFacing, shape: DoorShape
   const model = new Group();
   const wall = Math.max(0.2, shape.wallHeight);
   const lintel = 0.1;
-  const opening = Math.min(shape.openingHeight, wall - lintel);
+  // A wall too low to span the doorway has plain posts and no lintel.
+  const spanned = wall >= shape.openingHeight + lintel;
+  const opening = spanned ? shape.openingHeight : wall;
   const depth = 1 - 2 * shape.setback;
   const jamb = 0.14;
   model.add(
     at(part(box(jamb, opening, depth), palette.roomWall), -0.5 + jamb / 2, opening / 2, 0),
     at(part(box(jamb, opening, depth), palette.roomWall), 0.5 - jamb / 2, opening / 2, 0),
-    at(part(box(1.0, lintel, depth + 0.04), palette.trim), 0, opening + lintel / 2, 0),
   );
-  const above = wall - opening - lintel;
+  if (spanned) model.add(at(part(box(1.0, lintel, depth + 0.04), palette.trim), 0, opening + lintel / 2, 0));
+  const above = spanned ? wall - opening - lintel : 0;
   if (above > 0.001) {
     model.add(
       at(part(box(1.0, above, depth), palette.roomWall), 0, opening + lintel + above / 2, 0),
