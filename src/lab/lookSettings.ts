@@ -4,12 +4,14 @@ import { Signal } from '../core/signal';
 
 export type CameraView = 'topDown' | 'tilted';
 export type WallHeight = 'tall' | 'full' | 'half' | 'low';
+/** Whether wall tops fade into the dark behind them, or stay whole. */
+export type WallTops = 'fade' | 'hard';
 export type HudLayout = 'classic' | 'modern' | 'hybrid';
 
 /** Every choice the look lab's settings panel can make. */
 export interface LookSettings {
   readonly camera: { readonly view: CameraView; readonly tilt: number; readonly perspective: boolean };
-  readonly walls: { readonly height: WallHeight };
+  readonly walls: { readonly height: WallHeight; readonly tops: WallTops };
   readonly grid: { readonly gaps: boolean; readonly lineStrength: number; readonly reach: boolean; readonly target: boolean };
   readonly light: { readonly litRoom: number; readonly corridor: number; readonly darkRoom: number };
   readonly lanternRadius: number;
@@ -87,6 +89,7 @@ export function sanitiseLook(raw: unknown, fallback?: LookSettings): LookSetting
     },
     walls: {
       height: oneOf(walls.height, ['tall', 'full', 'half', 'low'], base.walls.height),
+      tops: oneOf(walls.tops, ['fade', 'hard'], base.walls.tops),
     },
     grid: {
       gaps: flag(grid.gaps, base.grid.gaps),

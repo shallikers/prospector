@@ -7,7 +7,8 @@
       "perspective": true
     },
     "walls": {
-      "height": "tall"
+      "height": "tall",
+      "tops": "fade"
     },
     "grid": {
       "gaps": true,
@@ -132,6 +133,10 @@
   "wallShape": {
     "setback": 0.25,
     "doorHeight": 0.8,
-    "about": "setback: how far a wall face stands back from the edge of its square, as a share of the square. doorHeight: the doorway opening, in squares; lower walls cut it down to their own height."
+    "topLitEdge": 0.06,
+    "topFadeLength": 0.45,
+    "fieldPerSquare": 16,
+    "mortarShade": 0.3,
+    "about": "setback: how far a wall face stands back from the edge of its square, as a share of the square. doorHeight: the doorway opening, in squares; lower walls cut it down to their own height. topLitEdge and topFadeLength: with tops set to fade, how far a wall top stays lit from its front edge, then how far it takes to fade to black, in squares. fieldPerSquare: how finely the walls know where the floor is. mortarShade: how dark the mortar between floor tiles is, as a share of the floor colour."
   }
 }

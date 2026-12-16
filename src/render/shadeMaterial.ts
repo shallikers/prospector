@@ -1,4 +1,4 @@
-import { Vector2, type Material, type Object3D, type Mesh } from 'three';
+import { Vector2, Vector3, type Material, type Mesh, type Object3D, type Texture } from 'three';
 import type { Shade } from '../lab/shading';
 
 /** One shared value for every material of a view: x is brightness, y is how much colour is kept. */
@@ -74,4 +74,56 @@ export function disposeObject(object: Object3D): void {
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     for (const material of materials) material.dispose();
   });
+}
+
+/** What the wall shader needs to know about the open floor around it. */
+export interface WallFieldUniforms {
+  /** The open field, one byte a sample: 0 is open floor, up to 254 is two squares into a wall, 255 is rock. */
+  readonly uField: { value: Texture };
+  /** The map's size in squares, and the samples per square. */
+  readonly uFieldSize: { value: Vector3 };
+  /** 1 to fade wall tops into the dark, 0 to keep them whole. */
+  readonly uFadeTops: { value: number };
+  /** How far a top stays fully lit from its front edge, and how far it then takes to fade, in squares. */
+  readonly uTopFade: { value: Vector2 };
+}
+
+/**
+ * The instanced shade, plus two rules for walls, read from the open field:
+ * - A side face that looks into rock, rather than onto floor, is black, so
+ *   the back of a wall never shows against the dark.
+ * - A wall's top keeps a lit edge along the floor, then fades to black as it
+ *   runs back into the rock.
+ */
+export function shadeWallWithField(material: Material, field: WallFieldUniforms): void {
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, field);
+    shader.vertexShader = `attribute vec2 aShade;\nvarying vec2 vShade;\nvarying vec3 vWallWorld;\nvarying vec3 vWallNormal;\n${shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+  vShade = aShade;
+  vWallNormal = normal;
+  vWallWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;`,
+    )}`;
+    shader.fragmentShader = `varying vec2 vShade;\nvarying vec3 vWallWorld;\nvarying vec3 vWallNormal;
+uniform sampler2D uField;\nuniform vec3 uFieldSize;\nuniform float uFadeTops;\nuniform vec2 uTopFade;
+${shader.fragmentShader.replace(
+  OUTPUT,
+  `{
+    float perSquare = uFieldSize.z;
+    if (abs(vWallNormal.y) < 0.5) {
+      // Look half a sample past the face: anything but open floor there means the face looks into rock.
+      vec2 beyond = vWallWorld.xz + vWallNormal.xz * (0.5 / perSquare);
+      ivec2 sampleAt = ivec2(floor((beyond + 0.5) * perSquare));
+      if (texelFetch(uField, sampleAt, 0).r > 0.0) outgoingLight = vec3(0.0);
+    } else if (vWallNormal.y > 0.5 && uFadeTops > 0.5) {
+      vec2 uv = (vWallWorld.xz + 0.5) / uFieldSize.xy;
+      float inside = texture(uField, uv).r * 255.0 / 254.0 * 2.0;
+      outgoingLight *= 1.0 - smoothstep(uTopFade.x, uTopFade.x + uTopFade.y, inside);
+    }
+  }
+${SHADE_CODE('vShade')}`,
+)}`;
+  };
+  material.customProgramCacheKey = () => 'shade-wall-field';
 }

@@ -102,3 +102,91 @@ export function planWalls(map: TileMap, setback: number): WallPlan {
   }
   return { boxes, ledges };
 }
+
+/**
+ * A fine map of the level, `perSquare` samples to a square each way, saying
+ * how far each point lies inside a wall. Open floor, including the strip in
+ * front of a set-back wall, is 0. Inside a wall it is the distance to the
+ * nearest open floor, in squares. Rock with no wall in it is `VOID`.
+ *
+ * The wall shader reads it to paint faces that look into rock black, and to
+ * fade a wall's top as it runs back into the dark.
+ */
+export interface OpenField {
+  readonly width: number;
+  readonly height: number;
+  readonly perSquare: number;
+  /** Row by row, from the map's north-west corner. */
+  readonly distance: Float32Array;
+}
+
+/** The field's value for rock with no wall in it: far from anything. */
+export const VOID = 1e9;
+
+/** A wall sample before its distance is known. */
+const UNKNOWN = 1e8;
+
+export function openField(map: TileMap, plan: WallPlan, perSquare: number): OpenField {
+  const width = map.width * perSquare;
+  const height = map.height * perSquare;
+  const distance = new Float32Array(width * height);
+  const boxesAt = new Map<string, WallBox[]>();
+  for (const box of plan.boxes) {
+    const key = `${box.cell.x},${box.cell.y}`;
+    boxesAt.set(key, [...(boxesAt.get(key) ?? []), box]);
+  }
+  const step = 1 / perSquare;
+  for (let j = 0; j < height; j++) {
+    for (let i = 0; i < width; i++) {
+      // The sample's centre in world units. Square x spans x - 0.5 to x + 0.5.
+      const wx = (i + 0.5) * step - 0.5;
+      const wz = (j + 0.5) * step - 0.5;
+      const cell = { x: Math.round(wx), y: Math.round(wz) };
+      const boxes = boxesAt.get(`${cell.x},${cell.y}`);
+      let value: number;
+      if (OPEN.has(map.at(cell).kind)) value = 0;
+      else if (!boxes) value = VOID;
+      else value = boxes.some((b) => wx > b.west && wx < b.east && wz > b.north && wz < b.south) ? UNKNOWN : 0;
+      distance[j * width + i] = value;
+    }
+  }
+  // Two sweeps of a chamfer distance transform: each wall sample takes the nearest open sample's distance.
+  const diagonal = Math.SQRT2;
+  const relax = (i: number, j: number, di: number, dj: number, cost: number): void => {
+    const ni = i + di;
+    const nj = j + dj;
+    if (ni < 0 || nj < 0 || ni >= width || nj >= height) return;
+    const here = j * width + i;
+    const there = distance[nj * width + ni] ?? VOID;
+    if (there === VOID) return;
+    const current = distance[here] ?? VOID;
+    if (there + cost < current) distance[here] = there + cost;
+  };
+  const isWall = (i: number, j: number): boolean => {
+    const value = distance[j * width + i] ?? VOID;
+    return value > 0 && value < VOID;
+  };
+  for (let j = 0; j < height; j++) {
+    for (let i = 0; i < width; i++) {
+      if (!isWall(i, j)) continue;
+      relax(i, j, -1, 0, 1);
+      relax(i, j, 0, -1, 1);
+      relax(i, j, -1, -1, diagonal);
+      relax(i, j, 1, -1, diagonal);
+    }
+  }
+  for (let j = height - 1; j >= 0; j--) {
+    for (let i = width - 1; i >= 0; i--) {
+      if (!isWall(i, j)) continue;
+      relax(i, j, 1, 0, 1);
+      relax(i, j, 0, 1, 1);
+      relax(i, j, 1, 1, diagonal);
+      relax(i, j, -1, 1, diagonal);
+    }
+  }
+  for (let k = 0; k < distance.length; k++) {
+    const value = distance[k] ?? VOID;
+    if (value > 0 && value < VOID) distance[k] = value * step;
+  }
+  return { width, height, perSquare, distance };
+}

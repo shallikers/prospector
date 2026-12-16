@@ -1,12 +1,17 @@
 import {
+  BoxGeometry,
   Color,
+  DataTexture,
   Group,
+  LinearFilter,
+  RedFormat,
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
   MeshLambertMaterial,
   Quaternion,
+  Vector2,
   Vector3,
   type BufferGeometry,
 } from 'three';
@@ -27,10 +32,25 @@ import {
   wellModel,
   type DoorFacing,
 } from './models/features';
-import { planWalls, type WallBox } from './wallPlan';
-import { disposeObject, makeShadeUniform, setShade, shadeObject, shadeWithAttribute, type ShadeUniform } from './shadeMaterial';
+import { openField, planWalls, VOID, type OpenField, type WallBox } from './wallPlan';
+import {
+  disposeObject,
+  makeShadeUniform,
+  setShade,
+  shadeObject,
+  shadeWallWithField,
+  shadeWithAttribute,
+  type ShadeUniform,
+  type WallFieldUniforms,
+} from './shadeMaterial';
 
 const SHAPE = lookLab.wallShape;
+
+/** How far walls reach below the floor's top, past the slabs and mortar. */
+const FOOTING = 0.12;
+
+/** The mortar under a set-back wall is a hair smaller than its square, so it stays inside the wall. */
+const LEDGE_MORTAR = new Matrix4().makeScale(0.98, 1, 0.98);
 
 /** Squares that have a floor slab under them. */
 const FLOORED = new Set(['floor', 'corridor', 'door', 'well']);
@@ -76,7 +96,10 @@ export class LevelView {
   readonly #floors: Slab[] = [];
   readonly #walls: readonly WallBox[];
   readonly #floorMesh: InstancedMesh;
+  /** The dark mortar bed under the floor tiles, so the gaps between them read as grout, not as a drop. */
+  readonly #mortarMesh: InstancedMesh;
   readonly #wallMesh: InstancedMesh;
+  readonly #wallField: WallFieldUniforms;
   readonly #gridMesh: InstancedMesh;
   readonly #gridMaterial: MeshBasicMaterial;
   #features: Feature[] = [];
@@ -97,8 +120,20 @@ export class LevelView {
     shadeWithAttribute(floorMaterial);
     this.#floorMesh = new InstancedMesh(withShade(floorGeometry(settings.grid.gaps), this.#floors.length), floorMaterial, this.#floors.length);
 
+    const mortarMaterial = new MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+    shadeWithAttribute(mortarMaterial);
+    const mortarGeometry = new BoxGeometry(1, 0.06, 1);
+    mortarGeometry.translate(0, -0.07, 0);
+    this.#mortarMesh = new InstancedMesh(withShade(mortarGeometry, this.#floors.length), mortarMaterial, this.#floors.length);
+
+    this.#wallField = {
+      uField: { value: fieldTexture(openField(map, plan, SHAPE.fieldPerSquare)) },
+      uFieldSize: { value: new Vector3(map.width, map.height, SHAPE.fieldPerSquare) },
+      uFadeTops: { value: 1 },
+      uTopFade: { value: new Vector2(SHAPE.topLitEdge, SHAPE.topFadeLength) },
+    };
     const wallMaterial = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    shadeWithAttribute(wallMaterial);
+    shadeWallWithField(wallMaterial, this.#wallField);
     this.#wallMesh = new InstancedMesh(withShade(wallGeometry(palette), this.#walls.length), wallMaterial, this.#walls.length);
 
     this.#gridMaterial = new MeshBasicMaterial({ color: palette.grid, transparent: true, depthWrite: false });
@@ -106,7 +141,7 @@ export class LevelView {
     this.#gridMesh = new InstancedMesh(withShade(squareOutline(0.035), this.#floors.length), this.#gridMaterial, this.#floors.length);
     this.#gridMesh.renderOrder = 1;
 
-    for (const mesh of [this.#floorMesh, this.#wallMesh, this.#gridMesh]) {
+    for (const mesh of [this.#floorMesh, this.#mortarMesh, this.#wallMesh, this.#gridMesh]) {
       // The copies move about as the light changes, so three.js must not cull the mesh by its first copy's bounds.
       mesh.frustumCulled = false;
       this.object.add(mesh);
@@ -124,8 +159,10 @@ export class LevelView {
       // A gentle chequer of two stone tones, so the grid reads even with no lines.
       const colour = looksLike === 'corridor' ? corridor : (point.x * 7 + point.y * 13) % 3 === 0 ? floorAlt : floor;
       this.#floorMesh.setColorAt(i, colour);
+      this.#mortarMesh.setColorAt(i, colour.clone().multiplyScalar(SHAPE.mortarShade));
     });
     if (this.#floorMesh.instanceColor) this.#floorMesh.instanceColor.needsUpdate = true;
+    if (this.#mortarMesh.instanceColor) this.#mortarMesh.instanceColor.needsUpdate = true;
     paintWall(this.#wallMesh.geometry, palette);
     this.#gridMaterial.color.set(palette.grid);
     this.#featureKey = '';
@@ -139,6 +176,7 @@ export class LevelView {
     old.dispose();
     this.#gridMaterial.opacity = settings.grid.lineStrength;
     this.#gridMesh.visible = settings.grid.lineStrength > 0;
+    this.#wallField.uFadeTops.value = settings.walls.tops === 'fade' ? 1 : 0;
     this.#rebuildFeatures(settings);
   }
 
@@ -148,13 +186,18 @@ export class LevelView {
     const shadeAt = (point: Point, tile: Tile): Shade => shadeFor(tile, sight.knowledge(point), distance(point, prospector), settings);
     const matrix = new Matrix4();
     const hidden = new Matrix4().makeScale(0, 0, 0);
+    const ledgeMortar = new Matrix4();
 
     const floorShade = this.#floorMesh.geometry.getAttribute('aShade') as InstancedBufferAttribute;
+    const mortarShade = this.#mortarMesh.geometry.getAttribute('aShade') as InstancedBufferAttribute;
     const gridShade = this.#gridMesh.geometry.getAttribute('aShade') as InstancedBufferAttribute;
     this.#floors.forEach(({ point, gridded }, i) => {
       const shade = shadeAt(point, this.#map.at(point));
       const seen = shade.brightness > 0;
       this.#floorMesh.setMatrixAt(i, seen ? matrix.makeTranslation(point.x, 0, point.y) : hidden);
+      // Under a wall, the mortar stops just inside the wall's faces.
+      this.#mortarMesh.setMatrixAt(i, !seen ? hidden : gridded ? matrix : ledgeMortar.copy(matrix).multiply(LEDGE_MORTAR));
+      mortarShade.setXY(i, shade.brightness, shade.saturation);
       this.#gridMesh.setMatrixAt(i, seen && gridded ? matrix.makeTranslation(point.x, 0.004, point.y) : hidden);
       floorShade.setXY(i, shade.brightness, shade.saturation);
       gridShade.setXY(i, shade.brightness, shade.saturation);
@@ -168,13 +211,14 @@ export class LevelView {
     const upright = new Quaternion();
     this.#walls.forEach((box, i) => {
       const shade = shadeAt(box.cell, this.#map.at(box.cell));
-      centre.set((box.west + box.east) / 2, 0, (box.north + box.south) / 2);
-      size.set(box.east - box.west, wallHeight, box.south - box.north);
+      // Walls reach a little below the floor, so the edges of the slabs under them never peek out.
+      centre.set((box.west + box.east) / 2, -FOOTING, (box.north + box.south) / 2);
+      size.set(box.east - box.west, wallHeight + FOOTING, box.south - box.north);
       this.#wallMesh.setMatrixAt(i, shade.brightness > 0 ? place.compose(centre, upright, size) : hidden);
       wallShade.setXY(i, shade.brightness, shade.saturation);
     });
 
-    for (const mesh of [this.#floorMesh, this.#wallMesh, this.#gridMesh]) {
+    for (const mesh of [this.#floorMesh, this.#mortarMesh, this.#wallMesh, this.#gridMesh]) {
       mesh.instanceMatrix.needsUpdate = true;
       (mesh.geometry.getAttribute('aShade') as InstancedBufferAttribute).needsUpdate = true;
     }
@@ -220,6 +264,22 @@ export class LevelView {
     const wallTo = (dx: number, dy: number): boolean => this.#map.at({ x: point.x + dx, y: point.y + dy }).kind === 'wall';
     return wallTo(-1, 0) || wallTo(1, 0) ? 'northSouth' : 'eastWest';
   }
+}
+
+/**
+ * Pack the open field into a one-byte texture for the wall shader: 0 is open
+ * floor, 1 to 254 is up to two squares inside a wall, and 255 is rock.
+ */
+function fieldTexture(field: OpenField): DataTexture {
+  const bytes = new Uint8Array(field.distance.length);
+  field.distance.forEach((value, i) => {
+    bytes[i] = value === 0 ? 0 : value >= VOID ? 255 : Math.min(254, Math.max(1, Math.round((value / 2) * 254)));
+  });
+  const texture = new DataTexture(bytes, field.width, field.height, RedFormat);
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 /** Give a geometry an aShade attribute for every copy, starting fully lit. */

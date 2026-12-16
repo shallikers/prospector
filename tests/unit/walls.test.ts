@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planWalls, type WallBox } from '../../src/render/wallPlan';
+import { openField, planWalls, VOID, type OpenField, type WallBox } from '../../src/render/wallPlan';
 import { TileMap } from '../../src/rules/tileMap';
 
 /** Whether any wall block covers a point, in world units. */
@@ -65,5 +65,28 @@ describe('wall plan', () => {
     expect(at(1, 4)?.beside).toBe('corridor');
     // A wall with no set-back strip needs no floor under it: there is none at the far corner rock.
     expect(at(0, 5)).toBeUndefined();
+  });
+
+  describe('open field', () => {
+    const field = openField(map, { boxes, ledges }, 8);
+    /** The field's value at a point, in world units. */
+    const at = (f: OpenField, x: number, y: number): number =>
+      f.distance[Math.floor((y + 0.5) * f.perSquare) * f.width + Math.floor((x + 0.5) * f.perSquare)] ?? Number.NaN;
+
+    it('marks floor, and the strip in front of a wall, as open', () => {
+      expect(at(field, 2, 1)).toBe(0);
+      expect(at(field, 2, 0.4)).toBe(0);
+    });
+
+    it('measures how far a point lies inside a wall', () => {
+      // The north wall's face is at 0.25. A point at 0.0 is a quarter of a square in, within a sample.
+      expect(at(field, 2, 0)).toBeGreaterThan(0.15);
+      expect(at(field, 2, 0)).toBeLessThan(0.35);
+      expect(at(field, 2, -0.4)).toBeGreaterThan(at(field, 2, 0));
+    });
+
+    it('marks rock with no wall in it as rock', () => {
+      expect(at(field, 0, 5)).toBe(VOID);
+    });
   });
 });
