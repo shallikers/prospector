@@ -86,7 +86,10 @@ export class StoneSet {
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
 
-  /** Light every stone from its square, and hide those on squares never seen. */
+  /**
+   * Light every stone from its square. A stone shows only when every square it covers is shown, so a stone
+   * near the end of a seen wall never hangs out over the unseen wall beyond.
+   */
   shade(shadeAt: (cell: Point) => Shade): void {
     const mesh = this.#mesh;
     if (!mesh) return;
@@ -94,12 +97,27 @@ export class StoneSet {
     const shades = mesh.geometry.getAttribute('aShade') as InstancedBufferAttribute;
     this.#stones.forEach((stone, i) => {
       const shade = shadeAt(stone.cell);
-      mesh.setMatrixAt(i, shade.brightness > 0 ? (this.#matrices[i] ?? hidden) : hidden);
+      const seen = shade.brightness > 0 && coveredSquares(stone).every((cell) => shadeAt(cell).brightness > 0);
+      mesh.setMatrixAt(i, seen ? (this.#matrices[i] ?? hidden) : hidden);
       shades.setXY(i, shade.brightness, shade.saturation);
     });
     mesh.instanceMatrix.needsUpdate = true;
     shades.needsUpdate = true;
   }
+}
+
+/** The map squares a stone's footprint reaches into, seen from above. A stone just touching an edge does not count. */
+function coveredSquares(stone: Stone): Point[] {
+  const cos = Math.abs(Math.cos(stone.turn));
+  const sin = Math.abs(Math.sin(stone.turn));
+  const margin = 0.01;
+  const halfX = Math.max(0, (cos * stone.width + sin * stone.depth) / 2 - margin);
+  const halfZ = Math.max(0, (sin * stone.width + cos * stone.depth) / 2 - margin);
+  const cells: Point[] = [];
+  for (let y = Math.round(stone.z - halfZ); y <= Math.round(stone.z + halfZ); y++) {
+    for (let x = Math.round(stone.x - halfX); x <= Math.round(stone.x + halfX); x++) cells.push({ x, y });
+  }
+  return cells;
 }
 
 /** A block with its front edges cut at an angle: one unit each way, its front facing +z. */
