@@ -5,7 +5,14 @@ export interface LabHook {
   ready: boolean;
   prospector: () => { x: number; y: number };
   look: (change: object) => void;
-  settings: () => { hud: string; palette: string; lanternRadius: number; camera: { view: string } };
+  settings: () => {
+    hud: string;
+    palette: string;
+    lanternRadius: number;
+    camera: { view: string };
+    walls: { height: string; tops: string };
+    colours: Record<string, string>;
+  };
   messages: () => string[];
   settle: () => void;
   screenOf: (square: { x: number; y: number }) => { x: number; y: number };

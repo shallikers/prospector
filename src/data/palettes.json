@@ -1,18 +1,11 @@
 {
-  "about": "Claude's suggested colour palettes for the look lab. Steve chooses between them. Each sets the stone, the light's warmth and the HUD.",
+  "about": "Claude's suggested colour palettes for the look lab. Steve chooses between them. Each sets the stone, the light's warmth and the HUD. strip is the floor along the foot of a room wall; roomWall and corridorWall are the faces of the two kinds of wall. wallSide is used for the well and the sides of a chasm; door frames use roomWall and trim.",
   "palettes": {
-    "lamplight": {
-      "name": "Lamplight",
-      "about": "Warm ochre stone under lantern light, with amber lettering.",
-      "floor": "#b58a5a", "floorAlt": "#a87d50", "corridor": "#8a6a4a",
-      "wallTop": "#d4b48a", "wallSide": "#6e5038", "door": "#7a4a26", "trim": "#5c5450",
-      "lowerFloor": "#4a3a2c", "grid": "#2a1c10", "letter": "#ffe9b0",
-      "hud": { "panel": "#1a120cdd", "text": "#f2e2c4", "dim": "#a8916c", "accent": "#ffc21f" }
-    },
     "slateEmber": {
       "name": "Slate and Ember",
       "about": "Cool blue-grey slate, with rust and ember for warmth.",
-      "floor": "#6f7a86", "floorAlt": "#66717d", "corridor": "#555e68",
+      "floor": "#6f7a86", "floorAlt": "#66717d", "corridor": "#555e68", "strip": "#58626d",
+      "roomWall": "#3b4350", "corridorWall": "#2e333b",
       "wallTop": "#a3adb8", "wallSide": "#3b4350", "door": "#8a4426", "trim": "#4a4f58",
       "lowerFloor": "#2e343c", "grid": "#151a20", "letter": "#ffd2b0",
       "hud": { "panel": "#11151add", "text": "#e3e8ee", "dim": "#8994a0", "accent": "#ff7a3d" }
@@ -20,7 +13,8 @@
     "mossyDeep": {
       "name": "Mossy Deep",
       "about": "Damp green-grey stone and moss, with pale teal lettering.",
-      "floor": "#6f7d5c", "floorAlt": "#667454", "corridor": "#56604a",
+      "floor": "#6f7d5c", "floorAlt": "#667454", "corridor": "#56604a", "strip": "#5a6649",
+      "roomWall": "#3e4a36", "corridorWall": "#30382b",
       "wallTop": "#9eae86", "wallSide": "#3e4a36", "door": "#5c4630", "trim": "#4c5446",
       "lowerFloor": "#2c3426", "grid": "#161c12", "letter": "#c8ffe8",
       "hud": { "panel": "#10160edd", "text": "#e0ecd6", "dim": "#8fa080", "accent": "#5fe0b4" }
@@ -28,7 +22,8 @@
     "amethyst": {
       "name": "Amethyst",
       "about": "Violet-tinged stone with gold, matching the title screen's colours.",
-      "floor": "#7c6a92", "floorAlt": "#726088", "corridor": "#5e5272",
+      "floor": "#7c6a92", "floorAlt": "#726088", "corridor": "#5e5272", "strip": "#645578",
+      "roomWall": "#3a2e52", "corridorWall": "#2d2440",
       "wallTop": "#b4a2cc", "wallSide": "#3a2e52", "door": "#6a4a2e", "trim": "#4e4660",
       "lowerFloor": "#2c2440", "grid": "#140e22", "letter": "#ffe27a",
       "hud": { "panel": "#140c22dd", "text": "#ece2ff", "dim": "#9a8cb8", "accent": "#ffc21f" }
@@ -36,7 +31,8 @@
     "boneInk": {
       "name": "Bone and Ink",
       "about": "Pale bone floors against near-black walls: high contrast, with red.",
-      "floor": "#cfc6b4", "floorAlt": "#c4baa6", "corridor": "#a59c8a",
+      "floor": "#cfc6b4", "floorAlt": "#c4baa6", "corridor": "#a59c8a", "strip": "#b3a993",
+      "roomWall": "#1e1c1a", "corridorWall": "#2a2724",
       "wallTop": "#4a4642", "wallSide": "#1e1c1a", "door": "#6e2a22", "trim": "#3a3836",
       "lowerFloor": "#3e3a34", "grid": "#5a524a", "letter": "#ff6a5a",
       "hud": { "panel": "#0c0b0add", "text": "#f0ebe2", "dim": "#9c958a", "accent": "#e8473a" }

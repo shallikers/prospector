@@ -50,7 +50,8 @@ export class LabView {
 
   /** Apply new look settings at once, with no reload. */
   apply(settings: LookSettings): void {
-    const paletteChanged = settings.palette !== this.#settings.palette;
+    const paletteChanged =
+      settings.palette !== this.#settings.palette || JSON.stringify(settings.colours) !== JSON.stringify(this.#settings.colours);
     this.#settings = settings;
     const palette = paletteFor(settings);
     this.#stage.rig.apply(settings.camera);
@@ -86,7 +87,7 @@ export class LabView {
   refresh(): void {
     const { sight, prospector } = this.#world;
     const settings = this.#settings;
-    this.#level.refresh({ sight, prospector, settings, elevation: this.#stage.rig.elevation });
+    this.#level.refresh({ sight, prospector, settings });
     const shadeAt = (point: Point) => shadeFor(this.#world.map.at(point), sight.knowledge(point), distance(point, prospector), settings);
     this.#prospector.setShade(shadeAt(prospector));
     for (const monster of this.#world.monsters) {

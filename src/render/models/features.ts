@@ -26,19 +26,22 @@ export function floorGeometry(gaps: boolean): BufferGeometry {
   return geometry;
 }
 
-/** A wall block one unit tall, its top face in the palette's top colour and its sides in the side colour. */
-export function wallGeometry(palette: Palette): BufferGeometry {
+/** A wall block one unit each way, standing on the floor, its top face in the palette's top colour and its sides in the side colour. Each block is scaled to its place. */
+export function wallGeometry(palette: Palette, kind: WallKind): BufferGeometry {
   const geometry = new BoxGeometry(1, 1, 1);
   geometry.translate(0, 0.5, 0);
-  paintWall(geometry, palette);
+  paintWall(geometry, palette, kind);
   return geometry;
 }
 
-/** Repaint a wall block for a new palette. */
-export function paintWall(geometry: BufferGeometry, palette: Palette): void {
+/** Which kind of wall a block belongs to, for its colour. */
+export type WallKind = 'room' | 'corridor';
+
+/** Repaint a wall block for a new palette. `sideShade` darkens its sides, where stones are laid over them. */
+export function paintWall(geometry: BufferGeometry, palette: Palette, kind: WallKind = 'room', sideShade = 1): void {
   const normals = geometry.getAttribute('normal');
   const top = new Color(palette.wallTop);
-  const side = new Color(palette.wallSide);
+  const side = new Color(kind === 'room' ? palette.roomWall : palette.corridorWall).multiplyScalar(sideShade);
   const colours = new Float32Array(normals.count * 3);
   for (let i = 0; i < normals.count; i++) {
     const colour = normals.getY(i) > 0.5 ? top : side;
@@ -66,24 +69,56 @@ export function squareOutline(width: number, size = 1): BufferGeometry {
 /** Which way a door's passage runs: north to south, or east to west. */
 export type DoorFacing = 'northSouth' | 'eastWest';
 
-/** A heavy plank door with iron bands, standing open in a stone frame. Built for a north-south passage, and turned for east-west. */
-export function doorModel(palette: Palette, facing: DoorFacing, height: number): Group {
+/** The shape of a doorway: the wall around it, and the opening. */
+export interface DoorShape {
+  /** The wall's height, in squares. */
+  readonly wallHeight: number;
+  /** The opening's height, in squares. Walls lower than this cut it down. */
+  readonly openingHeight: number;
+  /** How far the walls stand back from each side of the square, as a share of the square. */
+  readonly setback: number;
+  /** How much further in than the walls the frame and lintel stand, on each side. */
+  readonly inset: number;
+  /** The lintel's height, in squares. */
+  readonly lintelHeight: number;
+  /** The width of each side of the frame, in squares. */
+  readonly jamb: number;
+  /** How far the lintel stands proud of the frame, front and back together. */
+  readonly lintelOverhang: number;
+  /** The door leaf's height, as a share of the opening. */
+  readonly leafHeight: number;
+}
+
+/**
+ * A heavy plank door standing open in a stone frame. The frame and its
+ * lintel stand in from both faces of the wall. The wall above the lintel is
+ * part of the level's walls, not of the door. Built for a north-south passage,
+ * and turned for east-west.
+ */
+export function doorModel(palette: Palette, facing: DoorFacing, shape: DoorShape): Group {
   const model = new Group();
-  const h = Math.max(0.2, height);
+  const wall = Math.max(0.2, shape.wallHeight);
+  const lintel = shape.lintelHeight;
+  // A wall too low to span the doorway has plain posts and no lintel.
+  const spanned = wall >= shape.openingHeight + lintel;
+  const opening = spanned ? shape.openingHeight : wall;
+  const depth = 1 - 2 * (shape.setback + shape.inset);
+  const jamb = shape.jamb;
   model.add(
-    at(part(box(0.14, h, 0.24), palette.wallSide), -0.43, h / 2, 0),
-    at(part(box(0.14, h, 0.24), palette.wallSide), 0.43, h / 2, 0),
-    at(part(box(1.0, 0.1, 0.26), palette.wallTop), 0, h + 0.05, 0),
+    at(part(box(jamb, opening, depth), palette.roomWall), -0.5 + jamb / 2, opening / 2, 0),
+    at(part(box(jamb, opening, depth), palette.roomWall), 0.5 - jamb / 2, opening / 2, 0),
   );
-  // The door leaf, swung open against the side of the frame.
+  if (spanned) model.add(at(part(box(1.0, lintel, depth + shape.lintelOverhang), palette.trim), 0, opening + lintel / 2, 0));
+  // The door leaf, swung open into the room against the side of the frame.
   const leaf = new Group();
-  const leafHeight = h * 0.92;
+  const leafHeight = opening * shape.leafHeight;
+  const leafWidth = 1 - 2 * jamb;
   leaf.add(
-    at(part(box(0.06, leafHeight, 0.7), palette.door), 0, leafHeight / 2, 0.35),
-    at(part(box(0.075, 0.05, 0.72), palette.trim), 0, leafHeight * 0.25, 0.35),
-    at(part(box(0.075, 0.05, 0.72), palette.trim), 0, leafHeight * 0.75, 0.35),
+    at(part(box(0.06, leafHeight, leafWidth), palette.door), 0, leafHeight / 2, leafWidth / 2),
+    at(part(box(0.075, 0.05, leafWidth + 0.02), palette.trim), 0, leafHeight * 0.25, leafWidth / 2),
+    at(part(box(0.075, 0.05, leafWidth + 0.02), palette.trim), 0, leafHeight * 0.75, leafWidth / 2),
   );
-  leaf.position.set(-0.34, 0, 0.12);
+  leaf.position.set(-0.5 + jamb + 0.03, 0, depth / 2);
   leaf.rotation.y = -0.25;
   model.add(leaf);
   if (facing === 'eastWest') model.rotation.y = Math.PI / 2;

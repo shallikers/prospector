@@ -3,21 +3,39 @@ import palettes from '../data/palettes.json';
 import { Signal } from '../core/signal';
 
 export type CameraView = 'topDown' | 'tilted';
-export type WallHeight = 'full' | 'half' | 'low';
+export type WallHeight = 'tall' | 'full' | 'half' | 'low';
+/** Whether wall tops fade into the dark as they run back from the floor, or stay whole. */
+export type WallTops = 'fade' | 'hard';
 export type HudLayout = 'classic' | 'modern' | 'hybrid';
 
 /** Every choice the look lab's settings panel can make. */
 export interface LookSettings {
   readonly camera: { readonly view: CameraView; readonly tilt: number; readonly perspective: boolean };
-  readonly walls: { readonly height: WallHeight; readonly fadeNear: boolean };
+  readonly walls: { readonly height: WallHeight; readonly tops: WallTops };
   readonly grid: { readonly gaps: boolean; readonly lineStrength: number; readonly reach: boolean; readonly target: boolean };
   readonly light: { readonly litRoom: number; readonly corridor: number; readonly darkRoom: number };
   readonly lanternRadius: number;
   readonly memory: { readonly brightness: number; readonly colour: number };
   readonly palette: string;
+  /** Colours picked in the panel, laid over the palette's own. */
+  readonly colours: SurfaceColours;
   readonly hud: HudLayout;
   readonly letters: boolean;
 }
+
+/** The surfaces whose colours can be picked in the panel, with their names there. */
+export const SURFACES = [
+  ['floor', 'Room floor'],
+  ['floorAlt', 'Room floor, second tone'],
+  ['strip', 'Floor strip by the walls'],
+  ['corridor', 'Corridor floor'],
+  ['roomWall', 'Room walls'],
+  ['corridorWall', 'Corridor walls'],
+  ['wallTop', 'Wall tops'],
+] as const;
+
+export type Surface = (typeof SURFACES)[number][0];
+export type SurfaceColours = Readonly<Partial<Record<Surface, string>>>;
 
 export interface HudColours {
   readonly panel: string;
@@ -32,6 +50,10 @@ export interface Palette {
   readonly floor: string;
   readonly floorAlt: string;
   readonly corridor: string;
+  /** The floor along the foot of a room wall. */
+  readonly strip: string;
+  readonly roomWall: string;
+  readonly corridorWall: string;
   readonly wallTop: string;
   readonly wallSide: string;
   readonly door: string;
@@ -55,10 +77,11 @@ export const WALL_HEIGHTS: Readonly<Record<WallHeight, number>> = lookLab.wallHe
 if (!(lookLab.defaults.palette in PALETTES)) throw new Error(`The look lab's default palette "${lookLab.defaults.palette}" is not in the palettes data file`);
 export const DEFAULT_LOOK: LookSettings = sanitiseLook(lookLab.defaults);
 
+/** The palette the settings choose, with any colours picked in the panel laid over it. */
 export function paletteFor(settings: LookSettings): Palette {
   const palette = PALETTES[settings.palette] ?? Object.values(PALETTES)[0];
   if (!palette) throw new Error('The palettes data file holds no palettes');
-  return palette;
+  return { ...palette, ...settings.colours };
 }
 
 /** A change to some settings: any part, any depth. */
@@ -86,8 +109,8 @@ export function sanitiseLook(raw: unknown, fallback?: LookSettings): LookSetting
       perspective: flag(camera.perspective, base.camera.perspective),
     },
     walls: {
-      height: oneOf(walls.height, ['full', 'half', 'low'], base.walls.height),
-      fadeNear: flag(walls.fadeNear, base.walls.fadeNear),
+      height: oneOf(walls.height, ['tall', 'full', 'half', 'low'], base.walls.height),
+      tops: oneOf(walls.tops, ['fade', 'hard'], base.walls.tops),
     },
     grid: {
       gaps: flag(grid.gaps, base.grid.gaps),
@@ -106,14 +129,19 @@ export function sanitiseLook(raw: unknown, fallback?: LookSettings): LookSetting
       colour: within(memory.colour, RANGES.memoryColour, base.memory.colour),
     },
     palette: typeof o.palette === 'string' && o.palette in PALETTES ? o.palette : base.palette,
+    colours: o.colours === undefined ? (base.colours ?? {}) : surfaceColours(o.colours),
     hud: oneOf(o.hud, ['classic', 'modern', 'hybrid'], base.hud),
     letters: flag(o.letters, base.letters),
   };
 }
 
-/** Apply a change to settings, keeping the result valid. */
+/**
+ * Apply a change to settings, keeping the result valid. Choosing another
+ * palette clears the colours picked over the old one.
+ */
 export function changeLook(settings: LookSettings, change: LookChange): LookSettings {
   const merged: Record<string, unknown> = { ...settings };
+  if (change.palette !== undefined && change.palette !== settings.palette && change.colours === undefined) merged.colours = {};
   for (const [name, value] of Object.entries(change)) {
     const current = merged[name];
     merged[name] = typeof current === 'object' && current !== null ? { ...current, ...(value as object) } : value;
@@ -229,6 +257,14 @@ export class Presets {
     this.#store.save(JSON.stringify(this.#presets));
     this.changed.emit();
   }
+}
+
+/** Keep only known surfaces with colours written as #rrggbb. */
+function surfaceColours(value: unknown): SurfaceColours {
+  const known = new Set<string>(SURFACES.map(([surface]) => surface));
+  return Object.fromEntries(
+    Object.entries(record(value)).filter(([surface, colour]) => known.has(surface) && typeof colour === 'string' && /^#[0-9a-f]{6}$/i.test(colour)),
+  );
 }
 
 function record(value: unknown): Record<string, unknown> {
