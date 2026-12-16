@@ -63,6 +63,8 @@ export class LabView {
     this.#prospector.setGround(ground);
     for (const view of this.#monsters.values()) view.setGround(ground);
     for (const view of this.#items) view.setGround(ground);
+    this.#highlights.setGround(ground);
+    this.#refreshHighlights();
     this.#highlights.setColour(palette.hud.accent);
     for (const monster of this.#world.monsters) {
       const letter = settings.letters ? this.#world.creature(monster.kind).letter : null;

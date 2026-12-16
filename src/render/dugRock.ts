@@ -1,3 +1,4 @@
+import lookLab from '../data/lookLab.json';
 import type { Point } from '../rules/grid';
 import type { TileMap } from '../rules/tileMap';
 import type { FinishMap } from './finish';
@@ -34,6 +35,14 @@ export interface DugMeshes {
   readonly walls: Float32Array;
   /** The top of the rock. */
   readonly tops: Float32Array;
+  /**
+   * The rock cut straight down along each square's edge, one face for each
+   * side. A face is drawn only while its own square is seen, so rock that
+   * ends at a square not yet seen shows a solid end, not a hollow one.
+   */
+  readonly caps: Float32Array;
+  /** The square each corner of the caps belongs to, as x and z, two values a corner. */
+  readonly capOwners: Float32Array;
   /** The uneven floor of every dug square, running on under the rock. */
   readonly floor: Float32Array;
   /** One value for each corner of the floor: 1 where grid lines are drawn, on open floor, and 0 under the rock. */
@@ -90,7 +99,27 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
     const cell = { x: Math.round(x), y: Math.round(z) };
     return finish.isDugRock(cell) || (finish.isDugFloor(cell) && map.at(cell).kind !== 'door');
   };
-  const roughAt = (x: number, z: number): number => shape.roughness * finish.amountAt(x, z);
+  // Built walls and door frames are straight, so dug rock smooths out as it comes up to them and meets them flush.
+  const isBuilt = (cell: Point): boolean => {
+    const kind = map.at(cell).kind;
+    return kind === 'wall' || kind === 'door' || finish.isBuiltRock(cell);
+  };
+  const smoothNearBuilt = (x: number, z: number): number => {
+    const cx = Math.round(x);
+    const cz = Math.round(z);
+    let nearest = 1;
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!isBuilt({ x: cx + dx, y: cz + dz })) continue;
+        const gx = Math.max(0, Math.abs(x - (cx + dx)) - 0.5);
+        const gz = Math.max(0, Math.abs(z - (cz + dz)) - 0.5);
+        nearest = Math.min(nearest, Math.hypot(gx, gz));
+      }
+    }
+    const t = Math.min(1, nearest / lookLab.dug.smoothToBuilt);
+    return t * t * (3 - 2 * t);
+  };
+  const roughAt = (x: number, z: number): number => shape.roughness * finish.amountAt(x, z) * smoothNearBuilt(x, z);
   const pushed = (x: number, y: number, z: number, out: number[]): void => {
     const amount = roughAt(x, z);
     const [px, py, pz] = rockPush(x, y, z, shape.noiseScale);
@@ -185,6 +214,54 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
     else addWall(q, p);
   };
 
+  // The caps: along every square's edge, the rock between two samples is cut straight down, once for each side.
+  const caps: number[] = [];
+  const capOwners: number[] = [];
+  const addCap = (p: [number, number], q: [number, number], owner: Point, towards: [number, number]): void => {
+    if (!keep(owner.x, owner.y)) return;
+    // Wound to face away from the owner, into the square beside it.
+    const facing = (q[1] - p[1]) * towards[0] - (q[0] - p[0]) * towards[1];
+    const [a, b] = facing >= 0 ? [p, q] : [q, p];
+    for (let r = 0; r < rows; r++) {
+      const y0 = bottom + ((top - bottom) * r) / rows;
+      // The top row stops just under the rock's top, so the cap's edge never flickers through it.
+      const y1 = r + 1 === rows ? top - 0.003 : bottom + ((top - bottom) * (r + 1)) / rows;
+      pushed(b[0], y0, b[1], caps);
+      pushed(a[0], y0, a[1], caps);
+      pushed(a[0], y1, a[1], caps);
+      pushed(b[0], y0, b[1], caps);
+      pushed(a[0], y1, a[1], caps);
+      pushed(b[0], y1, b[1], caps);
+      for (let k = 0; k < 6; k++) capOwners.push(owner.x, owner.y);
+    }
+  };
+  const capSegment = (a: number, b: number, across: boolean): void => {
+    const va = value[a] ?? 0;
+    const vb = value[b] ?? 0;
+    if (va >= 0 && vb >= 0) return;
+    // Deep in the rock there are no tops, so no caps either.
+    if (va + level < 0.002 && vb + level < 0.002) return;
+    const point = (id: number): [number, number] => [worldOf(id % width), worldOf(Math.floor(id / width))];
+    const p = va < 0 ? point(a) : crossing(a, b);
+    const q = vb < 0 ? point(b) : crossing(a, b);
+    // The edge runs between two squares: one before it and one after it, across the line.
+    const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] as const;
+    const before = across ? { x: Math.round(mid[0] - 0.5), y: Math.round(mid[1]) } : { x: Math.round(mid[0]), y: Math.round(mid[1] - 0.5) };
+    const after = across ? { x: before.x + 1, y: before.y } : { x: before.x, y: before.y + 1 };
+    const step: [number, number] = across ? [1, 0] : [0, 1];
+    addCap(p, q, before, step);
+    addCap(p, q, after, [-step[0], -step[1]]);
+  };
+  for (let j = 0; j < height; j++) {
+    for (let i = 0; i < width; i++) {
+      const a = j * width + i;
+      // A line of samples running down a square's edge, between the squares to its left and right.
+      if (i % n === 0 && j + 1 < height) capSegment(a, a + width, true);
+      // A line running across a square's edge, between the squares above and below it.
+      if (j % n === 0 && i + 1 < width) capSegment(a, a + 1, false);
+    }
+  }
+
   for (let j = 0; j + 1 < height; j++) {
     for (let i = 0; i + 1 < width; i++) {
       const a = j * width + i;
@@ -204,6 +281,8 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
   return {
     walls: new Float32Array(walls),
     tops: new Float32Array(tops),
+    caps: new Float32Array(caps),
+    capOwners: new Float32Array(capOwners),
     ...buildFloor(map, finish, shape),
     field: { width, height, perSquare: n, distance },
   };

@@ -2,6 +2,8 @@ import {
   BufferGeometry,
   Color,
   DataTexture,
+  DoubleSide,
+  FrontSide,
   Float32BufferAttribute,
   Group,
   LatheGeometry,
@@ -48,7 +50,7 @@ export interface DugUniforms {
   readonly uTopFade: { value: Vector2 };
 }
 
-type Part = 'rock' | 'top' | 'floor';
+type Part = 'rock' | 'top' | 'floor' | 'cap';
 
 /**
  * Everything dug out of the rock: the rough walls and their tops, the
@@ -82,6 +84,7 @@ export class DugView {
       rock: dugMaterial('rock', uniforms, this.#field, this.#fieldSize, this.#grid),
       top: dugMaterial('top', uniforms, this.#field, this.#fieldSize, this.#grid),
       floor: dugMaterial('floor', uniforms, this.#field, this.#fieldSize, this.#grid),
+      cap: dugMaterial('cap', uniforms, this.#field, this.#fieldSize, this.#grid),
       pillar: dugMaterial('rock', uniforms, this.#field, this.#fieldSize, this.#grid),
     };
     this.object.add(this.pebbles.object);
@@ -111,6 +114,8 @@ export class DugView {
     old.dispose();
     this.#add(dug.walls, this.#materials.rock);
     this.#add(dug.tops, this.#materials.top);
+    const caps = this.#add(dug.caps, this.#materials.cap);
+    caps.geometry.setAttribute('aOwner', new Float32BufferAttribute(dug.capOwners, 2));
     const floor = this.#add(dug.floor, this.#materials.floor);
     floor.geometry.setAttribute('aGrid', new Float32BufferAttribute(dug.floorGrid, 1));
     this.#add(this.#pillars(shape, pillar), this.#materials.pillar);
@@ -129,6 +134,7 @@ export class DugView {
   /** Colour the rock, tops and floor for a palette. */
   paint(palette: Palette): void {
     this.#materials.rock.color.set(palette.corridorWall);
+    this.#materials.cap.color.set(palette.corridorWall);
     this.#materials.top.color.set(palette.wallTop);
     // A pillar stands in the open, so it is drawn halfway between the rock and the wall tops to stand out from the floor.
     this.#materials.pillar.color.set(palette.corridorWall).lerp(new Color(palette.wallTop), 0.5);
@@ -215,22 +221,25 @@ function dugMaterial(
   fieldSize: { value: Vector3 },
   grid: { colour: { value: Color }; strength: { value: number } },
 ): MeshLambertMaterial {
-  const material = new MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+  // Rock is drawn from both sides. Where rock is thin, or cut off at a square not yet seen, its back shows, and must not be see-through.
+  const material = new MeshLambertMaterial({ color: 0xffffff, flatShading: true, side: part === 'rock' ? DoubleSide : FrontSide });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { uDugField: field, uDugFieldSize: fieldSize, uGridColour: grid.colour, uGridStrength: grid.strength });
-    shader.vertexShader = `varying vec3 vDugWorld;\n${part === 'floor' ? 'attribute float aGrid;\nvarying float vGrid;\n' : ''}${shader.vertexShader.replace(
+    shader.vertexShader = `varying vec3 vDugWorld;\n${part === 'floor' ? 'attribute float aGrid;\nvarying float vGrid;\n' : ''}${part === 'cap' ? 'attribute vec2 aOwner;\nvarying vec2 vOwner;\n' : ''}${shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
-  vDugWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;${part === 'floor' ? '\n  vGrid = aGrid;' : ''}`,
+  vDugWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;${part === 'floor' ? '\n  vGrid = aGrid;' : ''}${part === 'cap' ? '\n  vOwner = aOwner;' : ''}`,
     )}`;
-    shader.fragmentShader = `varying vec3 vDugWorld;\n${part === 'floor' ? 'varying float vGrid;\n' : ''}uniform sampler2D uLight;\nuniform sampler2D uDugField;\nuniform vec3 uDugFieldSize;\nuniform vec3 uFieldSize;\nuniform float uFadeTops;\nuniform vec2 uTopFade;\nuniform vec3 uGridColour;\nuniform float uGridStrength;
+    shader.fragmentShader = `varying vec3 vDugWorld;\n${part === 'floor' ? 'varying float vGrid;\n' : ''}${part === 'cap' ? 'varying vec2 vOwner;\n' : ''}uniform sampler2D uLight;\nuniform sampler2D uDugField;\nuniform vec3 uDugFieldSize;\nuniform vec3 uFieldSize;\nuniform float uFadeTops;\nuniform vec2 uTopFade;\nuniform vec3 uGridColour;\nuniform float uGridStrength;
 ${shader.fragmentShader.replace(
   OUTPUT,
   `{
     // Nothing over a square not yet seen: its light is zero.
-    if (texelFetch(uLight, ivec2(floor(vDugWorld.xz + 0.5)), 0).r <= 0.0) discard;
+    // A cap lies on a square's edge, so it asks about the square it belongs to.
+    vec2 dugSquare = ${part === 'cap' ? 'floor(vOwner + 0.5)' : 'floor(vDugWorld.xz + 0.5)'};
+    if (texelFetch(uLight, ivec2(dugSquare), 0).r <= 0.0) discard;
   }
-  vec2 dugUv = (vDugWorld.xz + 0.5) / uFieldSize.xy;
+  vec2 dugUv = ${part === 'cap' ? '(vOwner + 0.5)' : '(vDugWorld.xz + 0.5)'} / uFieldSize.xy;
   vec2 dugLight = texture(uLight, dugUv).rg * vec2(2.0, 1.0);
   ${
     part === 'top'
@@ -253,6 +262,7 @@ ${shader.fragmentShader.replace(
   }
   vec3 shadeGrey = vec3(dot(outgoingLight, vec3(0.299, 0.587, 0.114)));
   outgoingLight = mix(shadeGrey, outgoingLight, dugLight.y) * dugLight.x;
+  ${part === 'rock' ? '// The back of a rock face looks into solid rock, so it is drawn black, as the wall faces that look into rock are.\n  if (!gl_FrontFacing) outgoingLight = vec3(0.0);' : ''}
   ${OUTPUT}`,
 )}`;
   };

@@ -252,6 +252,7 @@
     "floorPerSquare": 4,
     "noiseScale": 2.2,
     "floorNoiseScale": 1.6,
-    "about": "Dug corridors. perSquare: how finely the outline of the rock is traced. wallRows: facets up a dug wall. floorPerSquare: facets across a square of dug floor. noiseScale and floorNoiseScale: how many bumps to a square, on the walls and on the floor."
+    "smoothToBuilt": 0.5,
+    "about": "Dug corridors. perSquare: how finely the outline of the rock is traced. wallRows: facets up a dug wall. floorPerSquare: facets across a square of dug floor. noiseScale and floorNoiseScale: how many bumps to a square, on the walls and on the floor. smoothToBuilt: how far, in squares, dug rock takes to smooth out as it comes up to a built wall or door frame, so the two meet flush."
   }
 }
