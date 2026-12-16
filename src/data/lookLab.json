@@ -254,6 +254,7 @@
     "floorNoiseScale": 1.6,
     "smoothToBuilt": 0.5,
     "floorUnderRock": 0.4,
-    "about": "Dug corridors. perSquare: how finely the outline of the rock is traced. wallRows: facets up a dug wall. floorPerSquare: facets across a square of dug floor. noiseScale and floorNoiseScale: how many bumps to a square, on the walls and on the floor. smoothToBuilt: how far, in squares, dug rock takes to smooth out as it comes up to a built wall or door frame, so the two meet flush. floorUnderRock: how far, in squares, the dug floor runs on under the rock, so the walls' feet always stand on it."
+    "joinLift": 0.006,
+    "about": "Dug corridors. perSquare: how finely the outline of the rock is traced. wallRows: facets up a dug wall. floorPerSquare: facets across a square of dug floor. noiseScale and floorNoiseScale: how many bumps to a square, on the walls and on the floor. smoothToBuilt: how far, in squares, dug rock takes to smooth out as it comes up to a built wall or door frame, so the two meet flush. floorUnderRock: how far, in squares, the dug floor runs on under the rock, so the walls' feet always stand on it. joinLift: how far, in squares, a dug top rises above a built wall's top where they meet, so the join never shows a gap."
   }
 }

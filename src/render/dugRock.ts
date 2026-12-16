@@ -148,6 +148,8 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
     return [xl + (xh - xl) * t, zl + (zh - zl) * t];
   };
 
+  // Right against a built wall the top rises a hair above the wall's own top, so no edge of the wall shows through the join.
+  const topAt = ([x, z]: readonly [number, number]): number => top + lookLab.dug.joinLift * (1 - smoothNearBuilt(x, z));
   const addTop = (pts: readonly [number, number][]): void => {
     // A fan over the solid part, each triangle wound to face up.
     const first = pts[0];
@@ -161,9 +163,9 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
       if (!keep(cx, cz)) continue;
       const up = (b[1] - first[1]) * (c[0] - first[0]) - (b[0] - first[0]) * (c[1] - first[1]);
       const [p, q] = up >= 0 ? [b, c] : [c, b];
-      pushed(first[0], top, first[1], tops);
-      pushed(p[0], top, p[1], tops);
-      pushed(q[0], top, q[1], tops);
+      pushed(first[0], topAt(first), first[1], tops);
+      pushed(p[0], topAt(p), p[1], tops);
+      pushed(q[0], topAt(q), q[1], tops);
     }
   };
 
@@ -189,8 +191,6 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
     const solid = vs.map((v) => v < 0);
     if (solid.every((s) => !s)) return;
     const point = (id: number): [number, number] => [worldOf(id % width), worldOf(Math.floor(id / width))];
-    // Tops only near the floor: deep in the rock they would be faded to black anyway.
-    if (vs.every((v) => v + level < 0.002)) return;
     if (solid.every((s) => s)) {
       addTop(ids.map(point));
       return;
@@ -234,7 +234,7 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
     for (let r = 0; r < rows; r++) {
       const y0 = bottom + ((top - bottom) * r) / rows;
       // The top row stops just under the rock's top, so the cap's edge never flickers through it.
-      const y1 = r + 1 === rows ? top - 0.003 : bottom + ((top - bottom) * (r + 1)) / rows;
+      const y1 = r + 1 === rows ? top - 0.02 : bottom + ((top - bottom) * (r + 1)) / rows;
       pushed(b[0], y0, b[1], caps);
       pushed(a[0], y0, a[1], caps);
       pushed(a[0], y1, a[1], caps);
@@ -248,8 +248,6 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
     const va = value[a] ?? 0;
     const vb = value[b] ?? 0;
     if (va >= 0 && vb >= 0) return;
-    // Deep in the rock there are no tops, so no caps either.
-    if (va + level < 0.002 && vb + level < 0.002) return;
     const point = (id: number): [number, number] => [worldOf(id % width), worldOf(Math.floor(id / width))];
     const p = va < 0 ? point(a) : crossing(a, b);
     const q = vb < 0 ? point(b) : crossing(a, b);
@@ -258,6 +256,8 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
     const before = across ? { x: Math.round(mid[0] - 0.5), y: Math.round(mid[1]) } : { x: Math.round(mid[0]), y: Math.round(mid[1] - 0.5) };
     const after = across ? { x: before.x + 1, y: before.y } : { x: before.x, y: before.y + 1 };
     const step: [number, number] = across ? [1, 0] : [0, 1];
+    // Where dug rock meets a built wall the wall closes it, so there is no cut to cap.
+    if (isBuilt(before) || isBuilt(after)) return;
     addCap(p, q, before, step);
     addCap(p, q, after, [-step[0], -step[1]]);
   };

@@ -209,6 +209,9 @@ function fieldTexture(field: OpenField): DataTexture {
 /** The end of three.js's fragment shader, where the colour is written out. */
 const OUTPUT = '#include <opaque_fragment>';
 
+/** How far a wall's face stands back from its square's edge, written for a shader. */
+const SETBACK = lookLab.wallShape.setback.toFixed(3);
+
 /**
  * A flat-shaded material for one part of the dug rock. It takes its light
  * from the level's light map at each point, and draws nothing over a square
@@ -232,6 +235,22 @@ function dugMaterial(
   vDugWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;${part === 'floor' ? '\n  vGrid = aGrid;' : ''}${part === 'cap' ? '\n  vOwner = aOwner;' : ''}${part === 'rock' ? '\n  vFacing = aFacing;' : ''}`,
     )}`;
     shader.fragmentShader = `varying vec3 vDugWorld;\n${part === 'floor' ? 'varying float vGrid;\n' : ''}${part === 'cap' ? 'varying vec2 vOwner;\n' : ''}${part === 'rock' ? 'varying vec2 vFacing;\n' : ''}uniform sampler2D uLight;\nuniform sampler2D uDugField;\nuniform vec3 uDugFieldSize;\nuniform vec3 uFieldSize;\nuniform float uFadeTops;\nuniform vec2 uTopFade;\nuniform vec3 uGridColour;\nuniform float uGridStrength;
+// How far a point is from the nearest floor already seen, measured to the edge of its square. Rock beside floor not
+// yet seen is treated as deep rock, so nothing of it shows that the prospector could not know.
+float dugSeenGap(vec2 p) {
+  vec2 here = floor(p + 0.5);
+  float gap = 9.0;
+  for (int dz = -2; dz <= 2; dz++) {
+    for (int dx = -2; dx <= 2; dx++) {
+      vec2 square = here + vec2(float(dx), float(dz));
+      if (texelFetch(uLight, ivec2(square), 0).r <= 0.0) continue;
+      vec2 centreUv = ((square + 0.5) * uDugFieldSize.z + 0.5) / uDugFieldSize.xy;
+      if (texture(uDugField, centreUv).r > 0.0) continue;
+      gap = min(gap, length(max(abs(p - square) - 0.5, 0.0)));
+    }
+  }
+  return gap;
+}
 ${shader.fragmentShader.replace(
   OUTPUT,
   `{
@@ -243,11 +262,11 @@ ${shader.fragmentShader.replace(
   vec2 dugUv = ${part === 'cap' ? '(vOwner + 0.5)' : '(vDugWorld.xz + 0.5)'} / uFieldSize.xy;
   vec2 dugLight = texture(uLight, dugUv).rg * vec2(2.0, 1.0);
   ${
-    part === 'top' || part === 'cap'
+    part === 'top'
       ? `if (uFadeTops > 0.5) {
     // The field's samples sit on square edges and between them, so a sample's place is a whole number of steps from the map's corner.
     vec2 fieldUv = ((vDugWorld.xz + 0.5) * uDugFieldSize.z + 0.5) / uDugFieldSize.xy;
-    float inside = texture(uDugField, fieldUv).r * 255.0 / 254.0 * 2.0;
+    float inside = max(texture(uDugField, fieldUv).r * 255.0 / 254.0 * 2.0, dugSeenGap(vDugWorld.xz) - ${SETBACK});
     outgoingLight *= 1.0 - smoothstep(uTopFade.x, uTopFade.x + uTopFade.y, inside);
   }`
       : ''
@@ -257,7 +276,8 @@ ${shader.fragmentShader.replace(
       ? `{
     // The floor runs on under the rock only far enough to meet the walls' feet. Deeper in, where the rock has no top, it would show.
     vec2 underUv = ((vDugWorld.xz + 0.5) * uDugFieldSize.z + 0.5) / uDugFieldSize.xy;
-    if (texture(uDugField, underUv).r * 255.0 / 254.0 * 2.0 > ${lookLab.dug.floorUnderRock.toFixed(3)}) discard;
+    float under = texture(uDugField, underUv).r * 255.0 / 254.0 * 2.0;
+    if (under > 0.0 && max(under, dugSeenGap(vDugWorld.xz) - ${SETBACK}) > ${lookLab.dug.floorUnderRock.toFixed(3)}) discard;
   }
   {
     vec2 edge = abs(fract(vDugWorld.xz + 0.5) - 0.5);
@@ -268,6 +288,7 @@ ${shader.fragmentShader.replace(
   }
   vec3 shadeGrey = vec3(dot(outgoingLight, vec3(0.299, 0.587, 0.114)));
   outgoingLight = mix(shadeGrey, outgoingLight, dugLight.y) * dugLight.x;
+  ${part === 'cap' ? '// A cap only shows where its rock is cut off at a square not yet seen, so it looks onto that square and is drawn black.\n  outgoingLight = vec3(0.0);' : ''}
   ${part === 'rock' ? '// The back of a rock face looks into solid rock, and a face that looks onto a square not yet seen shows nothing the prospector knows. Both are drawn black, as the wall faces that look into rock are.\n  if (!gl_FrontFacing || texelFetch(uLight, ivec2(floor(vFacing + 0.5)), 0).r <= 0.0) outgoingLight = vec3(0.0);' : ''}
   ${OUTPUT}`,
 )}`;
