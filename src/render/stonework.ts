@@ -239,6 +239,70 @@ export function rocksFor(face: WallFace, wallHeight: number, sizes: StoneSizes):
   return stones;
 }
 
+/** How a damaged built place breaks its stone, at full damage, from the look lab data file. */
+export interface DamageSizes {
+  readonly blockTilt: number;
+  readonly blockTwist: number;
+  readonly blockChip: number;
+  readonly blockPush: number;
+  readonly blockDarken: number;
+  readonly blockMissing: number;
+  readonly rubblePerSquare: number;
+  readonly rubbleSmallest: number;
+  readonly rubbleLargest: number;
+  readonly rubbleReach: number;
+}
+
+/**
+ * A wall block or kerb as damage leaves it: tipped, turned, chipped smaller, pushed in or out and darkened, by up
+ * to `amount` of the full damage. Some fall out altogether, and give nothing.
+ */
+export function damaged(stone: Stone, amount: number, sizes: DamageSizes): Stone | null {
+  if (amount <= 0) return stone;
+  const at = (salt: number): number => hash(stone.x + stone.y * 7.3, stone.z - stone.y * 3.1, salt);
+  if (at(30) < amount * sizes.blockMissing) return null;
+  const spread = (salt: number): number => (at(salt) * 2 - 1) * amount;
+  const chip = 1 - at(31) * amount * sizes.blockChip;
+  return {
+    ...stone,
+    width: stone.width * chip,
+    height: stone.height * (1 - at(32) * amount * sizes.blockChip),
+    depth: stone.depth + spread(33) * sizes.blockPush * 2,
+    turn: stone.turn + spread(34) * sizes.blockTwist,
+    tilt: [stone.tilt[0] + spread(35) * sizes.blockTilt, stone.tilt[1] + spread(36) * sizes.blockTilt],
+    tone: stone.tone * (1 - at(37) * amount * sizes.blockDarken),
+  };
+}
+
+/** Chunks of stone fallen from a wall face, lying on the floor in front of it, more where it is more damaged. */
+export function rubbleFor(face: WallFace, amountAt: (cell: Point) => number, sizes: DamageSizes): Stone[] {
+  const stones: Stone[] = [];
+  const tries = Math.round((face.to - face.from) * sizes.rubblePerSquare);
+  for (let n = 0; n < tries; n++) {
+    const along = face.from + hash(face.plane, face.from + n, 40) * (face.to - face.from);
+    const amount = amountAt(cellBehind(face, along));
+    // Each chunk is kept by chance, so a lightly damaged wall has a few and a ruined one many.
+    if (hash(along, face.plane, 41) >= amount) continue;
+    // Bigger chunks lie nearer the wall, small ones roll further.
+    const size = sizes.rubbleSmallest + hash(along, n, 42) * (sizes.rubbleLargest - sizes.rubbleSmallest);
+    const out = size / 2 + hash(face.plane + n, along, 43) ** 2 * sizes.rubbleReach;
+    const { x, z } = onFace(face, along, out);
+    stones.push({
+      cell: { x: Math.round(x), y: Math.round(z) },
+      x,
+      y: size * 0.2,
+      z,
+      width: size * (0.8 + hash(x, z, 44) * 0.5),
+      height: size * (0.5 + hash(x, z, 45) * 0.4),
+      depth: size,
+      turn: hash(x, z, 46) * Math.PI * 2,
+      tilt: [(hash(x, z, 47) - 0.5) * 0.8, (hash(x, z, 48) - 0.5) * 0.8],
+      tone: toneAt(x, z, 49, 0.15),
+    });
+  }
+  return stones;
+}
+
 /** An area of floor, as edges in world units, with the square it takes its light from. */
 export interface FloorArea {
   readonly cell: Point;

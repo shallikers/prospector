@@ -14,8 +14,11 @@ export interface LookSettings {
   readonly walls: { readonly height: WallHeight; readonly tops: WallTops };
   /** Dug places: how round their corners, how rough their rock and how bumpy their floor, at their roughest. */
   readonly dug: { readonly rounding: number; readonly roughness: number; readonly bumps: number };
-  /** How worn the level looks: how dirty, and how strongly dug rock shows its layers and grain, each from 0 to 1. */
-  readonly wear: { readonly dirt: number; readonly grain: number };
+  /**
+   * How worn the level looks, each from 0 to 1: how dirty, how strongly dug rock shows its layers and grain, how
+   * broken the stone of a damaged built place is, and how much rubble has fallen from its walls.
+   */
+  readonly wear: { readonly dirt: number; readonly grain: number; readonly damage: number; readonly rubble: number };
   /** The natural pillar's shape: radii at the waist, foot and top, and how far it flares, in squares. */
   readonly pillar: { readonly waist: number; readonly foot: number; readonly top: number; readonly flare: number };
   readonly grid: { readonly gaps: boolean; readonly lineStrength: number; readonly reach: boolean; readonly target: boolean };
@@ -129,6 +132,8 @@ export function sanitiseLook(raw: unknown, fallback?: LookSettings): LookSetting
     wear: {
       dirt: within(wear.dirt, RANGES.wearDirt, base.wear.dirt),
       grain: within(wear.grain, RANGES.wearGrain, base.wear.grain),
+      damage: within(wear.damage, RANGES.wearDamage, base.wear.damage),
+      rubble: within(wear.rubble, RANGES.wearRubble, base.wear.rubble),
     },
     pillar: {
       waist: within(pillar.waist, RANGES.pillarWaist, base.pillar.waist),

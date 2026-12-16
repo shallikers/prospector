@@ -43,7 +43,9 @@
     },
     "wear": {
       "dirt": 0.5,
-      "grain": 0.6
+      "grain": 0.6,
+      "damage": 0.7,
+      "rubble": 0.7
     }
   },
   "ranges": {
@@ -112,6 +114,14 @@
       1
     ],
     "wearGrain": [
+      0,
+      1
+    ],
+    "wearDamage": [
+      0,
+      1
+    ],
+    "wearRubble": [
       0,
       1
     ]
@@ -291,6 +301,20 @@
     "layerStrength": 0.35,
     "grainScale": 16,
     "grainStrength": 0.2,
-    "about": "How the level wears. dirtColour: the colour dirt multiplies into a surface. blotchScale and speckleScale: how many dirt blotches and specks to a square. blotchFrom and blotchTo: how much of the floor the blotches cover, and how soft their edges are. blotchStrength: how dark a blotch is at full dirt. footHeight and footStrength: how far up a wall the grime at its foot reaches, in squares, and how dark it is. layerScale: how many rock layers to a square up a dug wall; layerStretch and layerWander: how long and how wavy they are. layerStrength and grainStrength: how dark the layers and the fine grain are at full grain. grainScale: specks of grain to a square."
+    "blockTilt": 0.14,
+    "blockTwist": 0.16,
+    "blockChip": 0.35,
+    "blockPush": 0.05,
+    "blockDarken": 0.35,
+    "blockMissing": 0.12,
+    "tileTilt": 0.07,
+    "tileSink": 0.05,
+    "tileTwist": 0.12,
+    "tileShrink": 0.12,
+    "rubblePerSquare": 14,
+    "rubbleSmallest": 0.04,
+    "rubbleLargest": 0.17,
+    "rubbleReach": 0.5,
+    "about": "How the level wears. dirtColour: the colour dirt multiplies into a surface. blotchScale and speckleScale: how many dirt blotches and specks to a square. blotchFrom and blotchTo: how much of the floor the blotches cover, and how soft their edges are. blotchStrength: how dark a blotch is at full dirt. footHeight and footStrength: how far up a wall the grime at its foot reaches, in squares, and how dark it is. layerScale: how many rock layers to a square up a dug wall; layerStretch and layerWander: how long and how wavy they are. layerStrength and grainStrength: how dark the layers and the fine grain are at full grain. grainScale: specks of grain to a square. The rest set how a damaged built place looks, at full damage in a ruined room. blockTilt and blockTwist: how far a wall block or kerb tips and turns, in radians. blockChip: the most a block shrinks, as a share, where its edges have broken off. blockPush: how far it sits out of or into its wall. blockDarken: how much darker a broken block gets. blockMissing: the share of blocks that have fallen out. tileTilt, tileSink, tileTwist and tileShrink: how far a floor tile tips, sinks, turns and shrinks, opening its joints. rubblePerSquare: chunks of fallen stone to a square of wall; rubbleSmallest and rubbleLargest: their sizes; rubbleReach: how far from the wall they lie."
   }
 }

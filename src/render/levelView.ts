@@ -2,6 +2,7 @@ import {
   BoxGeometry,
   Color,
   DataTexture,
+  Euler,
   Group,
   LinearFilter,
   RedFormat,
@@ -39,7 +40,7 @@ import { addWear, makeWear } from './wear';
 import type { FinishMap } from './finish';
 import { doorRunsNorthSouth, lightSources, openField, planWalls, VOID, type OpenField, type WallBox } from './wallPlan';
 import { StoneSet, bedGeometry, blockGeometry, pebbleGeometry, rockGeometry, slabGeometry } from './stoneSet';
-import { blocksFor, hash, joinStrips, kerbsFor, pebblesFor, rocksFor, squareArea, wallFaces, type FloorArea, type Stone, type WallFace } from './stonework';
+import { blocksFor, damaged, hash, joinStrips, kerbsFor, pebblesFor, rocksFor, rubbleFor, squareArea, wallFaces, type FloorArea, type Stone, type WallFace } from './stonework';
 import {
   disposeObject,
   makeShadeUniform,
@@ -53,6 +54,7 @@ import {
 
 const SHAPE = lookLab.wallShape;
 const STONE = lookLab.stonework;
+const WEAR = lookLab.wear;
 
 /** How far walls reach below the floor's top, past the slabs and mortar. */
 const FOOTING = SHAPE.footing;
@@ -93,6 +95,8 @@ interface Stonework {
   /** The dark bed the kerb stones sit in, showing in the joints between them. */
   readonly kerbBed: StoneSet;
   readonly kerbs: StoneSet;
+  /** Chunks of stone fallen from damaged walls. */
+  readonly rubble: StoneSet;
   /** Blocks laid like brickwork on room walls. */
   readonly blocks: StoneSet;
   /** Rough rocks bedded into corridor walls. */
@@ -135,7 +139,12 @@ export class LevelView {
   /** The wall faces that look onto floor, which the blocks and rocks are laid on. */
   readonly #faces: readonly WallFace[];
   /** The wall height the blocks and rocks were last laid for. */
-  #laidFor = -1;
+  /** What the wall stones were last laid for: wall height, damage and rubble, so they are laid again only on a change. */
+  #laidFor = '';
+  /** How each square was made, and how damaged its stone is. */
+  readonly #finish: FinishMap;
+  /** The kerb stones as laid, before damage. */
+  readonly #kerbStones: readonly Stone[];
   #features: Feature[] = [];
   /** How worn the level looks, shared by every material that wears. */
   readonly #wear = makeWear();
@@ -147,6 +156,7 @@ export class LevelView {
   constructor(map: TileMap, palette: Palette, settings: LookSettings, finish: FinishMap) {
     this.#map = map;
     this.#palette = palette;
+    this.#finish = finish;
     // Dug floor is drawn by the dug view, uneven; built floor has slabs.
     for (const [point, tile] of map.each()) {
       if (FLOORED.has(tile.kind) && !(finish.isDugFloor(point) && tile.kind !== 'door')) this.#floors.push({ point, gravel: false });
@@ -185,12 +195,13 @@ export class LevelView {
       kerbs: new StoneSet(slabGeometry(STONE.kerbBevel), (p) => p.strip),
       blocks: new StoneSet(blockGeometry(STONE.blockBevel), (p) => p.roomWall),
       rocks: new StoneSet(rockGeometry(STONE.rockRoughness), (p) => p.corridorWall),
+      rubble: new StoneSet(rockGeometry(STONE.rockRoughness), (p) => p.roomWall),
     };
     const work = this.#stonework;
     work.gravelBed.setStones(gravelAreas.map((area) => bed(area, 0, STONE.gravelBedDepth, STONE.gravelBaseShade)), palette);
     work.pebbles.setStones(gravelAreas.flatMap((area) => pebblesFor(area, STONE)), palette);
     work.kerbBed.setStones(roomStrips.map((strip) => bed(strip, STONE.kerbBedTop, STONE.kerbBedDepth, SHAPE.mortarShade)), palette);
-    work.kerbs.setStones(joinStrips(roomStrips).flatMap((strip) => kerbsFor(strip, STONE)), palette);
+    this.#kerbStones = joinStrips(roomStrips).flatMap((strip) => kerbsFor(strip, STONE));
     for (const set of Object.values(work)) {
       set.wear(this.#wear);
       this.object.add(set.object);
@@ -281,7 +292,7 @@ export class LevelView {
     this.#wallField.uFadeTops.value = settings.walls.tops === 'fade' ? 1 : 0;
     this.#wear.uDirt.value = settings.wear.dirt;
     this.#wear.uGrain.value = settings.wear.grain;
-    this.#layWallStones(WALL_HEIGHTS[settings.walls.height]);
+    this.#layWallStones(WALL_HEIGHTS[settings.walls.height], settings.wear);
     this.#dug.setGridStrength(settings.grid.lineStrength);
     this.#dug.rebuild(
       {
@@ -306,13 +317,19 @@ export class LevelView {
     return this.#dug.groundAt(x, z);
   }
 
-  /** Lay the blocks and rocks on the wall faces again, for a new wall height. */
-  #layWallStones(wallHeight: number): void {
-    if (wallHeight === this.#laidFor) return;
-    this.#laidFor = wallHeight;
+  /** Lay the blocks, rocks, kerbs and rubble again, for a new wall height or a new amount of damage or rubble. */
+  #layWallStones(wallHeight: number, wear: LookSettings['wear']): void {
+    const key = `${wallHeight}|${wear.damage}|${wear.rubble}`;
+    if (key === this.#laidFor) return;
+    this.#laidFor = key;
     const room = this.#faces.filter((face) => face.kind === 'room');
     const corridor = this.#faces.filter((face) => face.kind === 'corridor');
-    this.#stonework.blocks.setStones(room.flatMap((face) => blocksFor(face, wallHeight, STONE)), this.#palette);
+    const damageOf = (cell: Point): number => this.#finish.damageAt(cell) * wear.damage;
+    const broken = (stones: readonly Stone[]): Stone[] => stones.flatMap((stone) => damaged(stone, damageOf(stone.cell), WEAR) ?? []);
+    this.#stonework.blocks.setStones(broken(room.flatMap((face) => blocksFor(face, wallHeight, STONE))), this.#palette);
+    this.#stonework.kerbs.setStones(broken(this.#kerbStones), this.#palette);
+    const rubbleOf = (cell: Point): number => this.#finish.damageAt(cell) * wear.rubble;
+    this.#stonework.rubble.setStones(room.flatMap((face) => rubbleFor(face, rubbleOf, WEAR)), this.#palette);
     this.#stonework.rocks.setStones(corridor.flatMap((face) => rocksFor(face, wallHeight, STONE)), this.#palette);
   }
 
@@ -331,6 +348,11 @@ export class LevelView {
     };
     const matrix = new Matrix4();
     const hidden = new Matrix4().makeScale(0, 0, 0);
+    const tile = new Euler();
+    const tileMatrix = new Matrix4();
+    const tilePlace = new Vector3();
+    const tileTurn = new Quaternion();
+    const tileSize = new Vector3();
 
     const floorShade = this.#floorMesh.geometry.getAttribute('aShade') as InstancedBufferAttribute;
     const mortarShade = this.#mortarMesh.geometry.getAttribute('aShade') as InstancedBufferAttribute;
@@ -340,8 +362,15 @@ export class LevelView {
       const seen = shade.brightness > 0;
       // Each tile sits a hair higher or lower than its neighbours, as laid stone does. Corridors have gravel instead.
       const rise = (hash(point.x, point.y, 21) * 2 - 1) * STONE.tileRise;
-      this.#floorMesh.setMatrixAt(i, seen && !gravel ? matrix.makeTranslation(point.x, rise, point.y) : hidden);
-      this.#mortarMesh.setMatrixAt(i, seen && !gravel ? matrix : hidden);
+      // A damaged tile tips, sinks, turns and shrinks, so its joints open up.
+      const broken = this.#finish.damageAt(point) * settings.wear.damage;
+      const spread = (salt: number): number => (hash(point.x, point.y, salt) * 2 - 1) * broken;
+      tile.set(spread(22) * WEAR.tileTilt, spread(23) * WEAR.tileTwist, spread(24) * WEAR.tileTilt);
+      const shrink = 1 - hash(point.x, point.y, 25) * broken * WEAR.tileShrink;
+      const sink = hash(point.x, point.y, 26) * broken * WEAR.tileSink;
+      tileMatrix.compose(tilePlace.set(point.x, rise - sink, point.y), tileTurn.setFromEuler(tile), tileSize.set(shrink, 1, shrink));
+      this.#floorMesh.setMatrixAt(i, seen && !gravel ? tileMatrix : hidden);
+      this.#mortarMesh.setMatrixAt(i, seen && !gravel ? matrix.makeTranslation(point.x, rise, point.y) : hidden);
       mortarShade.setXY(i, shade.brightness, shade.saturation);
       this.#gridMesh.setMatrixAt(i, seen ? matrix.makeTranslation(point.x, gravel ? STONE.gravelGridLift : 0.004, point.y) : hidden);
       floorShade.setXY(i, shade.brightness, shade.saturation);

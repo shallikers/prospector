@@ -65,6 +65,8 @@ const SECTIONS: readonly (readonly [string, readonly Control[]])[] = [
   ['Wear', [
     { type: 'slider', label: 'Dirt', range: RANGES.wearDirt, step: 0.05, show: percent, get: (s) => s.wear.dirt, set: (v) => ({ wear: { dirt: v } }) },
     { type: 'slider', label: 'Rock grain', range: RANGES.wearGrain, step: 0.05, show: percent, get: (s) => s.wear.grain, set: (v) => ({ wear: { grain: v } }) },
+    { type: 'slider', label: 'Stone damage', range: RANGES.wearDamage, step: 0.05, show: percent, get: (s) => s.wear.damage, set: (v) => ({ wear: { damage: v } }) },
+    { type: 'slider', label: 'Rubble', range: RANGES.wearRubble, step: 0.05, show: percent, get: (s) => s.wear.rubble, set: (v) => ({ wear: { rubble: v } }) },
   ]],
   ['Pillars', [
     { type: 'slider', label: 'Waist', range: RANGES.pillarWaist, step: 0.01, show: squares, get: (s) => s.pillar.waist, set: (v) => ({ pillar: { waist: v } }) },

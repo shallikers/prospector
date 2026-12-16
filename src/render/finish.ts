@@ -74,6 +74,25 @@ export class FinishMap {
     return this.#open[point.y * this.#map.width + point.x] ?? BUILT;
   }
 
+  /**
+   * How damaged a built square is, from 0 to 1. A wall square takes the most of the built floor beside it, so
+   * a room's walls are as broken as its floor.
+   */
+  damageAt(point: Point): number {
+    if (!this.#map.inBounds(point)) return 0;
+    if (!ROCK_KINDS.has(this.#map.at(point).kind)) {
+      const own = this.ownAt(point);
+      return own.made === 'built' ? own.amount : 0;
+    }
+    let most = 0;
+    for (const p of this.#around(point)) {
+      if (!this.#map.inBounds(p) || ROCK_KINDS.has(this.#map.at(p).kind)) continue;
+      const near = this.ownAt(p);
+      if (near.made === 'built') most = Math.max(most, near.amount);
+    }
+    return most;
+  }
+
   /** Whether a square is open floor that was dug. */
   isDugFloor(point: Point): boolean {
     return this.ownAt(point).made === 'dug';
