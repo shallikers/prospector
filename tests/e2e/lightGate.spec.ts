@@ -94,3 +94,27 @@ test('every wall height, both top styles and a surface colour draw live without 
   await expectAt(page, { x: 16, y: 3 });
   expect(errors).toEqual([]);
 });
+
+test('the dug corridors and the cave draw, reshape live, and Escape starts the level again', async ({ page }) => {
+  const errors = await openLab(page);
+  // Out of the room by its south door, down the rough corridor and the hewn branch, into the raw cave with the pillar.
+  await press(page, 'j', 'j', 'j', 'j', 'n', 'j', 'j', 'j');
+  await expectAt(page, { x: 9, y: 13 });
+  expect(await messages(page)).toContain('You enter a narrow passage.');
+
+  // The pillar stands at 9,15: it blocks the way.
+  await press(page, 'j', 'j');
+  await expectAt(page, { x: 9, y: 14 });
+
+  // The dug rock and the pillar reshape live as their sliders change.
+  await look(page, { dug: { rounding: 0.6, roughness: 0.3, bumps: 0 }, pillar: { waist: 0.06, foot: 0.5, top: 0.5, flare: 0.8 } });
+  expect((await settings(page)).dug).toEqual({ rounding: 0.6, roughness: 0.3, bumps: 0 });
+  expect((await settings(page)).pillar).toEqual({ waist: 0.06, foot: 0.5, top: 0.5, flare: 0.8 });
+
+  // Escape starts the level again, back at the start, with the settings kept.
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => (window as unknown as { prospector?: { ready: boolean } }).prospector?.ready === true);
+  await expectAt(page, { x: 8, y: 5 });
+  expect((await settings(page)).dug.rounding).toBe(0.6);
+  expect(errors).toEqual([]);
+});

@@ -250,7 +250,14 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
     const toward = Math.hypot(ox - mx, oz - mz) || 1;
     const along = (d: number): Point => ({ x: Math.round(mx + ((ox - mx) / toward) * d), y: Math.round(mz + ((oz - mz) / toward) * d) });
     // Step out from the wall until the step lands on open floor: the wall stands back in its rock square, so a short step can land in rock.
-    const onto = [0.3, 0.5, 0.75, 1].map(along).find((cell) => OPEN_KINDS.has(map.at(cell).kind)) ?? along(0.3);
+    // Failing that, as at a corner beside a doorway, the open square nearest the open side.
+    const isOpen = (cell: Point): boolean => OPEN_KINDS.has(map.at(cell).kind);
+    const nearestOpen = (): Point | undefined => {
+      const around: Point[] = [];
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) around.push({ x: Math.round(ox) + dx, y: Math.round(oz) + dz });
+      return around.filter(isOpen).sort((p1, p2) => Math.hypot(p1.x - ox, p1.y - oz) - Math.hypot(p2.x - ox, p2.y - oz))[0];
+    };
+    const onto = [0.3, 0.5, 0.75, 1].map(along).find(isOpen) ?? nearestOpen() ?? along(0.3);
     if (facing >= 0) addWall(p, q, onto);
     else addWall(q, p, onto);
   };
