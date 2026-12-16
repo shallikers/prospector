@@ -33,6 +33,8 @@ export interface DugShape {
 export interface DugMeshes {
   /** The faces of the rock that look onto the floor. Each triangle faces the floor. */
   readonly walls: Float32Array;
+  /** The open square each corner of the walls looks onto, as x and z, two values a corner. */
+  readonly wallFacing: Float32Array;
   /** The top of the rock. */
   readonly tops: Float32Array;
   /**
@@ -127,6 +129,7 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
   };
 
   const walls: number[] = [];
+  const wallFacing: number[] = [];
   const tops: number[] = [];
   const top = shape.wallHeight;
   const bottom = -shape.footing;
@@ -164,9 +167,10 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
     }
   };
 
-  const addWall = (p: [number, number], q: [number, number]): void => {
+  const addWall = (p: [number, number], q: [number, number], facing: Point): void => {
     if (!keep((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)) return;
     for (let r = 0; r < rows; r++) {
+      for (let k = 0; k < 6; k++) wallFacing.push(facing.x, facing.y);
       const y0 = bottom + ((top - bottom) * r) / rows;
       const y1 = bottom + ((top - bottom) * (r + 1)) / rows;
       // Wound so each triangle faces the floor: q0, p0, p1 and q0, p1, q1.
@@ -210,8 +214,13 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
     const openId = ids[solid.indexOf(false)] ?? 0;
     const [ox, oz] = point(openId);
     const facing = (q[1] - p[1]) * (ox - p[0]) - (q[0] - p[0]) * (oz - p[1]);
-    if (facing >= 0) addWall(p, q);
-    else addWall(q, p);
+    // The square the wall looks onto: the one holding the open corner, nudged off a square's edge towards the open side.
+    const mx = (p[0] + q[0]) / 2;
+    const mz = (p[1] + q[1]) / 2;
+    const toward = Math.hypot(ox - mx, oz - mz) || 1;
+    const onto = { x: Math.round(mx + ((ox - mx) / toward) * 0.3), y: Math.round(mz + ((oz - mz) / toward) * 0.3) };
+    if (facing >= 0) addWall(p, q, onto);
+    else addWall(q, p, onto);
   };
 
   // The caps: along every square's edge, the rock between two samples is cut straight down, once for each side.
@@ -280,6 +289,7 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
 
   return {
     walls: new Float32Array(walls),
+    wallFacing: new Float32Array(wallFacing),
     tops: new Float32Array(tops),
     caps: new Float32Array(caps),
     capOwners: new Float32Array(capOwners),
