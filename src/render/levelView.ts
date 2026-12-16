@@ -275,7 +275,8 @@ export class LevelView {
     // a wall changes where the light on the floor in front of it changes, not a square away.
     const wallLit = (point: Point, tile: Tile): Shade => {
       const own = shadeAt(point, tile);
-      if ((tile.kind !== 'wall' && tile.kind !== 'rock') || own.brightness <= 0) return own;
+      // A door's header is wall too, so it takes its light the same way.
+      if ((tile.kind !== 'wall' && tile.kind !== 'rock' && tile.kind !== 'door') || own.brightness <= 0) return own;
       let best = own;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
         const next = { x: point.x + dx, y: point.y + dy };

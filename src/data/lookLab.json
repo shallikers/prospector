@@ -134,8 +134,8 @@
   "wallShape": {
     "setback": 0.25,
     "doorHeight": 0.8,
-    "topLitEdge": 0.06,
-    "topFadeLength": 0.45,
+    "topLitEdge": 0.25,
+    "topFadeLength": 0.4,
     "fieldPerSquare": 16,
     "mortarShade": 0.3,
     "doorInset": 0.08,
