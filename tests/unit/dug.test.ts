@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import lookLab from '../../src/data/lookLab.json';
-import { buildDug, type DugShape } from '../../src/render/dugRock';
+import { buildDug, dugFloorHeight, type DugShape } from '../../src/render/dugRock';
 import { FinishMap } from '../../src/render/finish';
 import { isOpaque, isWalkable, TileMap } from '../../src/rules/tileMap';
 
@@ -139,7 +139,40 @@ describe('dug rock', () => {
   });
 });
 
+describe('dug floor', () => {
+  const finish = new FinishMap(map);
+  const heightAt = dugFloorHeight(map, finish, { bumps: 0.15, floorNoiseScale: lookLab.dug.floorNoiseScale });
+
+  it('is flat on built floor and in a doorway', () => {
+    expect(Math.abs(heightAt(2, 1))).toBe(0);
+    expect(Math.abs(heightAt(2, 2))).toBe(0);
+  });
+
+  it('meets the doorway with no step', () => {
+    // The edge between the door at 2,2 and the corridor at 2,3.
+    for (const x of [1.7, 2, 2.3]) expect(Math.abs(heightAt(x, 2.5))).toBeLessThan(1e-9);
+  });
+
+  it('rises and dips away from the edges', () => {
+    const heights = [3, 3.2, 3.4, 3.6].map((x) => heightAt(x, 4));
+    expect(heights.some((h) => Math.abs(h) > 1e-4)).toBe(true);
+  });
+});
+
 describe('pillar', () => {
+  it('takes the finish of the corridor it stands in, so it has dug floor under it', () => {
+    const cave = TileMap.parse(['#I#']);
+    const finish = new FinishMap(cave);
+    expect(finish.ownAt({ x: 1, y: 0 })).toEqual({ made: 'dug', amount: lookLab.finish.dug.rough });
+    const dug = buildDug(cave, finish, SHAPE);
+    const underPillar = corners(dug.floor).filter(([x, , z]) => Math.abs(x - 1) < 0.5 && Math.abs(z) < 0.5);
+    expect(underPillar.length).toBeGreaterThan(0);
+  });
+
+  it('is built in a room', () => {
+    expect(new FinishMap(TileMap.parse(['.I.'])).ownAt({ x: 1, y: 0 }).made).toBe('built');
+  });
+
   it('blocks the way but not the view', () => {
     expect(isWalkable('pillar')).toBe(false);
     expect(isOpaque('pillar')).toBe(false);

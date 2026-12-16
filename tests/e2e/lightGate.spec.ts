@@ -112,7 +112,7 @@ test('the dug corridors and the cave draw, reshape live, and Escape starts the l
   expect((await settings(page)).pillar).toEqual({ waist: 0.06, foot: 0.5, top: 0.5, flare: 0.8 });
 
   // Escape starts the level again, back at the start, with the settings kept.
-  await page.keyboard.press('Escape');
+  await Promise.all([page.waitForEvent('load'), page.keyboard.press('Escape')]);
   await page.waitForFunction(() => (window as unknown as { prospector?: { ready: boolean } }).prospector?.ready === true);
   await expectAt(page, { x: 8, y: 5 });
   expect((await settings(page)).dug.rounding).toBe(0.6);

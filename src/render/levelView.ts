@@ -58,7 +58,7 @@ const FOOTING = SHAPE.footing;
 
 
 /** Squares that have a floor slab under them. */
-const FLOORED = new Set(['floor', 'corridor', 'door', 'well']);
+const FLOORED = new Set(['floor', 'corridor', 'door', 'well', 'pillar']);
 
 /** A feature that stands on one square, with its own shade. */
 interface Feature {
@@ -226,7 +226,7 @@ export class LevelView {
 
     this.#gridMaterial = new MeshBasicMaterial({ color: palette.grid, transparent: true, depthWrite: false });
     shadeWithAttribute(this.#gridMaterial);
-    this.#gridMesh = new InstancedMesh(withShade(squareOutline(0.035), this.#floors.length), this.#gridMaterial, this.#floors.length);
+    this.#gridMesh = new InstancedMesh(withShade(squareOutline(lookLab.dug.gridLineWidth), this.#floors.length), this.#gridMaterial, this.#floors.length);
     this.#gridMesh.renderOrder = 1;
 
     for (const mesh of [this.#floorMesh, this.#mortarMesh, this.#gridMesh, ...this.#wallSets.map((set) => set.mesh)]) {

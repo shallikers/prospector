@@ -40,6 +40,7 @@ export class FinishMap {
     for (const [, tile] of map.each()) {
       this.#open.push(tile.kind === 'corridor' ? { made: 'dug', amount: rough } : BUILT);
     }
+    const covered = new Set<number>();
     for (const area of areas) {
       const made: Made = area.made === 'dug' ? 'dug' : 'built';
       const amount = CONDITIONS[made][area.condition];
@@ -50,8 +51,20 @@ export class FinishMap {
         for (let x = x0; x <= x1; x++) {
           if (!map.inBounds({ x, y }) || ROCK_KINDS.has(map.at({ x, y }).kind)) continue;
           this.#open[y * map.width + x] = { made, amount };
+          covered.add(y * map.width + x);
         }
       }
+    }
+    // A pillar no area covers takes the finish of the place it stands in: the roughest dug square beside it, or built.
+    for (const [point, tile] of map.each()) {
+      const index = point.y * map.width + point.x;
+      if (tile.kind !== 'pillar' || covered.has(index)) continue;
+      const dug = this.#around(point)
+        .filter((p) => map.inBounds(p) && map.at(p).kind !== 'pillar')
+        .map((p) => this.#open[p.y * map.width + p.x] ?? BUILT)
+        .filter((f) => f.made === 'dug')
+        .sort((a, b) => b.amount - a.amount)[0];
+      this.#open[index] = dug ?? BUILT;
     }
   }
 

@@ -127,12 +127,12 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
     const t = Math.min(1, nearest / lookLab.dug.smoothToBuilt);
     return t * t * (3 - 2 * t);
   };
+  // Dug tops sit a hair above built wall tops, so where they meet the dug top can run over the wall's edge.
+  const topHeight = shape.wallHeight + lookLab.dug.joinRaise;
   /**
    * Whether a point on a built wall's top lies just past the edge where it meets dug rock. The built wall's back face
-   * stands at that edge, and would show as a black hairline, so the rock top rises a hair as it nears the wall and runs
-   * on over the wall's top as a thin lip, covering the edge.
+   * stands at that edge, and would show as a black hairline, so the rock top runs on over the wall's top as a thin lip.
    */
-  const topAt = (_x: number, _z: number): number => shape.wallHeight + lookLab.dug.joinRaise;
   const underBuiltEdge = (x: number, z: number): boolean => {
     const cell = { x: Math.round(x), y: Math.round(z) };
     if (!isBuilt(cell)) return false;
@@ -149,7 +149,9 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
     const amount = roughAt(x, z);
     const [px, py, pz] = rockPush(x, y, z, shape.noiseScale);
     // Along the top every corner keeps one height and is not pushed at all, so the top's outline is smooth and the top, the walls and the caps share one edge.
-    if (y >= top) out.push(x, topAt(x, z), z);
+    if (y >= top) out.push(x, topHeight, z);
+    // The feet keep their depth, so a wall never lifts off the floor; they are still pushed sideways.
+    else if (y <= bottom) out.push(x + px * amount, y, z + pz * amount);
     else out.push(x + px * amount, y + py * amount, z + pz * amount);
   };
 
@@ -175,8 +177,6 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
     return [xl + (xh - xl) * t, zl + (zh - zl) * t];
   };
 
-  // Right against a built wall the top rises a hair above the wall's own top, so no edge of the wall shows through the join.
-
   const addTop = (pts: readonly [number, number][]): void => {
     // A fan over the solid part, each triangle wound to face up.
     const first = pts[0];
@@ -191,7 +191,7 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
       if (!keep(cx, cz) && !lip) continue;
       const up = (b[1] - first[1]) * (c[0] - first[0]) - (b[0] - first[0]) * (c[1] - first[1]);
       const [p, q] = up >= 0 ? [b, c] : [c, b];
-      for (const [x, z] of [first, p, q]) tops.push(x, lip ? top + lookLab.dug.joinRaise : topAt(x, z), z);
+      for (const [x, z] of [first, p, q]) tops.push(x, topHeight, z);
       for (let k = 0; k < 3; k++) topOwners.push(Math.round(cx), Math.round(cz));
     }
   };
@@ -343,14 +343,35 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
   };
 }
 
-/** The height of the dug floor at a point: 0 on built floor, rising and dipping on dug floor. */
-export function dugFloorHeight(finish: FinishMap, shape: Pick<DugShape, 'bumps' | 'floorNoiseScale'>): (x: number, z: number) => number {
-  return (x, z) => shape.bumps * finish.amountAt(x, z) * floorLump(x, z, shape.floorNoiseScale);
+/**
+ * The height of the dug floor at a point: 0 on built floor and doors, rising and dipping on dug floor. It eases to 0
+ * towards the edge of any square that is not dug ground, so dug floor meets a door's or a room's flat floor with no step.
+ */
+export function dugFloorHeight(
+  map: TileMap,
+  finish: FinishMap,
+  shape: Pick<DugShape, 'bumps' | 'floorNoiseScale'>,
+): (x: number, z: number) => number {
+  return (x, z) => {
+    const cx = Math.round(x);
+    const cz = Math.round(z);
+    let nearest = Infinity;
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (isDugGround(finish, map, { x: cx + dx, y: cz + dz })) continue;
+        const gx = Math.max(0, Math.abs(x - (cx + dx)) - 0.5);
+        const gz = Math.max(0, Math.abs(z - (cz + dz)) - 0.5);
+        nearest = Math.min(nearest, Math.hypot(gx, gz));
+      }
+    }
+    const t = Math.min(1, nearest / lookLab.dug.floorEdgeFade);
+    return shape.bumps * finish.amountAt(x, z) * floorLump(x, z, shape.floorNoiseScale) * t * t * (3 - 2 * t);
+  };
 }
 
 /** The uneven floor of every dug square and the rock beside it, so it runs on under the walls. */
 function buildFloor(map: TileMap, finish: FinishMap, shape: DugShape): { floor: Float32Array; floorGrid: Float32Array } {
-  const heightAt = dugFloorHeight(finish, shape);
+  const heightAt = dugFloorHeight(map, finish, shape);
   const f = Math.max(1, shape.floorPerSquare);
   const corners: number[] = [];
   const grid: number[] = [];

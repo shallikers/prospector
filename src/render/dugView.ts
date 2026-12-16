@@ -107,7 +107,7 @@ export class DugView {
     this.#meshes.length = 0;
 
     const dug = buildDug(this.#map, this.#finish, shape);
-    this.#heightAt = dugFloorHeight(this.#finish, shape);
+    this.#heightAt = dugFloorHeight(this.#map, this.#finish, shape);
     const old = this.#field.value;
     this.#field.value = fieldTexture(dug.field);
     this.#fieldSize.value.set(dug.field.width, dug.field.height, dug.field.perSquare);
@@ -146,8 +146,8 @@ export class DugView {
     this.#materials.rock.color.set(palette.corridorWall);
     this.#materials.cap.color.set(palette.corridorWall);
     this.#materials.top.color.set(palette.wallTop);
-    // A pillar stands in the open, so it is drawn halfway between the rock and the wall tops to stand out from the floor.
-    this.#materials.pillar.color.set(palette.corridorWall).lerp(new Color(palette.wallTop), 0.5);
+    // A pillar stands in the open, so its colour lies partway from the rock towards the wall tops, to stand out from the floor.
+    this.#materials.pillar.color.set(palette.corridorWall).lerp(new Color(palette.wallTop), lookLab.dug.pillarShade);
     this.#materials.floor.color.set(palette.corridor).multiplyScalar(STONE.gravelBaseShade);
     this.#grid.colour.value.set(palette.grid);
     this.pebbles.paint(palette);
@@ -175,7 +175,7 @@ export class DugView {
     const corners: number[] = [];
     const top = shape.wallHeight;
     const bottom = -shape.footing;
-    const steps = 14;
+    const steps = lookLab.dug.pillarSteps;
     const profile: Vector2[] = [new Vector2(0, bottom)];
     for (let k = 0; k <= steps; k++) {
       const y = bottom + ((top - bottom) * k) / steps;
@@ -186,14 +186,14 @@ export class DugView {
     profile.push(new Vector2(0, top));
     for (const [point, tile] of this.#map.each()) {
       if (tile.kind !== 'pillar') continue;
-      const lathe = new LatheGeometry(profile, 9).toNonIndexed();
+      const lathe = new LatheGeometry(profile, lookLab.dug.pillarSides).toNonIndexed();
       const position = lathe.getAttribute('position');
-      const amount = shape.roughness * Math.max(0.3, this.#finish.ownAt(point).amount);
+      const amount = shape.roughness * Math.max(lookLab.dug.pillarLeast, this.#finish.ownAt(point).amount);
       for (let i = 0; i < position.count; i++) {
         const x = position.getX(i) + point.x;
         const y = position.getY(i);
         const z = position.getZ(i) + point.y;
-        const [px, py, pz] = rockPush(x, y, z, lookLab.dug.noiseScale);
+        const [px, py, pz] = rockPush(x, y, z, shape.noiseScale);
         corners.push(x + px * amount, y + py * amount, z + pz * amount);
       }
       lathe.dispose();
@@ -301,7 +301,7 @@ ${shader.fragmentShader.replace(
   }
   {
     vec2 edge = abs(fract(vDugWorld.xz + 0.5) - 0.5);
-    float line = step(0.5 - 0.035, max(edge.x, edge.y)) * vGrid;
+    float line = step(0.5 - ${lookLab.dug.gridLineWidth.toFixed(4)}, max(edge.x, edge.y)) * vGrid;
     outgoingLight = mix(outgoingLight, uGridColour, line * uGridStrength);
   }`
       : ''
