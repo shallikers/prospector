@@ -271,19 +271,23 @@ export class LevelView {
   refresh(light: LevelLight): void {
     const { sight, prospector, settings } = light;
     const shadeAt = (point: Point, tile: Tile): Shade => shadeFor(tile, sight.knowledge(point), distance(point, prospector), settings);
-    // A wall takes its light from the brightest open square it faces, once it has been seen, so the light on
-    // a wall changes where the light on the floor in front of it changes, not a square away.
+    // A wall takes its light from the brightest open square around it, so the light on a wall changes where
+    // the light on the floor in front of it changes, not a square away. That also shows a wall as soon as any
+    // floor beside it has been seen, so a seen square of floor never stands without its walls.
     const wallLit = (point: Point, tile: Tile): Shade => {
       const own = shadeAt(point, tile);
       // A door's header is wall too, so it takes its light the same way.
-      if ((tile.kind !== 'wall' && tile.kind !== 'rock' && tile.kind !== 'door') || own.brightness <= 0) return own;
+      if (tile.kind !== 'wall' && tile.kind !== 'rock' && tile.kind !== 'door') return own;
       let best = own;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-        const next = { x: point.x + dx, y: point.y + dy };
-        const nextTile = this.#map.at(next);
-        if (nextTile.kind === 'wall' || nextTile.kind === 'rock') continue;
-        const shade = shadeAt(next, nextTile);
-        if (shade.brightness > best.brightness) best = shade;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (dx === 0 && dy === 0) continue;
+          const next = { x: point.x + dx, y: point.y + dy };
+          const nextTile = this.#map.at(next);
+          if (nextTile.kind === 'wall' || nextTile.kind === 'rock') continue;
+          const shade = shadeAt(next, nextTile);
+          if (shade.brightness > best.brightness) best = shade;
+        }
       }
       return best;
     };
