@@ -33,7 +33,8 @@
     "dug": {
       "rounding": 0.35,
       "roughness": 0.12,
-      "bumps": 0.06
+      "bumps": 0.06,
+      "topEdge": 1
     },
     "pillar": {
       "waist": 0.16,
@@ -86,6 +87,10 @@
     "dugBumps": [
       0,
       0.15
+    ],
+    "dugTopEdge": [
+      0,
+      1
     ],
     "pillarWaist": [
       0.06,

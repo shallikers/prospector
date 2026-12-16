@@ -117,6 +117,7 @@ export class DugView {
     this.#add(dug.tops, this.#materials.top);
     const caps = this.#add(dug.caps, this.#materials.cap);
     caps.geometry.setAttribute('aOwner', new Float32BufferAttribute(dug.capOwners, 2));
+    caps.geometry.setAttribute('aFacing', new Float32BufferAttribute(dug.capFacing, 2));
     const floor = this.#add(dug.floor, this.#materials.floor);
     floor.geometry.setAttribute('aGrid', new Float32BufferAttribute(dug.floorGrid, 1));
     this.#add(this.#pillars(shape, pillar), this.#materials.pillar);
@@ -229,12 +230,12 @@ function dugMaterial(
   const material = new MeshLambertMaterial({ color: 0xffffff, flatShading: true, side: part === 'rock' ? DoubleSide : FrontSide });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { uDugField: field, uDugFieldSize: fieldSize, uGridColour: grid.colour, uGridStrength: grid.strength });
-    shader.vertexShader = `varying vec3 vDugWorld;\n${part === 'floor' ? 'attribute float aGrid;\nvarying float vGrid;\n' : ''}${part === 'cap' ? 'attribute vec2 aOwner;\nvarying vec2 vOwner;\n' : ''}${part === 'rock' ? 'attribute vec2 aFacing;\nvarying vec2 vFacing;\n' : ''}${shader.vertexShader.replace(
+    shader.vertexShader = `varying vec3 vDugWorld;\n${part === 'floor' ? 'attribute float aGrid;\nvarying float vGrid;\n' : ''}${part === 'cap' ? 'attribute vec2 aOwner;\nvarying vec2 vOwner;\n' : ''}${part === 'rock' || part === 'cap' ? 'attribute vec2 aFacing;\nvarying vec2 vFacing;\n' : ''}${shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
-  vDugWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;${part === 'floor' ? '\n  vGrid = aGrid;' : ''}${part === 'cap' ? '\n  vOwner = aOwner;' : ''}${part === 'rock' ? '\n  vFacing = aFacing;' : ''}`,
+  vDugWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;${part === 'floor' ? '\n  vGrid = aGrid;' : ''}${part === 'cap' ? '\n  vOwner = aOwner;' : ''}${part === 'rock' || part === 'cap' ? '\n  vFacing = aFacing;' : ''}`,
     )}`;
-    shader.fragmentShader = `varying vec3 vDugWorld;\n${part === 'floor' ? 'varying float vGrid;\n' : ''}${part === 'cap' ? 'varying vec2 vOwner;\n' : ''}${part === 'rock' ? 'varying vec2 vFacing;\n' : ''}uniform sampler2D uLight;\nuniform sampler2D uDugField;\nuniform vec3 uDugFieldSize;\nuniform vec3 uFieldSize;\nuniform float uFadeTops;\nuniform vec2 uTopFade;\nuniform vec3 uGridColour;\nuniform float uGridStrength;
+    shader.fragmentShader = `varying vec3 vDugWorld;\n${part === 'floor' ? 'varying float vGrid;\n' : ''}${part === 'cap' ? 'varying vec2 vOwner;\n' : ''}${part === 'rock' || part === 'cap' ? 'varying vec2 vFacing;\n' : ''}uniform sampler2D uLight;\nuniform sampler2D uDugField;\nuniform vec3 uDugFieldSize;\nuniform vec3 uFieldSize;\nuniform float uFadeTops;\nuniform vec2 uTopFade;\nuniform vec3 uGridColour;\nuniform float uGridStrength;
 // How far a point is from the nearest floor already seen, measured to the edge of its square. Rock beside floor not
 // yet seen is treated as deep rock, so nothing of it shows that the prospector could not know.
 float dugSeenGap(vec2 p) {
@@ -257,7 +258,9 @@ ${shader.fragmentShader.replace(
     // Nothing over a square not yet seen: its light is zero.
     // A cap lies on a square's edge, so it asks about the square it belongs to.
     vec2 dugSquare = ${part === 'cap' ? 'floor(vOwner + 0.5)' : 'floor(vDugWorld.xz + 0.5)'};
-    if (texelFetch(uLight, ivec2(dugSquare), 0).r <= 0.0) discard;
+    if (texelFetch(uLight, ivec2(dugSquare), 0).r <= 0.0) discard;${part === 'cap' ? `
+    // Where the square beyond is seen too, the rock is not cut, and the cap would only show its edge through the top.
+    if (texelFetch(uLight, ivec2(floor(vFacing + 0.5)), 0).r > 0.0) discard;` : ''}
   }
   vec2 dugUv = ${part === 'cap' ? '(vOwner + 0.5)' : '(vDugWorld.xz + 0.5)'} / uFieldSize.xy;
   vec2 dugLight = texture(uLight, dugUv).rg * vec2(2.0, 1.0);

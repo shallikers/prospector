@@ -13,6 +13,8 @@ export interface DugShape {
   readonly roughness: number;
   /** How far the floor rises and dips at its roughest, in squares. */
   readonly bumps: number;
+  /** How much of the rock's sideways roughness reaches the outline of its top, from 0 for a smooth outline to 1 for all of it. */
+  readonly topEdge: number;
   readonly wallHeight: number;
   /** How far a wall's face stands back from the edge of its square. */
   readonly setback: number;
@@ -45,6 +47,8 @@ export interface DugMeshes {
   readonly caps: Float32Array;
   /** The square each corner of the caps belongs to, as x and z, two values a corner. */
   readonly capOwners: Float32Array;
+  /** The square each corner of the caps looks onto, as x and z, two values a corner. */
+  readonly capFacing: Float32Array;
   /** The uneven floor of every dug square, running on under the rock. */
   readonly floor: Float32Array;
   /** One value for each corner of the floor: 1 where grid lines are drawn, on open floor, and 0 under the rock. */
@@ -121,17 +125,21 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
     const t = Math.min(1, nearest / lookLab.dug.smoothToBuilt);
     return t * t * (3 - 2 * t);
   };
+  // Right against a built wall the top rises a hair above the wall's own top, so no edge of the wall shows through the join.
+  const topAt = (x: number, z: number): number => shape.wallHeight + lookLab.dug.joinLift * (1 - smoothNearBuilt(x, z));
   const roughAt = (x: number, z: number): number => shape.roughness * finish.amountAt(x, z) * smoothNearBuilt(x, z);
   const pushed = (x: number, y: number, z: number, out: number[]): void => {
     const amount = roughAt(x, z);
     const [px, py, pz] = rockPush(x, y, z, shape.noiseScale);
-    out.push(x + px * amount, y + py * amount, z + pz * amount);
+    // Along the top every corner keeps one height, and is pushed only sideways, so the top, the walls and the caps share one edge.
+    if (y >= top) out.push(x + px * amount * shape.topEdge, topAt(x, z), z + pz * amount * shape.topEdge);
+    else out.push(x + px * amount, y + py * amount, z + pz * amount);
   };
 
+  const top = shape.wallHeight;
   const walls: number[] = [];
   const wallFacing: number[] = [];
   const tops: number[] = [];
-  const top = shape.wallHeight;
   const bottom = -shape.footing;
   const rows = Math.max(1, shape.wallRows);
 
@@ -149,7 +157,7 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
   };
 
   // Right against a built wall the top rises a hair above the wall's own top, so no edge of the wall shows through the join.
-  const topAt = ([x, z]: readonly [number, number]): number => top + lookLab.dug.joinLift * (1 - smoothNearBuilt(x, z));
+
   const addTop = (pts: readonly [number, number][]): void => {
     // A fan over the solid part, each triangle wound to face up.
     const first = pts[0];
@@ -163,9 +171,9 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
       if (!keep(cx, cz)) continue;
       const up = (b[1] - first[1]) * (c[0] - first[0]) - (b[0] - first[0]) * (c[1] - first[1]);
       const [p, q] = up >= 0 ? [b, c] : [c, b];
-      pushed(first[0], topAt(first), first[1], tops);
-      pushed(p[0], topAt(p), p[1], tops);
-      pushed(q[0], topAt(q), q[1], tops);
+      pushed(first[0], top, first[1], tops);
+      pushed(p[0], top, p[1], tops);
+      pushed(q[0], top, q[1], tops);
     }
   };
 
@@ -174,7 +182,7 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
     for (let r = 0; r < rows; r++) {
       for (let k = 0; k < 6; k++) wallFacing.push(facing.x, facing.y);
       const y0 = bottom + ((top - bottom) * r) / rows;
-      const y1 = bottom + ((top - bottom) * (r + 1)) / rows;
+      const y1 = r + 1 === rows ? top : bottom + ((top - bottom) * (r + 1)) / rows;
       // Wound so each triangle faces the floor: q0, p0, p1 and q0, p1, q1.
       pushed(q[0], y0, q[1], walls);
       pushed(p[0], y0, p[1], walls);
@@ -226,6 +234,7 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
   // The caps: along every square's edge, the rock between two samples is cut straight down, once for each side.
   const caps: number[] = [];
   const capOwners: number[] = [];
+  const capFacing: number[] = [];
   const addCap = (p: [number, number], q: [number, number], owner: Point, towards: [number, number]): void => {
     if (!keep(owner.x, owner.y)) return;
     // Wound to face away from the owner, into the square beside it.
@@ -233,15 +242,17 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
     const [a, b] = facing >= 0 ? [p, q] : [q, p];
     for (let r = 0; r < rows; r++) {
       const y0 = bottom + ((top - bottom) * r) / rows;
-      // The top row stops just under the rock's top, so the cap's edge never flickers through it.
-      const y1 = r + 1 === rows ? top - 0.02 : bottom + ((top - bottom) * (r + 1)) / rows;
+      const y1 = r + 1 === rows ? top : bottom + ((top - bottom) * (r + 1)) / rows;
       pushed(b[0], y0, b[1], caps);
       pushed(a[0], y0, a[1], caps);
       pushed(a[0], y1, a[1], caps);
       pushed(b[0], y0, b[1], caps);
       pushed(a[0], y1, a[1], caps);
       pushed(b[0], y1, b[1], caps);
-      for (let k = 0; k < 6; k++) capOwners.push(owner.x, owner.y);
+      for (let k = 0; k < 6; k++) {
+        capOwners.push(owner.x, owner.y);
+        capFacing.push(owner.x + towards[0], owner.y + towards[1]);
+      }
     }
   };
   const capSegment = (a: number, b: number, across: boolean): void => {
@@ -293,6 +304,7 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
     tops: new Float32Array(tops),
     caps: new Float32Array(caps),
     capOwners: new Float32Array(capOwners),
+    capFacing: new Float32Array(capFacing),
     ...buildFloor(map, finish, shape),
     field: { width, height, perSquare: n, distance },
   };
