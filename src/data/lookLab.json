@@ -28,7 +28,8 @@
     },
     "palette": "lamplight",
     "hud": "hybrid",
-    "letters": false
+    "letters": false,
+    "colours": {}
   },
   "ranges": {
     "tilt": [

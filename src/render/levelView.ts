@@ -31,6 +31,7 @@ import {
   wallGeometry,
   wellModel,
   type DoorFacing,
+  type WallKind,
 } from './models/features';
 import { openField, planWalls, VOID, type OpenField, type WallBox } from './wallPlan';
 import {
@@ -60,6 +61,13 @@ interface Feature {
   readonly point: Point;
   readonly object: Group;
   readonly shade: ShadeUniform;
+}
+
+/** One kind of wall, room or corridor: its blocks, drawn by one instanced mesh in that kind's colour. */
+interface WallSet {
+  readonly kind: WallKind;
+  readonly boxes: readonly WallBox[];
+  readonly mesh: InstancedMesh;
 }
 
 /** A floor slab: an open square, or the strip of floor in front of a set-back wall. */
@@ -94,11 +102,10 @@ export class LevelView {
   readonly object = new Group();
   readonly #map: TileMap;
   readonly #floors: Slab[] = [];
-  readonly #walls: readonly WallBox[];
+  readonly #wallSets: readonly WallSet[];
   readonly #floorMesh: InstancedMesh;
   /** The dark mortar bed under the floor tiles, so the gaps between them read as grout, not as a drop. */
   readonly #mortarMesh: InstancedMesh;
-  readonly #wallMesh: InstancedMesh;
   readonly #wallField: WallFieldUniforms;
   readonly #gridMesh: InstancedMesh;
   readonly #gridMaterial: MeshBasicMaterial;
@@ -113,7 +120,6 @@ export class LevelView {
       if (FLOORED.has(tile.kind)) this.#floors.push({ point, looksLike: tile.kind, gridded: true });
     }
     const plan = planWalls(map, SHAPE.setback);
-    this.#walls = plan.boxes;
     for (const ledge of plan.ledges) this.#floors.push({ point: ledge.cell, looksLike: ledge.beside, gridded: false });
 
     const floorMaterial = new MeshLambertMaterial({ color: 0xffffff, flatShading: true });
@@ -134,14 +140,18 @@ export class LevelView {
     };
     const wallMaterial = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
     shadeWallWithField(wallMaterial, this.#wallField);
-    this.#wallMesh = new InstancedMesh(withShade(wallGeometry(palette), this.#walls.length), wallMaterial, this.#walls.length);
+    // Room walls are built from wall squares; corridor walls from the rock beside a corridor.
+    this.#wallSets = (['room', 'corridor'] as const).map((kind) => {
+      const boxes = plan.boxes.filter((box) => (map.at(box.cell).kind === 'wall') === (kind === 'room'));
+      return { kind, boxes, mesh: new InstancedMesh(withShade(wallGeometry(palette, kind), boxes.length), wallMaterial, boxes.length) };
+    });
 
     this.#gridMaterial = new MeshBasicMaterial({ color: palette.grid, transparent: true, depthWrite: false });
     shadeWithAttribute(this.#gridMaterial);
     this.#gridMesh = new InstancedMesh(withShade(squareOutline(0.035), this.#floors.length), this.#gridMaterial, this.#floors.length);
     this.#gridMesh.renderOrder = 1;
 
-    for (const mesh of [this.#floorMesh, this.#mortarMesh, this.#wallMesh, this.#gridMesh]) {
+    for (const mesh of [this.#floorMesh, this.#mortarMesh, this.#gridMesh, ...this.#wallSets.map((set) => set.mesh)]) {
       // The copies move about as the light changes, so three.js must not cull the mesh by its first copy's bounds.
       mesh.frustumCulled = false;
       this.object.add(mesh);
@@ -155,15 +165,18 @@ export class LevelView {
     const floor = new Color(palette.floor);
     const floorAlt = new Color(palette.floorAlt);
     const corridor = new Color(palette.corridor);
-    this.#floors.forEach(({ point, looksLike }, i) => {
+    const strip = new Color(palette.strip);
+    this.#floors.forEach(({ point, looksLike, gridded }, i) => {
       // A gentle chequer of two stone tones, so the grid reads even with no lines.
-      const colour = looksLike === 'corridor' ? corridor : (point.x * 7 + point.y * 13) % 3 === 0 ? floorAlt : floor;
+      // The strip along the foot of a room wall has its own colour; along a corridor wall, the corridor's.
+      const colour =
+        looksLike === 'corridor' ? corridor : !gridded ? strip : (point.x * 7 + point.y * 13) % 3 === 0 ? floorAlt : floor;
       this.#floorMesh.setColorAt(i, colour);
       this.#mortarMesh.setColorAt(i, colour.clone().multiplyScalar(SHAPE.mortarShade));
     });
     if (this.#floorMesh.instanceColor) this.#floorMesh.instanceColor.needsUpdate = true;
     if (this.#mortarMesh.instanceColor) this.#mortarMesh.instanceColor.needsUpdate = true;
-    paintWall(this.#wallMesh.geometry, palette);
+    for (const set of this.#wallSets) paintWall(set.mesh.geometry, palette, set.kind);
     this.#gridMaterial.color.set(palette.grid);
     this.#featureKey = '';
     this.#rebuildFeatures(settings);
@@ -204,21 +217,23 @@ export class LevelView {
     });
 
     const wallHeight = WALL_HEIGHTS[settings.walls.height];
-    const wallShade = this.#wallMesh.geometry.getAttribute('aShade') as InstancedBufferAttribute;
     const place = new Matrix4();
     const centre = new Vector3();
     const size = new Vector3();
     const upright = new Quaternion();
-    this.#walls.forEach((box, i) => {
-      const shade = shadeAt(box.cell, this.#map.at(box.cell));
-      // Walls reach a little below the floor, so the edges of the slabs under them never peek out.
-      centre.set((box.west + box.east) / 2, -FOOTING, (box.north + box.south) / 2);
-      size.set(box.east - box.west, wallHeight + FOOTING, box.south - box.north);
-      this.#wallMesh.setMatrixAt(i, shade.brightness > 0 ? place.compose(centre, upright, size) : hidden);
-      wallShade.setXY(i, shade.brightness, shade.saturation);
-    });
+    for (const { boxes, mesh } of this.#wallSets) {
+      const wallShade = mesh.geometry.getAttribute('aShade') as InstancedBufferAttribute;
+      boxes.forEach((box, i) => {
+        const shade = shadeAt(box.cell, this.#map.at(box.cell));
+        // Walls reach a little below the floor, so the edges of the slabs under them never peek out.
+        centre.set((box.west + box.east) / 2, -FOOTING, (box.north + box.south) / 2);
+        size.set(box.east - box.west, wallHeight + FOOTING, box.south - box.north);
+        mesh.setMatrixAt(i, shade.brightness > 0 ? place.compose(centre, upright, size) : hidden);
+        wallShade.setXY(i, shade.brightness, shade.saturation);
+      });
+    }
 
-    for (const mesh of [this.#floorMesh, this.#mortarMesh, this.#wallMesh, this.#gridMesh]) {
+    for (const mesh of [this.#floorMesh, this.#mortarMesh, this.#gridMesh, ...this.#wallSets.map((set) => set.mesh)]) {
       mesh.instanceMatrix.needsUpdate = true;
       (mesh.geometry.getAttribute('aShade') as InstancedBufferAttribute).needsUpdate = true;
     }

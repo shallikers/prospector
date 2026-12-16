@@ -50,7 +50,8 @@ export class LabView {
 
   /** Apply new look settings at once, with no reload. */
   apply(settings: LookSettings): void {
-    const paletteChanged = settings.palette !== this.#settings.palette;
+    const paletteChanged =
+      settings.palette !== this.#settings.palette || JSON.stringify(settings.colours) !== JSON.stringify(this.#settings.colours);
     this.#settings = settings;
     const palette = paletteFor(settings);
     this.#stage.rig.apply(settings.camera);

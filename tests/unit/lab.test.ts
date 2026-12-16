@@ -8,6 +8,7 @@ import {
   PALETTES,
   Presets,
   changeLook,
+  paletteFor,
   sanitiseLook,
   type TextStore,
 } from '../../src/lab/lookSettings';
@@ -67,6 +68,21 @@ describe('look settings', () => {
     expect(changed.walls.height).toBe('low');
     expect(changed.grid).toEqual(DEFAULT_LOOK.grid);
     expect(changed.camera).toEqual(DEFAULT_LOOK.camera);
+  });
+
+  it('lays picked colours over the palette, and drops ones that are not colours', () => {
+    const picked = changeLook(DEFAULT_LOOK, { colours: { roomWall: '#123456' } });
+    expect(paletteFor(picked).roomWall).toBe('#123456');
+    expect(paletteFor(picked).corridorWall).toBe(paletteFor(DEFAULT_LOOK).corridorWall);
+    const damaged = sanitiseLook({ ...DEFAULT_LOOK, colours: { roomWall: 'red', moat: '#000000', strip: '#abcdef' } });
+    expect(damaged.colours).toEqual({ strip: '#abcdef' });
+  });
+
+  it('clears picked colours when another palette is chosen', () => {
+    const picked = changeLook(DEFAULT_LOOK, { colours: { floor: '#123456' } });
+    const other = Object.keys(PALETTES).find((name) => name !== DEFAULT_LOOK.palette) ?? '';
+    expect(changeLook(picked, { palette: other }).colours).toEqual({});
+    expect(changeLook(picked, { lanternRadius: 4 }).colours).toEqual({ floor: '#123456' });
   });
 
   it('tells its views when a setting changes, and keeps it between visits', () => {

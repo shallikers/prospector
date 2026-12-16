@@ -27,18 +27,21 @@ export function floorGeometry(gaps: boolean): BufferGeometry {
 }
 
 /** A wall block one unit each way, standing on the floor, its top face in the palette's top colour and its sides in the side colour. Each block is scaled to its place. */
-export function wallGeometry(palette: Palette): BufferGeometry {
+export function wallGeometry(palette: Palette, kind: WallKind): BufferGeometry {
   const geometry = new BoxGeometry(1, 1, 1);
   geometry.translate(0, 0.5, 0);
-  paintWall(geometry, palette);
+  paintWall(geometry, palette, kind);
   return geometry;
 }
 
+/** Which kind of wall a block belongs to, for its colour. */
+export type WallKind = 'room' | 'corridor';
+
 /** Repaint a wall block for a new palette. */
-export function paintWall(geometry: BufferGeometry, palette: Palette): void {
+export function paintWall(geometry: BufferGeometry, palette: Palette, kind: WallKind = 'room'): void {
   const normals = geometry.getAttribute('normal');
   const top = new Color(palette.wallTop);
-  const side = new Color(palette.wallSide);
+  const side = new Color(kind === 'room' ? palette.roomWall : palette.corridorWall);
   const colours = new Float32Array(normals.count * 3);
   for (let i = 0; i < normals.count; i++) {
     const colour = normals.getY(i) > 0.5 ? top : side;
@@ -79,7 +82,7 @@ export interface DoorShape {
 /**
  * A heavy plank door standing open in a stone frame. The frame and its
  * lintel stand back from both sides of the square, like the walls, and the
- * wall carries on above the lintel. Built for a north-south passage, and
+ * wall carries on above the lintel, in the room walls' colour. Built for a north-south passage, and
  * turned for east-west.
  */
 export function doorModel(palette: Palette, facing: DoorFacing, shape: DoorShape): Group {
@@ -90,14 +93,14 @@ export function doorModel(palette: Palette, facing: DoorFacing, shape: DoorShape
   const depth = 1 - 2 * shape.setback;
   const jamb = 0.14;
   model.add(
-    at(part(box(jamb, opening, depth), palette.wallSide), -0.5 + jamb / 2, opening / 2, 0),
-    at(part(box(jamb, opening, depth), palette.wallSide), 0.5 - jamb / 2, opening / 2, 0),
+    at(part(box(jamb, opening, depth), palette.roomWall), -0.5 + jamb / 2, opening / 2, 0),
+    at(part(box(jamb, opening, depth), palette.roomWall), 0.5 - jamb / 2, opening / 2, 0),
     at(part(box(1.0, lintel, depth + 0.04), palette.trim), 0, opening + lintel / 2, 0),
   );
   const above = wall - opening - lintel;
   if (above > 0.001) {
     model.add(
-      at(part(box(1.0, above, depth), palette.wallSide), 0, opening + lintel + above / 2, 0),
+      at(part(box(1.0, above, depth), palette.roomWall), 0, opening + lintel + above / 2, 0),
       // The top sits a hair above the wall, so the two faces never fight over the same pixels.
       at(part(box(1.0, 0.01, depth), palette.wallTop), 0, wall + 0.003, 0),
     );

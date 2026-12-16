@@ -1,6 +1,8 @@
 import {
   PALETTES,
   RANGES,
+  SURFACES,
+  paletteFor,
   type LookChange,
   type LookLab,
   type LookSettings,
@@ -31,6 +33,12 @@ type Control =
       readonly get: (s: LookSettings) => number;
       readonly set: (value: number) => LookChange;
       readonly disabled?: (s: LookSettings) => boolean;
+    }
+  | {
+      readonly type: 'colour';
+      readonly label: string;
+      readonly get: (s: LookSettings) => string;
+      readonly set: (value: string) => LookChange;
     };
 
 const percent = (value: number): string => `${Math.round(value * 100)}%`;
@@ -67,6 +75,12 @@ const SECTIONS: readonly (readonly [string, readonly Control[]])[] = [
     { type: 'choice', label: 'HUD layout', options: [['classic', 'Classic side panel and log'], ['modern', 'Modern overlay'], ['hybrid', 'Hybrid']], get: (s) => s.hud, set: (v) => ({ hud: v as LookSettings['hud'] }) },
     { type: 'toggle', label: 'Show each monster’s letter', get: (s) => s.letters, set: (v) => ({ letters: v }) },
   ]],
+  ['Colours', SURFACES.map(([surface, label]): Control => ({
+    type: 'colour',
+    label,
+    get: (s) => paletteFor(s)[surface],
+    set: (v) => ({ colours: { [surface]: v } }),
+  }))],
 ];
 
 /**
@@ -92,6 +106,9 @@ export class SettingsPanel {
       section.append(heading('h3', title));
       for (const control of controls) section.append(this.#control(control));
       if (title === 'Palette and HUD') section.append(this.#paletteNote());
+      if (title === 'Colours') {
+        section.append(button("Back to the palette's colours", () => this.#lab.replace({ ...this.#lab.settings, colours: {} })));
+      }
       root.append(section);
     }
     root.append(this.#presetSection());
@@ -125,6 +142,17 @@ export class SettingsPanel {
       });
       row.classList.add('toggle');
       row.append(box, name);
+      return row;
+    }
+    if (control.type === 'colour') {
+      const picker = document.createElement('input');
+      picker.type = 'color';
+      picker.addEventListener('input', () => this.#lab.change(control.set(picker.value)));
+      picker.addEventListener('change', () => picker.blur());
+      this.#syncs.push((s) => {
+        picker.value = control.get(s);
+      });
+      row.append(name, picker);
       return row;
     }
     if (control.type === 'choice') {
