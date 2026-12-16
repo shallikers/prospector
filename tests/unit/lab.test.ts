@@ -65,7 +65,7 @@ describe('look settings', () => {
   it('changes one setting and leaves the rest alone', () => {
     const changed = changeLook(DEFAULT_LOOK, { walls: { height: 'low' } });
     expect(changed.walls.height).toBe('low');
-    expect(changed.walls.fadeNear).toBe(DEFAULT_LOOK.walls.fadeNear);
+    expect(changed.grid).toEqual(DEFAULT_LOOK.grid);
     expect(changed.camera).toEqual(DEFAULT_LOOK.camera);
   });
 

@@ -26,7 +26,7 @@ export function floorGeometry(gaps: boolean): BufferGeometry {
   return geometry;
 }
 
-/** A wall block one unit tall, its top face in the palette's top colour and its sides in the side colour. */
+/** A wall block one unit each way, standing on the floor, its top face in the palette's top colour and its sides in the side colour. Each block is scaled to its place. */
 export function wallGeometry(palette: Palette): BufferGeometry {
   const geometry = new BoxGeometry(1, 1, 1);
   geometry.translate(0, 0.5, 0);
@@ -66,24 +66,52 @@ export function squareOutline(width: number, size = 1): BufferGeometry {
 /** Which way a door's passage runs: north to south, or east to west. */
 export type DoorFacing = 'northSouth' | 'eastWest';
 
-/** A heavy plank door with iron bands, standing open in a stone frame. Built for a north-south passage, and turned for east-west. */
-export function doorModel(palette: Palette, facing: DoorFacing, height: number): Group {
+/** The shape of a doorway: the wall around it, and the opening. */
+export interface DoorShape {
+  /** The wall's height, in squares. */
+  readonly wallHeight: number;
+  /** The opening's height, in squares. Walls lower than this cut it down. */
+  readonly openingHeight: number;
+  /** How far the frame stands back from each side of its square, as a share of the square. */
+  readonly setback: number;
+}
+
+/**
+ * A heavy plank door standing open in a stone frame. The frame and its
+ * lintel stand back from both sides of the square, like the walls, and the
+ * wall carries on above the lintel. Built for a north-south passage, and
+ * turned for east-west.
+ */
+export function doorModel(palette: Palette, facing: DoorFacing, shape: DoorShape): Group {
   const model = new Group();
-  const h = Math.max(0.2, height);
+  const wall = Math.max(0.2, shape.wallHeight);
+  const lintel = 0.1;
+  const opening = Math.min(shape.openingHeight, wall - lintel);
+  const depth = 1 - 2 * shape.setback;
+  const jamb = 0.14;
   model.add(
-    at(part(box(0.14, h, 0.24), palette.wallSide), -0.43, h / 2, 0),
-    at(part(box(0.14, h, 0.24), palette.wallSide), 0.43, h / 2, 0),
-    at(part(box(1.0, 0.1, 0.26), palette.wallTop), 0, h + 0.05, 0),
+    at(part(box(jamb, opening, depth), palette.wallSide), -0.5 + jamb / 2, opening / 2, 0),
+    at(part(box(jamb, opening, depth), palette.wallSide), 0.5 - jamb / 2, opening / 2, 0),
+    at(part(box(1.0, lintel, depth + 0.04), palette.trim), 0, opening + lintel / 2, 0),
   );
-  // The door leaf, swung open against the side of the frame.
+  const above = wall - opening - lintel;
+  if (above > 0.001) {
+    model.add(
+      at(part(box(1.0, above, depth), palette.wallSide), 0, opening + lintel + above / 2, 0),
+      // The top sits a hair above the wall, so the two faces never fight over the same pixels.
+      at(part(box(1.0, 0.01, depth), palette.wallTop), 0, wall + 0.003, 0),
+    );
+  }
+  // The door leaf, swung open into the room against the side of the frame.
   const leaf = new Group();
-  const leafHeight = h * 0.92;
+  const leafHeight = opening * 0.96;
+  const leafWidth = 1 - 2 * jamb;
   leaf.add(
-    at(part(box(0.06, leafHeight, 0.7), palette.door), 0, leafHeight / 2, 0.35),
-    at(part(box(0.075, 0.05, 0.72), palette.trim), 0, leafHeight * 0.25, 0.35),
-    at(part(box(0.075, 0.05, 0.72), palette.trim), 0, leafHeight * 0.75, 0.35),
+    at(part(box(0.06, leafHeight, leafWidth), palette.door), 0, leafHeight / 2, leafWidth / 2),
+    at(part(box(0.075, 0.05, leafWidth + 0.02), palette.trim), 0, leafHeight * 0.25, leafWidth / 2),
+    at(part(box(0.075, 0.05, leafWidth + 0.02), palette.trim), 0, leafHeight * 0.75, leafWidth / 2),
   );
-  leaf.position.set(-0.34, 0, 0.12);
+  leaf.position.set(-0.5 + jamb + 0.03, 0, depth / 2);
   leaf.rotation.y = -0.25;
   model.add(leaf);
   if (facing === 'eastWest') model.rotation.y = Math.PI / 2;

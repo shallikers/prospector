@@ -86,7 +86,7 @@ export class LabView {
   refresh(): void {
     const { sight, prospector } = this.#world;
     const settings = this.#settings;
-    this.#level.refresh({ sight, prospector, settings, elevation: this.#stage.rig.elevation });
+    this.#level.refresh({ sight, prospector, settings });
     const shadeAt = (point: Point) => shadeFor(this.#world.map.at(point), sight.knowledge(point), distance(point, prospector), settings);
     this.#prospector.setShade(shadeAt(prospector));
     for (const monster of this.#world.monsters) {

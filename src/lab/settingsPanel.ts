@@ -43,8 +43,7 @@ const SECTIONS: readonly (readonly [string, readonly Control[]])[] = [
     { type: 'toggle', label: 'Perspective', get: (s) => s.camera.perspective, set: (v) => ({ camera: { perspective: v } }) },
   ]],
   ['Walls', [
-    { type: 'choice', label: 'Height', options: [['full', 'Full'], ['half', 'Half'], ['low', 'Low']], get: (s) => s.walls.height, set: (v) => ({ walls: { height: v as LookSettings['walls']['height'] } }) },
-    { type: 'toggle', label: 'Fade walls in front of the prospector', get: (s) => s.walls.fadeNear, set: (v) => ({ walls: { fadeNear: v } }) },
+    { type: 'choice', label: 'Height', options: [['tall', 'Tall'], ['full', 'Full'], ['half', 'Half'], ['low', 'Low']], get: (s) => s.walls.height, set: (v) => ({ walls: { height: v as LookSettings['walls']['height'] } }) },
   ]],
   ['Grid', [
     { type: 'toggle', label: 'Gaps between tiles', get: (s) => s.grid.gaps, set: (v) => ({ grid: { gaps: v } }) },

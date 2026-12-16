@@ -7,8 +7,7 @@
       "perspective": true
     },
     "walls": {
-      "height": "half",
-      "fadeNear": true
+      "height": "tall"
     },
     "grid": {
       "gaps": true,
@@ -65,6 +64,7 @@
     ]
   },
   "wallHeights": {
+    "tall": 1.25,
     "full": 1.0,
     "half": 0.55,
     "low": 0.2
@@ -72,10 +72,7 @@
   "view": {
     "tilesTall": 11,
     "perspectiveFov": 35,
-    "followPerSecond": 6,
-    "fadeAcross": 2,
-    "fadeDepth": 3,
-    "fadedOpacity": 0.22
+    "followPerSecond": 6
   },
   "lantern": {
     "strength": 1.0,
@@ -131,5 +128,10 @@
       ]
     ],
     "about_healthWords": "Each pair is the least share of health and the word shown from there up."
+  },
+  "wallShape": {
+    "setback": 0.25,
+    "doorHeight": 0.8,
+    "about": "setback: how far a wall face stands back from the edge of its square, as a share of the square. doorHeight: the doorway opening, in squares; lower walls cut it down to their own height."
   }
 }
