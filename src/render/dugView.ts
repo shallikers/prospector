@@ -242,7 +242,7 @@ ${shader.fragmentShader.replace(
   vec2 dugUv = ${part === 'cap' ? '(vOwner + 0.5)' : '(vDugWorld.xz + 0.5)'} / uFieldSize.xy;
   vec2 dugLight = texture(uLight, dugUv).rg * vec2(2.0, 1.0);
   ${
-    part === 'top'
+    part === 'top' || part === 'cap'
       ? `if (uFadeTops > 0.5) {
     // The field's samples sit on square edges and between them, so a sample's place is a whole number of steps from the map's corner.
     vec2 fieldUv = ((vDugWorld.xz + 0.5) * uDugFieldSize.z + 0.5) / uDugFieldSize.xy;
@@ -254,6 +254,11 @@ ${shader.fragmentShader.replace(
   ${
     part === 'floor'
       ? `{
+    // The floor runs on under the rock only far enough to meet the walls' feet. Deeper in, where the rock has no top, it would show.
+    vec2 underUv = ((vDugWorld.xz + 0.5) * uDugFieldSize.z + 0.5) / uDugFieldSize.xy;
+    if (texture(uDugField, underUv).r * 255.0 / 254.0 * 2.0 > ${lookLab.dug.floorUnderRock.toFixed(3)}) discard;
+  }
+  {
     vec2 edge = abs(fract(vDugWorld.xz + 0.5) - 0.5);
     float line = step(0.5 - 0.035, max(edge.x, edge.y)) * vGrid;
     outgoingLight = mix(outgoingLight, uGridColour, line * uGridStrength);
