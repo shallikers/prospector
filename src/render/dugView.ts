@@ -114,7 +114,9 @@ export class DugView {
     old.dispose();
     const walls = this.#add(dug.walls, this.#materials.rock);
     walls.geometry.setAttribute('aFacing', new Float32BufferAttribute(dug.wallFacing, 2));
-    this.#add(dug.tops, this.#materials.top);
+    walls.geometry.setAttribute('aOwner', new Float32BufferAttribute(dug.wallOwners, 2));
+    const tops = this.#add(dug.tops, this.#materials.top);
+    tops.geometry.setAttribute('aOwner', new Float32BufferAttribute(dug.topOwners, 2));
     const caps = this.#add(dug.caps, this.#materials.cap);
     caps.geometry.setAttribute('aOwner', new Float32BufferAttribute(dug.capOwners, 2));
     caps.geometry.setAttribute('aFacing', new Float32BufferAttribute(dug.capFacing, 2));
@@ -126,9 +128,15 @@ export class DugView {
     const stones = [];
     for (const [point, tile] of this.#map.each()) {
       const onFloor = this.#finish.isDugFloor(point) && tile.kind !== 'door' && tile.kind !== 'pillar';
-      const byFloor = this.#finish.isDugRock(point) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx = 0, dy = 0]) => this.#finish.isDugFloor({ x: point.x + dx, y: point.y + dy }));
-      if (!onFloor && !byFloor) continue;
-      for (const stone of pebblesFor(squareArea(point), STONE)) stones.push({ ...stone, y: stone.y + this.#heightAt(stone.x, stone.z) });
+      const floorSides = this.#finish.isDugRock(point)
+        ? SIDES.filter(([dx, dy]) => this.#finish.isDugFloor({ x: point.x + dx, y: point.y + dy }))
+        : [];
+      if (!onFloor && floorSides.length === 0) continue;
+      for (const stone of pebblesFor(squareArea(point), STONE)) {
+        // In rock, only the pebbles at the foot of the wall, near the floor: deeper ones would show where the floor under the rock stops.
+        const nearFloor = onFloor || floorSides.some(([dx, dy]) => 0.5 - ((stone.x - point.x) * dx + (stone.z - point.y) * dy) < shape.setback + PEBBLE_REACH);
+        if (nearFloor) stones.push({ ...stone, y: stone.y + this.#heightAt(stone.x, stone.z) });
+      }
     }
     this.pebbles.setStones(stones, palette);
   }
@@ -207,6 +215,15 @@ function fieldTexture(field: OpenField): DataTexture {
   return texture;
 }
 
+/** The four squares beside a square. */
+const SIDES: readonly (readonly [number, number])[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+/** How far past the foot of a wall, in squares, pebbles may lie under the rock. */
+const PEBBLE_REACH = lookLab.dug.pebbleReach;
+
+/** The parts of the rock that carry the square they were built for, as they are pushed off it. */
+const OWNED: ReadonlySet<Part> = new Set(['rock', 'top', 'cap']);
+
 /** The end of three.js's fragment shader, where the colour is written out. */
 const OUTPUT = '#include <opaque_fragment>';
 
@@ -230,12 +247,12 @@ function dugMaterial(
   const material = new MeshLambertMaterial({ color: 0xffffff, flatShading: true, side: part === 'rock' ? DoubleSide : FrontSide });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { uDugField: field, uDugFieldSize: fieldSize, uGridColour: grid.colour, uGridStrength: grid.strength });
-    shader.vertexShader = `varying vec3 vDugWorld;\n${part === 'floor' ? 'attribute float aGrid;\nvarying float vGrid;\n' : ''}${part === 'cap' ? 'attribute vec2 aOwner;\nvarying vec2 vOwner;\n' : ''}${part === 'rock' || part === 'cap' ? 'attribute vec2 aFacing;\nvarying vec2 vFacing;\n' : ''}${shader.vertexShader.replace(
+    shader.vertexShader = `varying vec3 vDugWorld;\n${part === 'floor' ? 'attribute float aGrid;\nvarying float vGrid;\n' : ''}${OWNED.has(part) ? 'attribute vec2 aOwner;\nvarying vec2 vOwner;\n' : ''}${part === 'rock' || part === 'cap' ? 'attribute vec2 aFacing;\nvarying vec2 vFacing;\n' : ''}${shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
-  vDugWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;${part === 'floor' ? '\n  vGrid = aGrid;' : ''}${part === 'cap' ? '\n  vOwner = aOwner;' : ''}${part === 'rock' || part === 'cap' ? '\n  vFacing = aFacing;' : ''}`,
+  vDugWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;${part === 'floor' ? '\n  vGrid = aGrid;' : ''}${OWNED.has(part) ? '\n  vOwner = aOwner;' : ''}${part === 'rock' || part === 'cap' ? '\n  vFacing = aFacing;' : ''}`,
     )}`;
-    shader.fragmentShader = `varying vec3 vDugWorld;\n${part === 'floor' ? 'varying float vGrid;\n' : ''}${part === 'cap' ? 'varying vec2 vOwner;\n' : ''}${part === 'rock' || part === 'cap' ? 'varying vec2 vFacing;\n' : ''}uniform sampler2D uLight;\nuniform sampler2D uDugField;\nuniform vec3 uDugFieldSize;\nuniform vec3 uFieldSize;\nuniform float uFadeTops;\nuniform vec2 uTopFade;\nuniform vec3 uGridColour;\nuniform float uGridStrength;
+    shader.fragmentShader = `varying vec3 vDugWorld;\n${part === 'floor' ? 'varying float vGrid;\n' : ''}${OWNED.has(part) ? 'varying vec2 vOwner;\n' : ''}${part === 'rock' || part === 'cap' ? 'varying vec2 vFacing;\n' : ''}uniform sampler2D uLight;\nuniform sampler2D uDugField;\nuniform vec3 uDugFieldSize;\nuniform vec3 uFieldSize;\nuniform float uFadeTops;\nuniform vec2 uTopFade;\nuniform vec3 uGridColour;\nuniform float uGridStrength;
 // How far a point is from the nearest floor already seen, measured to the edge of its square. Rock beside floor not
 // yet seen is treated as deep rock, so nothing of it shows that the prospector could not know.
 float dugSeenGap(vec2 p) {
@@ -256,8 +273,8 @@ ${shader.fragmentShader.replace(
   OUTPUT,
   `{
     // Nothing over a square not yet seen: its light is zero.
-    // A cap lies on a square's edge, so it asks about the square it belongs to.
-    vec2 dugSquare = ${part === 'cap' ? 'floor(vOwner + 0.5)' : 'floor(vDugWorld.xz + 0.5)'};
+    // Rock is pushed about, so it may lie a little over the next square. It asks about the square it was built for.
+    vec2 dugSquare = ${OWNED.has(part) ? 'floor(vOwner + 0.5)' : 'floor(vDugWorld.xz + 0.5)'};
     if (texelFetch(uLight, ivec2(dugSquare), 0).r <= 0.0) discard;${part === 'cap' ? `
     // Where the square beyond is seen too, the rock is not cut, and the cap would only show its edge through the top.
     if (texelFetch(uLight, ivec2(floor(vFacing + 0.5)), 0).r > 0.0) discard;` : ''}

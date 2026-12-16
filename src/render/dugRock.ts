@@ -39,6 +39,10 @@ export interface DugMeshes {
   readonly wallFacing: Float32Array;
   /** The top of the rock. */
   readonly tops: Float32Array;
+  /** The square each corner of the tops belongs to, before any push, as x and z, two values a corner. */
+  readonly topOwners: Float32Array;
+  /** The square each corner of the walls belongs to, before any push, as x and z, two values a corner. */
+  readonly wallOwners: Float32Array;
   /**
    * The rock cut straight down along each square's edge, one face for each
    * side. A face is drawn only while its own square is seen, so rock that
@@ -140,6 +144,8 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
   const walls: number[] = [];
   const wallFacing: number[] = [];
   const tops: number[] = [];
+  const topOwners: number[] = [];
+  const wallOwners: number[] = [];
   const bottom = -shape.footing;
   const rows = Math.max(1, shape.wallRows);
 
@@ -174,13 +180,17 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
       pushed(first[0], top, first[1], tops);
       pushed(p[0], top, p[1], tops);
       pushed(q[0], top, q[1], tops);
+      for (let k = 0; k < 3; k++) topOwners.push(Math.round(cx), Math.round(cz));
     }
   };
 
   const addWall = (p: [number, number], q: [number, number], facing: Point): void => {
     if (!keep((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)) return;
     for (let r = 0; r < rows; r++) {
-      for (let k = 0; k < 6; k++) wallFacing.push(facing.x, facing.y);
+      for (let k = 0; k < 6; k++) {
+        wallFacing.push(facing.x, facing.y);
+        wallOwners.push(Math.round((p[0] + q[0]) / 2), Math.round((p[1] + q[1]) / 2));
+      }
       const y0 = bottom + ((top - bottom) * r) / rows;
       const y1 = r + 1 === rows ? top : bottom + ((top - bottom) * (r + 1)) / rows;
       // Wound so each triangle faces the floor: q0, p0, p1 and q0, p1, q1.
@@ -226,7 +236,9 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
     const mx = (p[0] + q[0]) / 2;
     const mz = (p[1] + q[1]) / 2;
     const toward = Math.hypot(ox - mx, oz - mz) || 1;
-    const onto = { x: Math.round(mx + ((ox - mx) / toward) * 0.3), y: Math.round(mz + ((oz - mz) / toward) * 0.3) };
+    const along = (d: number): Point => ({ x: Math.round(mx + ((ox - mx) / toward) * d), y: Math.round(mz + ((oz - mz) / toward) * d) });
+    // Step out from the wall until the step lands on open floor: the wall stands back in its rock square, so a short step can land in rock.
+    const onto = [0.3, 0.5, 0.75, 1].map(along).find((cell) => OPEN_KINDS.has(map.at(cell).kind)) ?? along(0.3);
     if (facing >= 0) addWall(p, q, onto);
     else addWall(q, p, onto);
   };
@@ -302,6 +314,8 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
     walls: new Float32Array(walls),
     wallFacing: new Float32Array(wallFacing),
     tops: new Float32Array(tops),
+    topOwners: new Float32Array(topOwners),
+    wallOwners: new Float32Array(wallOwners),
     caps: new Float32Array(caps),
     capOwners: new Float32Array(capOwners),
     capFacing: new Float32Array(capFacing),
