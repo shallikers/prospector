@@ -75,38 +75,34 @@ export interface DoorShape {
   readonly wallHeight: number;
   /** The opening's height, in squares. Walls lower than this cut it down. */
   readonly openingHeight: number;
-  /** How far the frame stands back from each side of its square, as a share of the square. */
+  /** How far the walls stand back from each side of the square, as a share of the square. */
   readonly setback: number;
+  /** How much further in than the walls the frame and lintel stand, on each side. */
+  readonly inset: number;
+  /** The lintel's height, in squares. */
+  readonly lintelHeight: number;
 }
 
 /**
  * A heavy plank door standing open in a stone frame. The frame and its
- * lintel stand back from both sides of the square, like the walls, and the
- * wall carries on above the lintel, in the room walls' colour. Built for a north-south passage, and
- * turned for east-west.
+ * lintel stand in from both faces of the wall. The wall above the lintel is
+ * part of the level's walls, not of the door. Built for a north-south passage,
+ * and turned for east-west.
  */
 export function doorModel(palette: Palette, facing: DoorFacing, shape: DoorShape): Group {
   const model = new Group();
   const wall = Math.max(0.2, shape.wallHeight);
-  const lintel = 0.1;
+  const lintel = shape.lintelHeight;
   // A wall too low to span the doorway has plain posts and no lintel.
   const spanned = wall >= shape.openingHeight + lintel;
   const opening = spanned ? shape.openingHeight : wall;
-  const depth = 1 - 2 * shape.setback;
+  const depth = 1 - 2 * (shape.setback + shape.inset);
   const jamb = 0.14;
   model.add(
     at(part(box(jamb, opening, depth), palette.roomWall), -0.5 + jamb / 2, opening / 2, 0),
     at(part(box(jamb, opening, depth), palette.roomWall), 0.5 - jamb / 2, opening / 2, 0),
   );
   if (spanned) model.add(at(part(box(1.0, lintel, depth + 0.04), palette.trim), 0, opening + lintel / 2, 0));
-  const above = spanned ? wall - opening - lintel : 0;
-  if (above > 0.001) {
-    model.add(
-      at(part(box(1.0, above, depth), palette.roomWall), 0, opening + lintel + above / 2, 0),
-      // The top sits a hair above the wall, so the two faces never fight over the same pixels.
-      at(part(box(1.0, 0.01, depth), palette.wallTop), 0, wall + 0.003, 0),
-    );
-  }
   // The door leaf, swung open into the room against the side of the frame.
   const leaf = new Group();
   const leafHeight = opening * 0.96;

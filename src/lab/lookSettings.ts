@@ -4,8 +4,8 @@ import { Signal } from '../core/signal';
 
 export type CameraView = 'topDown' | 'tilted';
 export type WallHeight = 'tall' | 'full' | 'half' | 'low';
-/** Whether wall tops fade where they run back into rock, fade on every side, or stay whole. */
-export type WallTops = 'fade' | 'fadeAll' | 'hard';
+/** Whether wall tops fade into the dark as they run back from the floor, or stay whole. */
+export type WallTops = 'fade' | 'hard';
 export type HudLayout = 'classic' | 'modern' | 'hybrid';
 
 /** Every choice the look lab's settings panel can make. */
@@ -110,7 +110,7 @@ export function sanitiseLook(raw: unknown, fallback?: LookSettings): LookSetting
     },
     walls: {
       height: oneOf(walls.height, ['tall', 'full', 'half', 'low'], base.walls.height),
-      tops: oneOf(walls.tops, ['fade', 'fadeAll', 'hard'], base.walls.tops),
+      tops: oneOf(walls.tops, ['fade', 'hard'], base.walls.tops),
     },
     grid: {
       gaps: flag(grid.gaps, base.grid.gaps),

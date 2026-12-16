@@ -42,6 +42,15 @@ describe('wall plan', () => {
     expect(solidAt(boxes, 1.4, 2.6)).toBe(false);
   });
 
+  it('puts a header over each door, set in from both faces of the wall', () => {
+    const { headers } = planWalls(map, 0.25, 0.1);
+    expect(headers).toHaveLength(1);
+    // The door at 2,3 runs north to south; its header spans the doorway and stands 0.35 in from each side.
+    expect(headers[0]).toMatchObject({ west: 1.5, east: 2.5 });
+    expect(headers[0]?.north).toBeCloseTo(2.85);
+    expect(headers[0]?.south).toBeCloseTo(3.15);
+  });
+
   it('gives corridors walls of their own, set back from the floor', () => {
     // Rock beside the corridor at 1,4 and 3,4 becomes wall, a quarter short of the corridor.
     expect(solidAt(boxes, 1, 4)).toBe(true);
@@ -88,6 +97,14 @@ describe('wall plan', () => {
 
     it('marks rock with no wall in it as rock', () => {
       expect(at(field, 0, 5)).toBe(VOID);
+    });
+    it('counts the header over a door as wall, so wall tops fade straight across it', () => {
+      const inset = openField(map, planWalls(map, 0.25, 0.1), 8);
+      // Under the header, in the middle of the doorway, a point is as deep in wall as beside the door.
+      expect(at(inset, 2, 3)).toBeGreaterThan(0);
+      expect(at(inset, 2, 3)).toBeCloseTo(at(inset, 1, 3) - 0.1, 1);
+      // In front of the header, inside the doorway, is open.
+      expect(at(inset, 2, 2.7)).toBe(0);
     });
   });
 });

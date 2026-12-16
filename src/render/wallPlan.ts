@@ -24,9 +24,13 @@ export interface Strip extends WallBox {
   readonly beside: TileKind;
 }
 
-/** Where every wall block goes, which wall squares need floor under them, and the strips of floor themselves. */
+/**
+ * Where every wall block goes, which wall squares need floor under them, and the strips of floor themselves.
+ * `headers` are the walls over doorways, set in from both faces of the wall; they stand above the lintel.
+ */
 export interface WallPlan {
   readonly boxes: readonly WallBox[];
+  readonly headers: readonly WallBox[];
   readonly ledges: readonly Ledge[];
   readonly strips: readonly Strip[];
 }
@@ -45,10 +49,15 @@ const OPEN: ReadonlySet<TileKind> = new Set(['floor', 'corridor', 'door', 'stair
  * A door counts as wall along the line of its wall, so the wall runs straight
  * into the door's frame. Rock beside a corridor becomes the corridor's walls.
  *
+ * Over each door the wall carries on as a header, `doorInset` further in from
+ * each face than the wall itself.
+ *
  * @param setback How far a wall's face stands back from the edge of its square, as a share of the square.
+ * @param doorInset How much further in a door's header stands, on each side.
  */
-export function planWalls(map: TileMap, setback: number): WallPlan {
+export function planWalls(map: TileMap, setback: number, doorInset = 0): WallPlan {
   const boxes: WallBox[] = [];
+  const headers: WallBox[] = [];
   const ledges: Ledge[] = [];
   const strips: Strip[] = [];
   const kindAt = (x: number, y: number): TileKind => map.at({ x, y }).kind;
@@ -63,6 +72,16 @@ export function planWalls(map: TileMap, setback: number): WallPlan {
   ];
 
   for (const [cell, tile] of map.each()) {
+    if (tile.kind === 'door') {
+      const { x, y } = cell;
+      const half = 0.5 - setback - doorInset;
+      headers.push(
+        doorRunsNorthSouth(map, cell)
+          ? { cell, west: x - 0.5, east: x + 0.5, north: y - half, south: y + half }
+          : { cell, west: x - half, east: x + half, north: y - 0.5, south: y + 0.5 },
+      );
+      continue;
+    }
     if (tile.kind !== 'wall' && tile.kind !== 'rock') continue;
     const { x, y } = cell;
     let touchesOpen = false;
@@ -112,7 +131,13 @@ export function planWalls(map: TileMap, setback: number): WallPlan {
     }
     if (setBack) ledges.push({ cell, beside });
   }
-  return { boxes, ledges, strips };
+  return { boxes, headers, ledges, strips };
+}
+
+/** A door with wall to its east or west has its passage running north to south. */
+export function doorRunsNorthSouth(map: TileMap, point: Point): boolean {
+  const wallTo = (dx: number): boolean => map.at({ x: point.x + dx, y: point.y }).kind === 'wall';
+  return wallTo(-1) || wallTo(1);
 }
 
 /**
@@ -136,8 +161,8 @@ export function openTest(map: TileMap, plan: WallPlan): (wx: number, wz: number)
 /**
  * A fine map of the level, `perSquare` samples to a square each way, saying
  * how far each point lies inside a wall. Open floor, including the strip in
- * front of a set-back wall, is 0. Inside a wall it is the distance to the
- * nearest open floor, in squares. Rock with no wall in it is `VOID`.
+ * front of a set-back wall, is 0. Inside a wall, or under the header over a
+ * door, it is the distance to the nearest open floor, in squares. Rock with no wall in it is `VOID`.
  *
  * The wall shader reads it to paint faces that look into rock black, and to
  * fade a wall's top as it runs back into the dark.
@@ -148,11 +173,6 @@ export interface OpenField {
   readonly perSquare: number;
   /** Row by row, from the map's north-west corner. */
   readonly distance: Float32Array;
-  /**
-   * How far each point is from rock with no wall in it, in squares; 0 in the rock itself.
-   * A wall with floor on both sides is far from rock, so its top need not fade.
-   */
-  readonly toRock: Float32Array;
 }
 
 /** The field's value for rock with no wall in it: far from anything. */
@@ -166,7 +186,8 @@ export function openField(map: TileMap, plan: WallPlan, perSquare: number): Open
   const height = map.height * perSquare;
   const distance = new Float32Array(width * height);
   const boxesAt = new Map<string, WallBox[]>();
-  for (const box of plan.boxes) {
+  // A door's header counts as wall, so the tops either side fade straight across it.
+  for (const box of [...plan.boxes, ...plan.headers]) {
     const key = `${box.cell.x},${box.cell.y}`;
     boxesAt.set(key, [...(boxesAt.get(key) ?? []), box]);
   }
@@ -179,8 +200,9 @@ export function openField(map: TileMap, plan: WallPlan, perSquare: number): Open
       const cell = { x: Math.round(wx), y: Math.round(wz) };
       const boxes = boxesAt.get(`${cell.x},${cell.y}`);
       let value: number;
-      if (OPEN.has(map.at(cell).kind)) value = 0;
-      else if (!boxes) value = VOID;
+      const kind = map.at(cell).kind;
+      if (OPEN.has(kind) && kind !== 'door') value = 0;
+      else if (!boxes) value = kind === 'door' ? 0 : VOID;
       else value = boxes.some((b) => wx > b.west && wx < b.east && wz > b.north && wz < b.south) ? UNKNOWN : 0;
       distance[j * width + i] = value;
     }
@@ -226,30 +248,5 @@ export function openField(map: TileMap, plan: WallPlan, perSquare: number): Open
     if (value > 0 && value < VOID) distance[k] = value * step;
   }
 
-  // The same two sweeps again, from the rock outwards, across walls and floor alike.
-  const toRock = new Float32Array(distance.length).map((_, k) => (distance[k] === VOID ? 0 : UNKNOWN));
-  const reach = (k: number, n: number): void => {
-    const there = toRock[n] ?? UNKNOWN;
-    if (there + 1 < (toRock[k] ?? UNKNOWN)) toRock[k] = there + 1;
-  };
-  for (let j = 0; j < height; j++) {
-    for (let i = 0; i < width; i++) {
-      const k = j * width + i;
-      if (i > 0) reach(k, k - 1);
-      if (j > 0) reach(k, k - width);
-      if (i > 0 && j > 0) reach(k, k - width - 1);
-      if (i + 1 < width && j > 0) reach(k, k - width + 1);
-    }
-  }
-  for (let j = height - 1; j >= 0; j--) {
-    for (let i = width - 1; i >= 0; i--) {
-      const k = j * width + i;
-      if (i + 1 < width) reach(k, k + 1);
-      if (j + 1 < height) reach(k, k + width);
-      if (i + 1 < width && j + 1 < height) reach(k, k + width + 1);
-      if (i > 0 && j + 1 < height) reach(k, k + width - 1);
-    }
-  }
-  for (let k = 0; k < toRock.length; k++) toRock[k] = (toRock[k] ?? UNKNOWN) * step;
-  return { width, height, perSquare, distance, toRock };
+  return { width, height, perSquare, distance };
 }

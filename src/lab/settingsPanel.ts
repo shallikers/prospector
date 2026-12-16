@@ -52,7 +52,7 @@ const SECTIONS: readonly (readonly [string, readonly Control[]])[] = [
   ]],
   ['Walls', [
     { type: 'choice', label: 'Height', options: [['tall', 'Tall'], ['full', 'Full'], ['half', 'Half'], ['low', 'Low']], get: (s) => s.walls.height, set: (v) => ({ walls: { height: v as LookSettings['walls']['height'] } }) },
-    { type: 'choice', label: 'Tops', options: [['fade', 'Fade into rock'], ['fadeAll', 'Fade on every side'], ['hard', 'Hard edge']], get: (s) => s.walls.tops, set: (v) => ({ walls: { tops: v as LookSettings['walls']['tops'] } }) },
+    { type: 'choice', label: 'Tops', options: [['fade', 'Fade into the dark'], ['hard', 'Hard edge']], get: (s) => s.walls.tops, set: (v) => ({ walls: { tops: v as LookSettings['walls']['tops'] } }) },
   ]],
   ['Grid', [
     { type: 'toggle', label: 'Gaps between tiles', get: (s) => s.grid.gaps, set: (v) => ({ grid: { gaps: v } }) },

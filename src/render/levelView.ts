@@ -4,6 +4,7 @@ import {
   DataTexture,
   Group,
   LinearFilter,
+  RedFormat,
   RGFormat,
   InstancedBufferAttribute,
   InstancedMesh,
@@ -11,6 +12,7 @@ import {
   MeshBasicMaterial,
   MeshLambertMaterial,
   Quaternion,
+  Vector2,
   Vector3,
   type BufferGeometry,
 } from 'three';
@@ -32,7 +34,7 @@ import {
   type DoorFacing,
   type WallKind,
 } from './models/features';
-import { openField, planWalls, VOID, type OpenField, type WallBox } from './wallPlan';
+import { doorRunsNorthSouth, openField, planWalls, VOID, type OpenField, type WallBox } from './wallPlan';
 import { StoneSet, bedGeometry, blockGeometry, pebbleGeometry, rockGeometry, slabGeometry } from './stoneSet';
 import { blocksFor, hash, joinStrips, kerbsFor, pebblesFor, rocksFor, squareArea, wallFaces, type FloorArea, type Stone, type WallFace } from './stonework';
 import {
@@ -63,11 +65,15 @@ interface Feature {
   readonly shade: ShadeUniform;
 }
 
-/** One kind of wall, room or corridor: its blocks, drawn by one instanced mesh in that kind's colour. */
+/**
+ * One set of wall blocks, drawn by one instanced mesh: the room walls, the corridor walls, or the
+ * headers over doors. A header stands on its door's lintel and has no stones laid over its sides.
+ */
 interface WallSet {
   readonly kind: WallKind;
   readonly boxes: readonly WallBox[];
   readonly mesh: InstancedMesh;
+  readonly header: boolean;
 }
 
 /** An open square of floor: tiled in a room, gravel in a corridor. Both carry grid lines. */
@@ -137,7 +143,7 @@ export class LevelView {
     for (const [point, tile] of map.each()) {
       if (FLOORED.has(tile.kind) || tile.kind === 'corridor') this.#floors.push({ point, gravel: tile.kind === 'corridor' });
     }
-    const plan = planWalls(map, SHAPE.setback);
+    const plan = planWalls(map, SHAPE.setback, SHAPE.doorInset);
     this.#faces = wallFaces(map, plan);
 
     // Gravel covers each corridor square and the strips beside corridor walls; kerbs line the strips beside room walls.
@@ -186,15 +192,22 @@ export class LevelView {
       uLight: { value: lightTexture(map.width, map.height) },
       uFieldSize: { value: new Vector3(map.width, map.height, SHAPE.fieldPerSquare) },
       uFadeTops: { value: 1 },
-      uTopFade: { value: new Vector3(SHAPE.topLitEdge, SHAPE.topFadeLength, SHAPE.topRockReach) },
+      uTopFade: { value: new Vector2(SHAPE.topLitEdge, SHAPE.topFadeLength) },
     };
     const wallMaterial = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
     shadeWallWithField(wallMaterial, this.#wallField);
     // Room walls are built from wall squares; corridor walls from the rock beside a corridor.
-    this.#wallSets = (['room', 'corridor'] as const).map((kind) => {
-      const boxes = plan.boxes.filter((box) => (map.at(box.cell).kind === 'wall') === (kind === 'room'));
-      return { kind, boxes, mesh: new InstancedMesh(withShade(wallGeometry(palette, kind), boxes.length), wallMaterial, boxes.length) };
+    const wallSet = (kind: WallKind, boxes: readonly WallBox[], header: boolean): WallSet => ({
+      kind,
+      boxes,
+      header,
+      mesh: new InstancedMesh(withShade(wallGeometry(palette, kind), boxes.length), wallMaterial, boxes.length),
     });
+    this.#wallSets = [
+      wallSet('room', plan.boxes.filter((box) => map.at(box.cell).kind === 'wall'), false),
+      wallSet('corridor', plan.boxes.filter((box) => map.at(box.cell).kind !== 'wall'), false),
+      wallSet('room', plan.headers, true),
+    ];
 
     this.#gridMaterial = new MeshBasicMaterial({ color: palette.grid, transparent: true, depthWrite: false });
     shadeWithAttribute(this.#gridMaterial);
@@ -225,7 +238,7 @@ export class LevelView {
     if (this.#floorMesh.instanceColor) this.#floorMesh.instanceColor.needsUpdate = true;
     if (this.#mortarMesh.instanceColor) this.#mortarMesh.instanceColor.needsUpdate = true;
     // The wall behind the stones is darker, so it reads as mortar in the joints.
-    for (const set of this.#wallSets) paintWall(set.mesh.geometry, palette, set.kind, STONE.mortarBehind);
+    for (const set of this.#wallSets) paintWall(set.mesh.geometry, palette, set.kind, set.header ? 1 : STONE.mortarBehind);
     for (const set of Object.values(this.#stonework)) set.paint(palette);
     this.#gridMaterial.color.set(palette.grid);
     this.#featureKey = '';
@@ -239,7 +252,7 @@ export class LevelView {
     old.dispose();
     this.#gridMaterial.opacity = settings.grid.lineStrength;
     this.#gridMesh.visible = settings.grid.lineStrength > 0;
-    this.#wallField.uFadeTops.value = { hard: 0, fade: 1, fadeAll: 2 }[settings.walls.tops];
+    this.#wallField.uFadeTops.value = settings.walls.tops === 'fade' ? 1 : 0;
     this.#layWallStones(WALL_HEIGHTS[settings.walls.height]);
     this.#rebuildFeatures(settings);
   }
@@ -258,6 +271,21 @@ export class LevelView {
   refresh(light: LevelLight): void {
     const { sight, prospector, settings } = light;
     const shadeAt = (point: Point, tile: Tile): Shade => shadeFor(tile, sight.knowledge(point), distance(point, prospector), settings);
+    // A wall takes its light from the brightest open square it faces, once it has been seen, so the light on
+    // a wall changes where the light on the floor in front of it changes, not a square away.
+    const wallLit = (point: Point, tile: Tile): Shade => {
+      const own = shadeAt(point, tile);
+      if ((tile.kind !== 'wall' && tile.kind !== 'rock') || own.brightness <= 0) return own;
+      let best = own;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const next = { x: point.x + dx, y: point.y + dy };
+        const nextTile = this.#map.at(next);
+        if (nextTile.kind === 'wall' || nextTile.kind === 'rock') continue;
+        const shade = shadeAt(next, nextTile);
+        if (shade.brightness > best.brightness) best = shade;
+      }
+      return best;
+    };
     const matrix = new Matrix4();
     const hidden = new Matrix4().makeScale(0, 0, 0);
 
@@ -282,14 +310,18 @@ export class LevelView {
     const centre = new Vector3();
     const size = new Vector3();
     const upright = new Quaternion();
-    for (const { boxes, mesh } of this.#wallSets) {
+    // A header stands on the lintel. A wall too low to span the doorway has none.
+    const headerBottom = SHAPE.doorHeight + SHAPE.lintelHeight;
+    for (const { boxes, mesh, header } of this.#wallSets) {
       const wallShade = mesh.geometry.getAttribute('aShade') as InstancedBufferAttribute;
+      // Walls reach a little below the floor, so the edges of the slabs under them never peek out.
+      const bottom = header ? headerBottom : -FOOTING;
+      const shown = wallHeight - bottom > 0.001;
       boxes.forEach((box, i) => {
-        const shade = shadeAt(box.cell, this.#map.at(box.cell));
-        // Walls reach a little below the floor, so the edges of the slabs under them never peek out.
-        centre.set((box.west + box.east) / 2, -FOOTING, (box.north + box.south) / 2);
-        size.set(box.east - box.west, wallHeight + FOOTING, box.south - box.north);
-        mesh.setMatrixAt(i, shade.brightness > 0 ? place.compose(centre, upright, size) : hidden);
+        const shade = wallLit(box.cell, this.#map.at(box.cell));
+        centre.set((box.west + box.east) / 2, bottom, (box.north + box.south) / 2);
+        size.set(box.east - box.west, wallHeight - bottom, box.south - box.north);
+        mesh.setMatrixAt(i, shown && shade.brightness > 0 ? place.compose(centre, upright, size) : hidden);
         wallShade.setXY(i, shade.brightness, shade.saturation);
       });
     }
@@ -299,7 +331,7 @@ export class LevelView {
       (mesh.geometry.getAttribute('aShade') as InstancedBufferAttribute).needsUpdate = true;
     }
 
-    const shadeOfCell = (cell: Point): Shade => shadeAt(cell, this.#map.at(cell));
+    const shadeOfCell = (cell: Point): Shade => wallLit(cell, this.#map.at(cell));
     // Every square's light, for the wall tops to blend between.
     const lightMap = this.#wallField.uLight.value as DataTexture;
     const bytes = lightMap.image.data as Uint8Array;
@@ -332,7 +364,13 @@ export class LevelView {
     const wallHeight = WALL_HEIGHTS[settings.walls.height];
     for (const [point, tile] of this.#map.each()) {
       let object: Group | null = null;
-      if (tile.kind === 'door') object = doorModel(this.#palette, this.#doorFacing(point), { wallHeight, openingHeight: SHAPE.doorHeight, setback: SHAPE.setback });
+      if (tile.kind === 'door') object = doorModel(this.#palette, this.#doorFacing(point), {
+          wallHeight,
+          openingHeight: SHAPE.doorHeight,
+          setback: SHAPE.setback,
+          inset: SHAPE.doorInset,
+          lintelHeight: SHAPE.lintelHeight,
+        });
       else if (tile.kind === 'stairsDown') object = stairsModel(this.#palette);
       else if (tile.kind === 'well') object = wellModel(this.#palette);
       else if (tile.kind === 'chasm') {
@@ -350,24 +388,20 @@ export class LevelView {
 
   /** A door between walls to its east and west has its passage running north to south. */
   #doorFacing(point: Point): DoorFacing {
-    const wallTo = (dx: number, dy: number): boolean => this.#map.at({ x: point.x + dx, y: point.y + dy }).kind === 'wall';
-    return wallTo(-1, 0) || wallTo(1, 0) ? 'northSouth' : 'eastWest';
+    return doorRunsNorthSouth(this.#map, point) ? 'northSouth' : 'eastWest';
   }
 }
 
 /**
- * Pack the open field into a two-byte texture for the wall shader. Red: 0 is
- * open floor, 1 to 254 is up to two squares inside a wall, and 255 is rock.
- * Green: the distance to rock, up to two squares, and 255 for further.
+ * Pack the open field into a one-byte texture for the wall shader: 0 is open
+ * floor, 1 to 254 is up to two squares inside a wall, and 255 is rock.
  */
 function fieldTexture(field: OpenField): DataTexture {
-  const bytes = new Uint8Array(field.distance.length * 2);
+  const bytes = new Uint8Array(field.distance.length);
   field.distance.forEach((value, i) => {
-    bytes[i * 2] = value === 0 ? 0 : value >= VOID ? 255 : Math.min(254, Math.max(1, Math.round((value / 2) * 254)));
-    const rock = field.toRock[i] ?? 0;
-    bytes[i * 2 + 1] = rock >= 2 ? 255 : Math.round((rock / 2) * 254);
+    bytes[i] = value === 0 ? 0 : value >= VOID ? 255 : Math.min(254, Math.max(1, Math.round((value / 2) * 254)));
   });
-  const texture = new DataTexture(bytes, field.width, field.height, RGFormat);
+  const texture = new DataTexture(bytes, field.width, field.height, RedFormat);
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearFilter;
   texture.needsUpdate = true;
