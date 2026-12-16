@@ -93,10 +93,10 @@ The steps below are the full flow for a feature or structural change. A small ch
 1. **Issue.** Each piece of work starts as a GitHub issue. Claude writes and files it from what Steve agrees in chat. What Steve agrees in chat sets the priority, so he never has to work in GitHub. Work starts only on work Steve has agreed.
 2. **Branch.** Claude works on a branch, never on main.
 3. **Self-check.** Claude runs the tests and takes screenshots before handing over.
-4. **Pull request.** Claude opens a pull request in the format set out below.
-5. **Light gate.** GitHub builds the game and runs a short scripted play, independently of Claude.
-6. **Review.** The reviewer checks the pull request. Claude fixes each finding or explains why not.
-7. **Merge.** Once the light gate passes and the reviewer has no must-fix findings, Claude turns on GitHub's auto-merge for the pull request. GitHub then merges it by its own rules.
+4. **Review.** For a feature or structural change, the reviewer checks the branch before the pull request opens. Claude fixes each finding or explains why not.
+5. **Pull request.** Claude opens a pull request in the format set out below, listing any review findings that were explained rather than fixed.
+6. **Auto-merge.** Claude turns on GitHub's auto-merge as soon as the pull request is open, while the light gate is still running. GitHub can only turn it on while checks are pending.
+7. **Light gate and merge.** GitHub builds the game and runs a short scripted play, independently of Claude. When it passes, GitHub merges the pull request by its own rules. If it fails, nothing merges, and Claude fixes it on the same branch.
 8. **Deploy.** Each merge deploys the latest build to GitHub Pages. Steve plays it and raises anything he wants changed as a new issue.
 
 Main is protected on GitHub. Direct pushes, force pushes and deletion are refused. Every change reaches main through a pull request.
