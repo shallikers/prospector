@@ -57,6 +57,16 @@ export interface StoneSizes {
   readonly rockSize: number;
   readonly rockDepth: number;
   readonly rockTone: number;
+  readonly rockSizeSpread: number;
+  readonly rockWander: number;
+  readonly rockRowWander: number;
+  readonly rockRowOverlap: number;
+  readonly rockHeightSpread: number;
+  readonly rockDepthSpread: number;
+  readonly rockTwist: number;
+  readonly rockTilt: number;
+  readonly pebbleFlatness: number;
+  readonly kerbHeight: number;
   readonly pebblesPerSquare: number;
   readonly pebbleSmallest: number;
   readonly pebbleLargest: number;
@@ -199,14 +209,14 @@ export function rocksFor(face: WallFace, wallHeight: number, sizes: StoneSizes):
   for (let k = 0; k < rows; k++) {
     for (let n = 0; n < count; n++) {
       const seed = face.from + n * spacing;
-      const size = sizes.rockSize * (0.8 + hash(seed, k, 3) * 0.4);
+      const size = sizes.rockSize * (1 - sizes.rockSizeSpread / 2 + hash(seed, k, 3) * sizes.rockSizeSpread);
       const width = Math.min(size, spacing * 1.25);
       // Wander a little from the even spacing, but never past the face's ends, so no rock pokes round a corner.
-      const wandered = face.from + (n + 0.5 + (hash(seed, k, 2) - 0.5) * 0.4) * spacing;
+      const wandered = face.from + (n + 0.5 + (hash(seed, k, 2) - 0.5) * sizes.rockWander) * spacing;
       const along = Math.min(face.to - width * 0.35, Math.max(face.from + width * 0.35, wandered));
-      const height = Math.min(row * (1.1 + hash(seed, k, 4) * 0.3), size);
+      const height = Math.min(row * (1 + sizes.rockRowOverlap + hash(seed, k, 4) * sizes.rockHeightSpread), size);
       // The top row stays under the wall's top, so rocks never poke above it.
-      const y = Math.min(k * row + row / 2 + (hash(seed, k, 5) - 0.5) * row * 0.3, wallHeight - height * 0.4);
+      const y = Math.min(k * row + row / 2 + (hash(seed, k, 5) - 0.5) * row * sizes.rockRowWander, wallHeight - height * 0.4);
       const { x, z } = onFace(face, along, 0);
       stones.push({
         cell: cellBehind(face, along),
@@ -215,9 +225,9 @@ export function rocksFor(face: WallFace, wallHeight: number, sizes: StoneSizes):
         z,
         width,
         height,
-        depth: sizes.rockDepth * (0.7 + hash(seed, k, 6) * 0.6),
-        turn: TURN[face.facing] + (hash(seed, k, 7) - 0.5) * 0.6,
-        tilt: [(hash(seed, k, 8) - 0.5) * 0.6, (hash(seed, k, 9) - 0.5) * 0.6],
+        depth: sizes.rockDepth * (1 - sizes.rockDepthSpread / 2 + hash(seed, k, 6) * sizes.rockDepthSpread),
+        turn: TURN[face.facing] + (hash(seed, k, 7) - 0.5) * sizes.rockTwist,
+        tilt: [(hash(seed, k, 8) - 0.5) * sizes.rockTilt, (hash(seed, k, 9) - 0.5) * sizes.rockTilt],
         tone: toneAt(seed, k, 10, sizes.rockTone),
       });
     }
@@ -254,7 +264,7 @@ export function pebblesFor(area: FloorArea, sizes: StoneSizes): Stone[] {
       y: 0,
       z,
       width: size * (0.9 + hash(x, z, 14) * 0.5),
-      height: size * 0.55,
+      height: size * sizes.pebbleFlatness,
       depth: size,
       turn: hash(x, z, 15) * Math.PI * 2,
       tilt: [(hash(x, z, 16) - 0.5) * 0.3, 0],
@@ -319,7 +329,7 @@ export function kerbsFor(strip: Strip, sizes: StoneSizes): Stone[] {
       y: sizes.kerbRise,
       z,
       width: (alongX ? length : across) - sizes.kerbGap,
-      height: 0.1,
+      height: sizes.kerbHeight,
       depth: (alongX ? across : length) - sizes.kerbGap,
       turn: 0,
       tilt: [0, 0],
@@ -327,4 +337,19 @@ export function kerbsFor(strip: Strip, sizes: StoneSizes): Stone[] {
     });
   }
   return stones;
+}
+
+/** The map squares a stone's footprint reaches into, seen from above. A stone just touching an edge does not count. */
+export function coveredSquares(stone: Stone): Point[] {
+  const cos = Math.abs(Math.cos(stone.turn));
+  const sin = Math.abs(Math.sin(stone.turn));
+  const margin = 0.01;
+  const halfX = Math.max(0, (cos * stone.width + sin * stone.depth) / 2 - margin);
+  const halfZ = Math.max(0, (sin * stone.width + cos * stone.depth) / 2 - margin);
+  const cells: Point[] = [];
+  // `|| 0` turns the minus zero that rounding gives just below zero into a plain zero.
+  for (let y = Math.round(stone.z - halfZ) || 0; y <= Math.round(stone.z + halfZ); y++) {
+    for (let x = Math.round(stone.x - halfX) || 0; x <= Math.round(stone.x + halfX); x++) cells.push({ x, y });
+  }
+  return cells;
 }

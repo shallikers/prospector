@@ -134,6 +134,36 @@ export function planWalls(map: TileMap, setback: number, doorInset = 0): WallPla
   return { boxes, headers, ledges, strips };
 }
 
+/**
+ * The open squares a wall square takes its light from, so that the light on
+ * a wall changes where the light on the floor in front of it changes, and a
+ * seen square's walls show as soon as the square is seen. These are the open
+ * squares beside it, and a diagonal one only at an inside corner, where both
+ * squares between are solid, so walls never run on past the last seen square.
+ * A door counts as wall here, for the header over it. Any other square takes
+ * only its own light, so it has none.
+ */
+export function lightSources(map: TileMap, point: Point): Point[] {
+  const kind = map.at(point).kind;
+  if (kind !== 'wall' && kind !== 'rock' && kind !== 'door') return [];
+  const solid = (x: number, y: number): boolean => {
+    const there = map.at({ x, y }).kind;
+    return there === 'wall' || there === 'rock';
+  };
+  const sources: Point[] = [];
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (dx === 0 && dy === 0) continue;
+      const x = point.x + dx;
+      const y = point.y + dy;
+      if (solid(x, y)) continue;
+      if (dx !== 0 && dy !== 0 && !(solid(x, point.y) && solid(point.x, y))) continue;
+      sources.push({ x, y });
+    }
+  }
+  return sources;
+}
+
 /** A door with wall to its east or west has its passage running north to south. */
 export function doorRunsNorthSouth(map: TileMap, point: Point): boolean {
   const wallTo = (dx: number): boolean => map.at({ x: point.x + dx, y: point.y }).kind === 'wall';

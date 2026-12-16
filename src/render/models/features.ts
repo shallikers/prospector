@@ -81,6 +81,12 @@ export interface DoorShape {
   readonly inset: number;
   /** The lintel's height, in squares. */
   readonly lintelHeight: number;
+  /** The width of each side of the frame, in squares. */
+  readonly jamb: number;
+  /** How far the lintel stands proud of the frame, front and back together. */
+  readonly lintelOverhang: number;
+  /** The door leaf's height, as a share of the opening. */
+  readonly leafHeight: number;
 }
 
 /**
@@ -97,15 +103,15 @@ export function doorModel(palette: Palette, facing: DoorFacing, shape: DoorShape
   const spanned = wall >= shape.openingHeight + lintel;
   const opening = spanned ? shape.openingHeight : wall;
   const depth = 1 - 2 * (shape.setback + shape.inset);
-  const jamb = 0.14;
+  const jamb = shape.jamb;
   model.add(
     at(part(box(jamb, opening, depth), palette.roomWall), -0.5 + jamb / 2, opening / 2, 0),
     at(part(box(jamb, opening, depth), palette.roomWall), 0.5 - jamb / 2, opening / 2, 0),
   );
-  if (spanned) model.add(at(part(box(1.0, lintel, depth + 0.04), palette.trim), 0, opening + lintel / 2, 0));
+  if (spanned) model.add(at(part(box(1.0, lintel, depth + shape.lintelOverhang), palette.trim), 0, opening + lintel / 2, 0));
   // The door leaf, swung open into the room against the side of the frame.
   const leaf = new Group();
-  const leafHeight = opening * 0.96;
+  const leafHeight = opening * shape.leafHeight;
   const leafWidth = 1 - 2 * jamb;
   leaf.add(
     at(part(box(0.06, leafHeight, leafWidth), palette.door), 0, leafHeight / 2, leafWidth / 2),

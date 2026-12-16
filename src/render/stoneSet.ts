@@ -18,7 +18,7 @@ import type { Palette } from '../lab/lookSettings';
 import type { Shade } from '../lab/shading';
 import type { Point } from '../rules/grid';
 import { shadeWithAttribute } from './shadeMaterial';
-import { hash, type Stone } from './stonework';
+import { coveredSquares, hash, type Stone } from './stonework';
 
 /**
  * One kind of stone, drawn as one instanced mesh: every copy in one draw
@@ -63,7 +63,12 @@ export class StoneSet {
     });
     const capacity = this.#mesh?.instanceMatrix.count ?? 0;
     if (!this.#mesh || stones.length > capacity) {
-      if (this.#mesh) this.object.remove(this.#mesh);
+      if (this.#mesh) {
+        // The old mesh's buffers are on the graphics card: free them, or every regrowth leaks.
+        this.object.remove(this.#mesh);
+        this.#mesh.geometry.dispose();
+        this.#mesh.dispose();
+      }
       const geometry = this.#geometry.clone();
       const room = Math.max(1, stones.length);
       geometry.setAttribute('aShade', new InstancedBufferAttribute(new Float32Array(room * 2).fill(1), 2));
@@ -106,34 +111,20 @@ export class StoneSet {
   }
 }
 
-/** The map squares a stone's footprint reaches into, seen from above. A stone just touching an edge does not count. */
-function coveredSquares(stone: Stone): Point[] {
-  const cos = Math.abs(Math.cos(stone.turn));
-  const sin = Math.abs(Math.sin(stone.turn));
-  const margin = 0.01;
-  const halfX = Math.max(0, (cos * stone.width + sin * stone.depth) / 2 - margin);
-  const halfZ = Math.max(0, (sin * stone.width + cos * stone.depth) / 2 - margin);
-  const cells: Point[] = [];
-  for (let y = Math.round(stone.z - halfZ); y <= Math.round(stone.z + halfZ); y++) {
-    for (let x = Math.round(stone.x - halfX); x <= Math.round(stone.x + halfX); x++) cells.push({ x, y });
-  }
-  return cells;
-}
-
-/** A block with its front edges cut at an angle: one unit each way, its front facing +z. */
-export function blockGeometry(): BufferGeometry {
+/** A block with its front edges cut at an angle: one unit each way, its front facing +z. `bevel` is the front's share of the back. */
+export function blockGeometry(bevel: number): BufferGeometry {
   // A four-sided cylinder turned 45 degrees is a square; a smaller front gives the bevel.
   const half = Math.SQRT2 / 2;
-  const geometry = new CylinderGeometry(half * 0.72, half, 1, 4, 1);
+  const geometry = new CylinderGeometry(half * bevel, half, 1, 4, 1);
   geometry.rotateY(Math.PI / 4);
   geometry.rotateX(Math.PI / 2);
   return geometry;
 }
 
-/** A floor slab with its top edges cut at an angle: one unit each way, its top at y = 0. */
-export function slabGeometry(): BufferGeometry {
+/** A floor slab with its top edges cut at an angle: one unit each way, its top at y = 0. `bevel` is the top's share of the base. */
+export function slabGeometry(bevel: number): BufferGeometry {
   const half = Math.SQRT2 / 2;
-  const geometry = new CylinderGeometry(half * 0.88, half, 1, 4, 1);
+  const geometry = new CylinderGeometry(half * bevel, half, 1, 4, 1);
   geometry.rotateY(Math.PI / 4);
   geometry.translate(0, -0.5, 0);
   return geometry;
@@ -147,13 +138,13 @@ export function bedGeometry(): BufferGeometry {
 }
 
 /** A rough rock: a twelve-sided lump with its corners pushed about, one unit across. */
-export function rockGeometry(): BufferGeometry {
-  return roughen(new DodecahedronGeometry(0.5, 0), 0.22, 1);
+export function rockGeometry(roughness: number): BufferGeometry {
+  return roughen(new DodecahedronGeometry(0.5, 0), roughness, 1);
 }
 
 /** A pebble: a twenty-sided lump with its corners pushed about, one unit across. */
-export function pebbleGeometry(): BufferGeometry {
-  return roughen(new IcosahedronGeometry(0.5, 0), 0.18, 2);
+export function pebbleGeometry(roughness: number): BufferGeometry {
+  return roughen(new IcosahedronGeometry(0.5, 0), roughness, 2);
 }
 
 /**

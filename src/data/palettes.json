@@ -1,5 +1,5 @@
 {
-  "about": "Claude's suggested colour palettes for the look lab. Steve chooses between them. Each sets the stone, the light's warmth and the HUD. strip is the floor along the foot of a room wall; roomWall and corridorWall are the faces of the two kinds of wall. wallSide is used for door frames and other stonework.",
+  "about": "Claude's suggested colour palettes for the look lab. Steve chooses between them. Each sets the stone, the light's warmth and the HUD. strip is the floor along the foot of a room wall; roomWall and corridorWall are the faces of the two kinds of wall. wallSide is used for the well and the sides of a chasm; door frames use roomWall and trim.",
   "palettes": {
     "slateEmber": {
       "name": "Slate and Ember",

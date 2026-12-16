@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openField, planWalls, VOID, type OpenField, type WallBox } from '../../src/render/wallPlan';
+import { lightSources, openField, planWalls, VOID, type OpenField, type WallBox } from '../../src/render/wallPlan';
 import { TileMap } from '../../src/rules/tileMap';
 
 /** Whether any wall block covers a point, in world units. */
@@ -106,5 +106,33 @@ describe('wall plan', () => {
       // In front of the header, inside the doorway, is open.
       expect(at(inset, 2, 2.7)).toBe(0);
     });
+  });
+});
+
+describe('wall light', () => {
+  // A corridor that bends: east along row 1, then south down column 2.
+  const bend = TileMap.parse([
+    '     ',
+    ' ##  ',
+    '  #  ',
+    '     ',
+  ]);
+
+  it('lights a wall from the open squares beside it', () => {
+    expect(lightSources(bend, { x: 1, y: 0 })).toEqual([{ x: 1, y: 1 }]);
+  });
+
+  it('never lights a wall from a square further along the corridor, so walls stop at the last seen square', () => {
+    // Rock south of the corridor's first square: the bend square is diagonal, with open floor between.
+    expect(lightSources(bend, { x: 1, y: 2 })).not.toContainEqual({ x: 2, y: 1 });
+  });
+
+  it('lights the rock at an inside corner from the corner square, so the corner shows', () => {
+    // The outer corner of the bend touches the floor only diagonally, with rock on both sides between.
+    expect(lightSources(bend, { x: 3, y: 0 })).toEqual([{ x: 2, y: 1 }]);
+  });
+
+  it('gives floor no other light than its own', () => {
+    expect(lightSources(bend, { x: 1, y: 1 })).toEqual([]);
   });
 });

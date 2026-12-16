@@ -140,10 +140,13 @@
     "mortarShade": 0.3,
     "doorInset": 0.08,
     "lintelHeight": 0.1,
-    "about": "setback: how far a wall face stands back from the edge of its square, as a share of the square. doorHeight: the doorway opening, in squares; lower walls cut it down to their own height. topLitEdge and topFadeLength: with tops set to fade, how far a wall top stays lit from its front edge, then how far it takes to fade to black, in squares. fieldPerSquare: how finely the walls know where the floor is. mortarShade: how dark the mortar between floor tiles is, as a share of the floor colour. doorInset: how far a door frame, its lintel and the wall above it stand in from both faces of the wall, in squares. lintelHeight: the lintel over a doorway, in squares."
+    "footing": 0.12,
+    "doorJamb": 0.14,
+    "lintelOverhang": 0.04,
+    "doorLeafHeight": 0.96,
+    "about": "setback: how far a wall face stands back from the edge of its square, as a share of the square. doorHeight: the doorway opening, in squares; lower walls cut it down to their own height. topLitEdge and topFadeLength: with tops set to fade, how far a wall top stays lit from its front edge, then how far it takes to fade to black, in squares. fieldPerSquare: how finely the walls know where the floor is. mortarShade: how dark the mortar between floor tiles is, as a share of the floor colour. doorInset: how far a door frame, its lintel and the wall above it stand in from both faces of the wall, in squares. lintelHeight: the lintel over a doorway, in squares. footing: how far walls reach below the floor, so slab edges never peek out under them. doorJamb: the width of each side of a door frame. lintelOverhang: how far the lintel stands proud of the frame, front and back together. doorLeafHeight: the door leaf as a share of the opening."
   },
   "stonework": {
-    "about": "Sizes for the dungeon's stonework, in squares. Room walls are blocks laid like brickwork; corridor walls are rough rocks; corridor floors are pebbles on a packed base; the strip by a room wall is kerb stones. Tones vary each stone's colour by up to that share either way.",
     "courseHeight": 0.22,
     "blockLength": 0.42,
     "blockGap": 0.024,
@@ -166,6 +169,27 @@
     "kerbTone": 0.06,
     "tileTone": 0.06,
     "tileRise": 0.006,
-    "mortarBehind": 0.5
+    "mortarBehind": 0.5,
+    "rockSizeSpread": 0.4,
+    "rockWander": 0.4,
+    "rockRowWander": 0.3,
+    "rockRowOverlap": 0.1,
+    "rockHeightSpread": 0.3,
+    "rockDepthSpread": 0.6,
+    "rockTwist": 0.6,
+    "rockTilt": 0.6,
+    "rockRoughness": 0.22,
+    "pebbleFlatness": 0.55,
+    "pebbleRoughness": 0.18,
+    "kerbHeight": 0.1,
+    "blockBevel": 0.72,
+    "kerbBevel": 0.88,
+    "gravelBedDepth": 0.1,
+    "kerbBedTop": -0.02,
+    "kerbBedDepth": 0.08,
+    "mortarTop": -0.04,
+    "mortarDepth": 0.06,
+    "gravelGridLift": 0.012,
+    "about": "Sizes for the dungeon's stonework, in squares. Room walls are blocks laid like brickwork; corridor walls are rough rocks; corridor floors are pebbles on a packed base; the strip by a room wall is kerb stones. Tones vary each stone's colour by up to that share either way. The rock spreads set how much each rough rock varies from the next: size, wander along and up the wall, overlap between rows, height, depth, twist and tilt. Roughness is how far a rock or pebble corner is pushed in or out. pebbleFlatness: a pebble's height as a share of its size. Bevel: the front face of a block or kerb as a share of its back, so the edges are cut at an angle. The beds and mortar are the layers under gravel, kerbs and tiles: their tops and depths, in squares. gravelGridLift: how far the grid lines sit above the gravel."
   }
 }

@@ -34,7 +34,7 @@ import {
   type DoorFacing,
   type WallKind,
 } from './models/features';
-import { doorRunsNorthSouth, openField, planWalls, VOID, type OpenField, type WallBox } from './wallPlan';
+import { doorRunsNorthSouth, lightSources, openField, planWalls, VOID, type OpenField, type WallBox } from './wallPlan';
 import { StoneSet, bedGeometry, blockGeometry, pebbleGeometry, rockGeometry, slabGeometry } from './stoneSet';
 import { blocksFor, hash, joinStrips, kerbsFor, pebblesFor, rocksFor, squareArea, wallFaces, type FloorArea, type Stone, type WallFace } from './stonework';
 import {
@@ -52,7 +52,7 @@ const SHAPE = lookLab.wallShape;
 const STONE = lookLab.stonework;
 
 /** How far walls reach below the floor's top, past the slabs and mortar. */
-const FOOTING = 0.12;
+const FOOTING = SHAPE.footing;
 
 
 /** Squares that have a floor slab under them. */
@@ -141,7 +141,7 @@ export class LevelView {
     this.#map = map;
     this.#palette = palette;
     for (const [point, tile] of map.each()) {
-      if (FLOORED.has(tile.kind) || tile.kind === 'corridor') this.#floors.push({ point, gravel: tile.kind === 'corridor' });
+      if (FLOORED.has(tile.kind)) this.#floors.push({ point, gravel: tile.kind === 'corridor' });
     }
     const plan = planWalls(map, SHAPE.setback, SHAPE.doorInset);
     this.#faces = wallFaces(map, plan);
@@ -164,16 +164,16 @@ export class LevelView {
     });
     this.#stonework = {
       gravelBed: new StoneSet(bedGeometry(), (p) => p.corridor),
-      pebbles: new StoneSet(pebbleGeometry(), (p) => p.corridor),
+      pebbles: new StoneSet(pebbleGeometry(STONE.pebbleRoughness), (p) => p.corridor),
       kerbBed: new StoneSet(bedGeometry(), (p) => p.strip),
-      kerbs: new StoneSet(slabGeometry(), (p) => p.strip),
-      blocks: new StoneSet(blockGeometry(), (p) => p.roomWall),
-      rocks: new StoneSet(rockGeometry(), (p) => p.corridorWall),
+      kerbs: new StoneSet(slabGeometry(STONE.kerbBevel), (p) => p.strip),
+      blocks: new StoneSet(blockGeometry(STONE.blockBevel), (p) => p.roomWall),
+      rocks: new StoneSet(rockGeometry(STONE.rockRoughness), (p) => p.corridorWall),
     };
     const work = this.#stonework;
-    work.gravelBed.setStones(gravelAreas.map((area) => bed(area, 0, 0.1, STONE.gravelBaseShade)), palette);
+    work.gravelBed.setStones(gravelAreas.map((area) => bed(area, 0, STONE.gravelBedDepth, STONE.gravelBaseShade)), palette);
     work.pebbles.setStones(gravelAreas.flatMap((area) => pebblesFor(area, STONE)), palette);
-    work.kerbBed.setStones(roomStrips.map((strip) => bed(strip, -0.02, 0.08, SHAPE.mortarShade)), palette);
+    work.kerbBed.setStones(roomStrips.map((strip) => bed(strip, STONE.kerbBedTop, STONE.kerbBedDepth, SHAPE.mortarShade)), palette);
     work.kerbs.setStones(joinStrips(roomStrips).flatMap((strip) => kerbsFor(strip, STONE)), palette);
     for (const set of Object.values(work)) this.object.add(set.object);
 
@@ -183,8 +183,8 @@ export class LevelView {
 
     const mortarMaterial = new MeshLambertMaterial({ color: 0xffffff, flatShading: true });
     shadeWithAttribute(mortarMaterial);
-    const mortarGeometry = new BoxGeometry(1, 0.06, 1);
-    mortarGeometry.translate(0, -0.07, 0);
+    const mortarGeometry = new BoxGeometry(1, STONE.mortarDepth, 1);
+    mortarGeometry.translate(0, STONE.mortarTop - STONE.mortarDepth / 2, 0);
     this.#mortarMesh = new InstancedMesh(withShade(mortarGeometry, this.#floors.length), mortarMaterial, this.#floors.length);
 
     this.#wallField = {
@@ -271,30 +271,12 @@ export class LevelView {
   refresh(light: LevelLight): void {
     const { sight, prospector, settings } = light;
     const shadeAt = (point: Point, tile: Tile): Shade => shadeFor(tile, sight.knowledge(point), distance(point, prospector), settings);
-    // A wall takes its light from the brightest open square beside it, so the light on a wall changes where
-    // the light on the floor in front of it changes, not a square away. That also shows a seen square's own
-    // walls as soon as the square is seen. A square only reaches rock diagonally at an inside corner, where both
-    // squares between are solid, so walls never run on past the last seen square.
-    const solid = (x: number, y: number): boolean => {
-      const kind = this.#map.at({ x, y }).kind;
-      return kind === 'wall' || kind === 'rock';
-    };
+    // A wall, or the header over a door, takes the light of the brightest square it may take light from.
     const wallLit = (point: Point, tile: Tile): Shade => {
-      const own = shadeAt(point, tile);
-      // A door's header is wall too, so it takes its light the same way.
-      if (tile.kind !== 'wall' && tile.kind !== 'rock' && tile.kind !== 'door') return own;
-      let best = own;
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          if (dx === 0 && dy === 0) continue;
-          const x = point.x + dx;
-          const y = point.y + dy;
-          if (solid(x, y)) continue;
-          if (dx !== 0 && dy !== 0 && !(solid(point.x + dx, point.y) && solid(point.x, point.y + dy))) continue;
-          const next = { x, y };
-          const shade = shadeAt(next, this.#map.at(next));
-          if (shade.brightness > best.brightness) best = shade;
-        }
+      let best = shadeAt(point, tile);
+      for (const source of lightSources(this.#map, point)) {
+        const shade = shadeAt(source, this.#map.at(source));
+        if (shade.brightness > best.brightness) best = shade;
       }
       return best;
     };
@@ -312,7 +294,7 @@ export class LevelView {
       this.#floorMesh.setMatrixAt(i, seen && !gravel ? matrix.makeTranslation(point.x, rise, point.y) : hidden);
       this.#mortarMesh.setMatrixAt(i, seen && !gravel ? matrix : hidden);
       mortarShade.setXY(i, shade.brightness, shade.saturation);
-      this.#gridMesh.setMatrixAt(i, seen ? matrix.makeTranslation(point.x, gravel ? 0.012 : 0.004, point.y) : hidden);
+      this.#gridMesh.setMatrixAt(i, seen ? matrix.makeTranslation(point.x, gravel ? STONE.gravelGridLift : 0.004, point.y) : hidden);
       floorShade.setXY(i, shade.brightness, shade.saturation);
       gridShade.setXY(i, shade.brightness, shade.saturation);
     });
@@ -382,6 +364,9 @@ export class LevelView {
           setback: SHAPE.setback,
           inset: SHAPE.doorInset,
           lintelHeight: SHAPE.lintelHeight,
+          jamb: SHAPE.doorJamb,
+          lintelOverhang: SHAPE.lintelOverhang,
+          leafHeight: SHAPE.doorLeafHeight,
         });
       else if (tile.kind === 'stairsDown') object = stairsModel(this.#palette);
       else if (tile.kind === 'well') object = wellModel(this.#palette);

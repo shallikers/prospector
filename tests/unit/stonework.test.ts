@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import lookLab from '../../src/data/lookLab.json';
-import { blocksFor, hash, joinStrips, kerbsFor, pebblesFor, rocksFor, squareArea, wallFaces } from '../../src/render/stonework';
+import { blocksFor, coveredSquares, hash, joinStrips, kerbsFor, pebblesFor, rocksFor, squareArea, wallFaces } from '../../src/render/stonework';
 import { planWalls } from '../../src/render/wallPlan';
 import { TileMap } from '../../src/rules/tileMap';
 
@@ -93,5 +93,18 @@ describe('stonework', () => {
       const area = kerbs.reduce((sum, k) => sum + (k.width + SIZES.kerbGap) * (k.depth + SIZES.kerbGap), 0);
       expect(area).toBeCloseTo((strip.east - strip.west) * (strip.south - strip.north), 5);
     }
+  });
+});
+
+describe('stone cover', () => {
+  const stone = { cell: { x: 0, y: 0 }, x: 0, y: 0, z: 0, width: 0.3, height: 0.2, depth: 0.1, turn: 0, tilt: [0, 0] as const, tone: 1 };
+
+  it('finds every square a stone reaches into, so a stone near a seen square\'s edge waits for the next square', () => {
+    expect(coveredSquares({ ...stone, x: 0.2 })).toEqual([{ x: 0, y: 0 }]);
+    expect(coveredSquares({ ...stone, x: 0.45 })).toEqual([{ x: 0, y: 0 }, { x: 1, y: 0 }]);
+  });
+
+  it('turns the footprint with the stone', () => {
+    expect(coveredSquares({ ...stone, z: 0.45, turn: Math.PI / 2 })).toEqual([{ x: 0, y: 0 }, { x: 0, y: 1 }]);
   });
 });
