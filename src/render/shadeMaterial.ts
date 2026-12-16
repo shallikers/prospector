@@ -78,14 +78,22 @@ export function disposeObject(object: Object3D): void {
 
 /** What the wall shader needs to know about the open floor around it. */
 export interface WallFieldUniforms {
-  /** The open field, one byte a sample: 0 is open floor, up to 254 is two squares into a wall, 255 is rock. */
+  /**
+   * The open field, two bytes a sample. Red: 0 is open floor, up to 254 is two squares into a wall, 255 is
+   * rock. Green: the distance to rock, 0 to 254 for up to two squares, 255 for further.
+   */
   readonly uField: { value: Texture };
+  /** Each square's light, one sample a square: red is brightness over two, green is colour kept. */
+  readonly uLight: { value: Texture };
   /** The map's size in squares, and the samples per square. */
   readonly uFieldSize: { value: Vector3 };
-  /** 1 to fade wall tops into the dark, 0 to keep them whole. */
+  /** 0 keeps wall tops whole, 1 fades them where they run back into rock, 2 fades them on every side. */
   readonly uFadeTops: { value: number };
-  /** How far a top stays fully lit from its front edge, and how far it then takes to fade, in squares. */
-  readonly uTopFade: { value: Vector2 };
+  /**
+   * How far a top stays fully lit from its front edge, how far it then takes to fade, and how near rock
+   * must be for it to fade at all, in squares.
+   */
+  readonly uTopFade: { value: Vector3 };
 }
 
 /**
@@ -93,7 +101,9 @@ export interface WallFieldUniforms {
  * - A side face that looks into rock, rather than onto floor, is black, so
  *   the back of a wall never shows against the dark.
  * - A wall's top keeps a lit edge along the floor, then fades to black as it
- *   runs back into the rock.
+ *   runs back into the rock. A wall with floor on both sides can stay whole.
+ * - A wall's top takes its light from a blend of the squares around it, so
+ *   light fades smoothly along the tops instead of stepping square by square.
  */
 export function shadeWallWithField(material: Material, field: WallFieldUniforms): void {
   material.onBeforeCompile = (shader) => {
@@ -106,23 +116,31 @@ export function shadeWallWithField(material: Material, field: WallFieldUniforms)
   vWallWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;`,
     )}`;
     shader.fragmentShader = `varying vec2 vShade;\nvarying vec3 vWallWorld;\nvarying vec3 vWallNormal;
-uniform sampler2D uField;\nuniform vec3 uFieldSize;\nuniform float uFadeTops;\nuniform vec2 uTopFade;
+uniform sampler2D uField;\nuniform sampler2D uLight;\nuniform vec3 uFieldSize;\nuniform float uFadeTops;\nuniform vec3 uTopFade;
 ${shader.fragmentShader.replace(
   OUTPUT,
-  `{
+  `vec2 wallLight = vShade;
+  {
     float perSquare = uFieldSize.z;
     if (abs(vWallNormal.y) < 0.5) {
       // Look half a sample past the face: anything but open floor there means the face looks into rock.
       vec2 beyond = vWallWorld.xz + vWallNormal.xz * (0.5 / perSquare);
       ivec2 sampleAt = ivec2(floor((beyond + 0.5) * perSquare));
       if (texelFetch(uField, sampleAt, 0).r > 0.0) outgoingLight = vec3(0.0);
-    } else if (vWallNormal.y > 0.5 && uFadeTops > 0.5) {
+    } else if (vWallNormal.y > 0.5) {
       vec2 uv = (vWallWorld.xz + 0.5) / uFieldSize.xy;
-      float inside = texture(uField, uv).r * 255.0 / 254.0 * 2.0;
-      outgoingLight *= 1.0 - smoothstep(uTopFade.x, uTopFade.x + uTopFade.y, inside);
+      // Blend the light of the squares around this point, so it fades smoothly along the top.
+      wallLight = texture(uLight, uv).rg * vec2(2.0, 1.0);
+      if (uFadeTops > 0.5) {
+        vec2 field = texture(uField, uv).rg * 255.0 / 254.0 * 2.0;
+        float fade = smoothstep(uTopFade.x, uTopFade.x + uTopFade.y, field.r);
+        // Fading only into rock: a top far from any rock stays whole.
+        if (uFadeTops < 1.5) fade *= 1.0 - smoothstep(uTopFade.z, uTopFade.z + 0.5, field.g);
+        outgoingLight *= 1.0 - fade;
+      }
     }
   }
-${SHADE_CODE('vShade')}`,
+${SHADE_CODE('wallLight')}`,
 )}`;
   };
   material.customProgramCacheKey = () => 'shade-wall-field';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import lookLab from '../../src/data/lookLab.json';
-import { blocksFor, hash, kerbsFor, pebblesFor, rocksFor, squareArea, wallFaces } from '../../src/render/stonework';
+import { blocksFor, hash, joinStrips, kerbsFor, pebblesFor, rocksFor, squareArea, wallFaces } from '../../src/render/stonework';
 import { planWalls } from '../../src/render/wallPlan';
 import { TileMap } from '../../src/rules/tileMap';
 
@@ -71,6 +71,18 @@ describe('stonework', () => {
     }
     expect(pebblesFor(area, SIZES)).toEqual(pebbles);
     expect(hash(1, 2, 3)).toBe(hash(1, 2, 3));
+  });
+
+  it('joins the strips along a wall into one run, so kerb stones come out even', () => {
+    const strips = plan.strips.filter((strip) => strip.beside !== 'corridor');
+    const runs = joinStrips(strips);
+    expect(runs.length).toBeLessThan(strips.length);
+    // The room's west wall strip runs the room's full height, two squares, in one piece.
+    const west = runs.find((run) => Math.abs(run.west - 0.25) < 1e-6 && run.east - run.west < 0.3);
+    expect(west).toBeDefined();
+    expect((west?.south ?? 0) - (west?.north ?? 0)).toBeGreaterThanOrEqual(2);
+    const lengths = kerbsFor(west ?? strips[0]!, SIZES).map((k) => k.depth);
+    expect(Math.max(...lengths) - Math.min(...lengths)).toBeLessThan(1e-6);
   });
 
   it('cuts each strip of floor by a room wall into kerb stones that fill it', () => {

@@ -148,6 +148,11 @@ export interface OpenField {
   readonly perSquare: number;
   /** Row by row, from the map's north-west corner. */
   readonly distance: Float32Array;
+  /**
+   * How far each point is from rock with no wall in it, in squares; 0 in the rock itself.
+   * A wall with floor on both sides is far from rock, so its top need not fade.
+   */
+  readonly toRock: Float32Array;
 }
 
 /** The field's value for rock with no wall in it: far from anything. */
@@ -180,8 +185,10 @@ export function openField(map: TileMap, plan: WallPlan, perSquare: number): Open
       distance[j * width + i] = value;
     }
   }
-  // Two sweeps of a chamfer distance transform: each wall sample takes the nearest open sample's distance.
-  const diagonal = Math.SQRT2;
+  // Two sweeps of a distance transform: each wall sample takes the nearest open sample's distance.
+  // A diagonal step costs the same as a straight one, so distance is measured square-wise and a fade
+  // turns an inside corner at a right angle, as the stone does, rather than in a curve.
+  const diagonal = 1;
   const relax = (i: number, j: number, di: number, dj: number, cost: number): void => {
     const ni = i + di;
     const nj = j + dj;
@@ -218,5 +225,31 @@ export function openField(map: TileMap, plan: WallPlan, perSquare: number): Open
     const value = distance[k] ?? VOID;
     if (value > 0 && value < VOID) distance[k] = value * step;
   }
-  return { width, height, perSquare, distance };
+
+  // The same two sweeps again, from the rock outwards, across walls and floor alike.
+  const toRock = new Float32Array(distance.length).map((_, k) => (distance[k] === VOID ? 0 : UNKNOWN));
+  const reach = (k: number, n: number): void => {
+    const there = toRock[n] ?? UNKNOWN;
+    if (there + 1 < (toRock[k] ?? UNKNOWN)) toRock[k] = there + 1;
+  };
+  for (let j = 0; j < height; j++) {
+    for (let i = 0; i < width; i++) {
+      const k = j * width + i;
+      if (i > 0) reach(k, k - 1);
+      if (j > 0) reach(k, k - width);
+      if (i > 0 && j > 0) reach(k, k - width - 1);
+      if (i + 1 < width && j > 0) reach(k, k - width + 1);
+    }
+  }
+  for (let j = height - 1; j >= 0; j--) {
+    for (let i = width - 1; i >= 0; i--) {
+      const k = j * width + i;
+      if (i + 1 < width) reach(k, k + 1);
+      if (j + 1 < height) reach(k, k + width);
+      if (i + 1 < width && j + 1 < height) reach(k, k + width + 1);
+      if (i > 0 && j + 1 < height) reach(k, k + width - 1);
+    }
+  }
+  for (let k = 0; k < toRock.length; k++) toRock[k] = (toRock[k] ?? UNKNOWN) * step;
+  return { width, height, perSquare, distance, toRock };
 }

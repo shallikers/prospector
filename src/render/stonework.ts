@@ -265,6 +265,38 @@ export function pebblesFor(area: FloorArea, sizes: StoneSizes): Stone[] {
 }
 
 /**
+ * Join strips of floor that line up end to end into longer runs, so kerb
+ * stones can be cut evenly along a whole wall. Strips side by side in a row
+ * join first, then strips one above the other in a column.
+ */
+export function joinStrips(strips: readonly Strip[]): Strip[] {
+  const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
+  let runs = [...strips];
+  for (const inRow of [true, false]) {
+    let joined = true;
+    while (joined) {
+      joined = false;
+      for (let a = 0; a < runs.length && !joined; a++) {
+        for (let b = 0; b < runs.length && !joined; b++) {
+          const first = runs[a];
+          const second = runs[b];
+          if (!first || !second || a === b) continue;
+          const touches = inRow
+            ? near(first.north, second.north) && near(first.south, second.south) && near(first.east, second.west)
+            : near(first.west, second.west) && near(first.east, second.east) && near(first.south, second.north);
+          if (!touches) continue;
+          const run: Strip = inRow ? { ...first, east: second.east } : { ...first, south: second.south };
+          runs = runs.filter((_, i) => i !== a && i !== b);
+          runs.push(run);
+          joined = true;
+        }
+      }
+    }
+  }
+  return runs;
+}
+
+/**
  * Kerb stones along a strip of floor at the foot of a room wall. The strip's
  * long side is cut into stones about `kerbLength` long.
  */
@@ -281,7 +313,8 @@ export function kerbsFor(strip: Strip, sizes: StoneSizes): Stone[] {
     const x = alongX ? mid : (strip.west + strip.east) / 2;
     const z = alongX ? (strip.north + strip.south) / 2 : mid;
     stones.push({
-      cell: strip.cell,
+      // A run can cross several squares: each stone takes the light of the square it lies in.
+      cell: { x: Math.round(x), y: Math.round(z) },
       x,
       y: sizes.kerbRise,
       z,

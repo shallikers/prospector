@@ -4,14 +4,13 @@ import {
   DataTexture,
   Group,
   LinearFilter,
-  RedFormat,
+  RGFormat,
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
   MeshLambertMaterial,
   Quaternion,
-  Vector2,
   Vector3,
   type BufferGeometry,
 } from 'three';
@@ -35,7 +34,7 @@ import {
 } from './models/features';
 import { openField, planWalls, VOID, type OpenField, type WallBox } from './wallPlan';
 import { StoneSet, bedGeometry, blockGeometry, pebbleGeometry, rockGeometry, slabGeometry } from './stoneSet';
-import { blocksFor, hash, kerbsFor, pebblesFor, rocksFor, squareArea, wallFaces, type FloorArea, type Stone, type WallFace } from './stonework';
+import { blocksFor, hash, joinStrips, kerbsFor, pebblesFor, rocksFor, squareArea, wallFaces, type FloorArea, type Stone, type WallFace } from './stonework';
 import {
   disposeObject,
   makeShadeUniform,
@@ -169,7 +168,7 @@ export class LevelView {
     work.gravelBed.setStones(gravelAreas.map((area) => bed(area, 0, 0.1, STONE.gravelBaseShade)), palette);
     work.pebbles.setStones(gravelAreas.flatMap((area) => pebblesFor(area, STONE)), palette);
     work.kerbBed.setStones(roomStrips.map((strip) => bed(strip, -0.02, 0.08, SHAPE.mortarShade)), palette);
-    work.kerbs.setStones(roomStrips.flatMap((strip) => kerbsFor(strip, STONE)), palette);
+    work.kerbs.setStones(joinStrips(roomStrips).flatMap((strip) => kerbsFor(strip, STONE)), palette);
     for (const set of Object.values(work)) this.object.add(set.object);
 
     const floorMaterial = new MeshLambertMaterial({ color: 0xffffff, flatShading: true });
@@ -184,9 +183,10 @@ export class LevelView {
 
     this.#wallField = {
       uField: { value: fieldTexture(openField(map, plan, SHAPE.fieldPerSquare)) },
+      uLight: { value: lightTexture(map.width, map.height) },
       uFieldSize: { value: new Vector3(map.width, map.height, SHAPE.fieldPerSquare) },
       uFadeTops: { value: 1 },
-      uTopFade: { value: new Vector2(SHAPE.topLitEdge, SHAPE.topFadeLength) },
+      uTopFade: { value: new Vector3(SHAPE.topLitEdge, SHAPE.topFadeLength, SHAPE.topRockReach) },
     };
     const wallMaterial = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
     shadeWallWithField(wallMaterial, this.#wallField);
@@ -239,7 +239,7 @@ export class LevelView {
     old.dispose();
     this.#gridMaterial.opacity = settings.grid.lineStrength;
     this.#gridMesh.visible = settings.grid.lineStrength > 0;
-    this.#wallField.uFadeTops.value = settings.walls.tops === 'fade' ? 1 : 0;
+    this.#wallField.uFadeTops.value = { hard: 0, fade: 1, fadeAll: 2 }[settings.walls.tops];
     this.#layWallStones(WALL_HEIGHTS[settings.walls.height]);
     this.#rebuildFeatures(settings);
   }
@@ -300,6 +300,16 @@ export class LevelView {
     }
 
     const shadeOfCell = (cell: Point): Shade => shadeAt(cell, this.#map.at(cell));
+    // Every square's light, for the wall tops to blend between.
+    const lightMap = this.#wallField.uLight.value as DataTexture;
+    const bytes = lightMap.image.data as Uint8Array;
+    for (const [point] of this.#map.each()) {
+      const shade = shadeOfCell(point);
+      const k = (point.y * this.#map.width + point.x) * 2;
+      bytes[k] = Math.min(255, Math.round((shade.brightness / 2) * 255));
+      bytes[k + 1] = Math.round(Math.min(1, shade.saturation) * 255);
+    }
+    lightMap.needsUpdate = true;
     for (const set of Object.values(this.#stonework)) set.shade(shadeOfCell);
 
     for (const feature of this.#features) {
@@ -346,15 +356,27 @@ export class LevelView {
 }
 
 /**
- * Pack the open field into a one-byte texture for the wall shader: 0 is open
- * floor, 1 to 254 is up to two squares inside a wall, and 255 is rock.
+ * Pack the open field into a two-byte texture for the wall shader. Red: 0 is
+ * open floor, 1 to 254 is up to two squares inside a wall, and 255 is rock.
+ * Green: the distance to rock, up to two squares, and 255 for further.
  */
 function fieldTexture(field: OpenField): DataTexture {
-  const bytes = new Uint8Array(field.distance.length);
+  const bytes = new Uint8Array(field.distance.length * 2);
   field.distance.forEach((value, i) => {
-    bytes[i] = value === 0 ? 0 : value >= VOID ? 255 : Math.min(254, Math.max(1, Math.round((value / 2) * 254)));
+    bytes[i * 2] = value === 0 ? 0 : value >= VOID ? 255 : Math.min(254, Math.max(1, Math.round((value / 2) * 254)));
+    const rock = field.toRock[i] ?? 0;
+    bytes[i * 2 + 1] = rock >= 2 ? 255 : Math.round((rock / 2) * 254);
   });
-  const texture = new DataTexture(bytes, field.width, field.height, RedFormat);
+  const texture = new DataTexture(bytes, field.width, field.height, RGFormat);
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** A texture of one sample a square, which the level fills with each square's light as it redraws. */
+function lightTexture(width: number, height: number): DataTexture {
+  const texture = new DataTexture(new Uint8Array(width * height * 2), width, height, RGFormat);
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearFilter;
   texture.needsUpdate = true;

@@ -1,15 +1,6 @@
 {
   "about": "Claude's suggested colour palettes for the look lab. Steve chooses between them. Each sets the stone, the light's warmth and the HUD. strip is the floor along the foot of a room wall; roomWall and corridorWall are the faces of the two kinds of wall. wallSide is used for door frames and other stonework.",
   "palettes": {
-    "lamplight": {
-      "name": "Lamplight",
-      "about": "Warm ochre stone under lantern light, with amber lettering.",
-      "floor": "#b58a5a", "floorAlt": "#a87d50", "corridor": "#8a6a4a", "strip": "#8f6c48",
-      "roomWall": "#6e5038", "corridorWall": "#4e3e30",
-      "wallTop": "#d4b48a", "wallSide": "#6e5038", "door": "#7a4a26", "trim": "#5c5450",
-      "lowerFloor": "#4a3a2c", "grid": "#2a1c10", "letter": "#ffe9b0",
-      "hud": { "panel": "#1a120cdd", "text": "#f2e2c4", "dim": "#a8916c", "accent": "#ffc21f" }
-    },
     "slateEmber": {
       "name": "Slate and Ember",
       "about": "Cool blue-grey slate, with rust and ember for warmth.",

@@ -26,8 +26,8 @@
       "brightness": 0.3,
       "colour": 0.15
     },
-    "palette": "lamplight",
-    "hud": "hybrid",
+    "palette": "slateEmber",
+    "hud": "classic",
     "letters": false,
     "colours": {}
   },
@@ -138,7 +138,8 @@
     "topFadeLength": 0.45,
     "fieldPerSquare": 16,
     "mortarShade": 0.3,
-    "about": "setback: how far a wall face stands back from the edge of its square, as a share of the square. doorHeight: the doorway opening, in squares; lower walls cut it down to their own height. topLitEdge and topFadeLength: with tops set to fade, how far a wall top stays lit from its front edge, then how far it takes to fade to black, in squares. fieldPerSquare: how finely the walls know where the floor is. mortarShade: how dark the mortar between floor tiles is, as a share of the floor colour."
+    "about": "setback: how far a wall face stands back from the edge of its square, as a share of the square. doorHeight: the doorway opening, in squares; lower walls cut it down to their own height. topLitEdge and topFadeLength: with tops set to fade, how far a wall top stays lit from its front edge, then how far it takes to fade to black, in squares. fieldPerSquare: how finely the walls know where the floor is. mortarShade: how dark the mortar between floor tiles is, as a share of the floor colour. topRockReach: with tops set to fade into rock, a top fades only where rock is nearer than this, so a wall with floor on both sides stays whole.",
+    "topRockReach": 0.8
   },
   "stonework": {
     "about": "Sizes for the dungeon's stonework, in squares. Room walls are blocks laid like brickwork; corridor walls are rough rocks; corridor floors are pebbles on a packed base; the strip by a room wall is kerb stones. Tones vary each stone's colour by up to that share either way.",
