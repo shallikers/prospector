@@ -71,3 +71,26 @@ test('presets can be saved, loaded again and compared', async ({ page }) => {
   await expect(page.locator('#preset-list option')).toHaveText(['Bright lantern', 'Dim lantern']);
   expect(errors).toEqual([]);
 });
+
+test('every wall height, both top styles and a surface colour draw live without errors', async ({ page }) => {
+  const errors = await openLab(page);
+  await page.click('#look-button');
+  for (const height of ['tall', 'full', 'half', 'low'] as const) {
+    for (const tops of ['fade', 'hard'] as const) {
+      await look(page, { walls: { height, tops } });
+      expect((await settings(page)).walls).toEqual({ height, tops });
+    }
+  }
+  await look(page, { colours: { roomWall: '#884422' } });
+  expect((await settings(page)).colours).toMatchObject({ roomWall: '#884422' });
+  // Walk to the doorway and out into the corridor, where the walls are rock.
+  await page.click('#look-button');
+  // The same route as the scripted walk, so the rat is in the same place.
+  await press(page, 'l', 'l', 'l', 'y', 'y', 'k', 'k');
+  await expectAt(page, { x: 9, y: 2 });
+  await clickSquare(page, { x: 13, y: 3 });
+  await expectAt(page, { x: 13, y: 3 });
+  await clickSquare(page, { x: 16, y: 3 });
+  await expectAt(page, { x: 16, y: 3 });
+  expect(errors).toEqual([]);
+});
