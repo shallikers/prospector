@@ -58,6 +58,9 @@ export function actionForKey(event: Pick<KeyboardEvent, 'key' | 'code'>): Action
 /** The key that opens and closes the look lab's settings panel: the one left of 1. */
 const PANEL_KEY = '`';
 
+/** The key that starts the level again in the look lab. */
+const RESTART_KEY = 'Escape';
+
 /**
  * Whether a key press is typing into a text box, not meant for the game.
  * Lists and sliders do not count: the game keeps the arrow keys even when
@@ -84,6 +87,8 @@ export class Input {
   readonly interrupted = new Signal();
   /** The player asked to open or close the look lab's settings panel. */
   readonly panelToggled = new Signal();
+  /** The player asked to start the level again. */
+  readonly restartAsked = new Signal();
 
   readonly #area: HTMLElement;
   readonly #stop = new AbortController();
@@ -96,6 +101,10 @@ export class Input {
       if (typingInControl(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.key === PANEL_KEY) {
         this.panelToggled.emit();
+        return;
+      }
+      if (event.key === RESTART_KEY) {
+        this.restartAsked.emit();
         return;
       }
       const action = actionForKey(event);

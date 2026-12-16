@@ -96,12 +96,16 @@ const toneAt = (a: number, b: number, salt: number, spread: number): number => 1
  * Every wall face that looks onto open floor, joined along its wall so that
  * stonework can run across squares without a break.
  */
-export function wallFaces(map: TileMap, plan: WallPlan): WallFace[] {
+export function wallFaces(
+  map: TileMap,
+  plan: WallPlan,
+  kindOf: (cell: Point) => WallFace['kind'] = (cell) => (map.at(cell).kind === 'wall' ? 'room' : 'corridor'),
+): WallFace[] {
   const isOpen = openTest(map, plan);
   const pieces: WallFace[] = [];
   const nudge = 0.01;
   for (const box of plan.boxes) {
-    const kind = map.at(box.cell).kind === 'wall' ? 'room' : 'corridor';
+    const kind = kindOf(box.cell);
     // East and west faces span one band, so one look past the middle settles them.
     const midZ = (box.north + box.south) / 2;
     if (isOpen(box.east + nudge, midZ)) pieces.push({ kind, facing: 'east', plane: box.east, from: box.north, to: box.south });

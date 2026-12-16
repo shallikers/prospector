@@ -12,6 +12,8 @@ export interface LabHook {
     camera: { view: string };
     walls: { height: string; tops: string };
     colours: Record<string, string>;
+    dug: { rounding: number; roughness: number; bumps: number };
+    pillar: { waist: number; foot: number; top: number; flare: number };
   };
   messages: () => string[];
   settle: () => void;

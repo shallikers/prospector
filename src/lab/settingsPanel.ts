@@ -43,6 +43,9 @@ type Control =
 
 const percent = (value: number): string => `${Math.round(value * 100)}%`;
 
+/** A size in squares, as the panel shows it. */
+const squares = (v: number): string => `${v.toFixed(2)} of a square`;
+
 /** The panel's sections and controls, in order. */
 const SECTIONS: readonly (readonly [string, readonly Control[]])[] = [
   ['Camera', [
@@ -53,6 +56,17 @@ const SECTIONS: readonly (readonly [string, readonly Control[]])[] = [
   ['Walls', [
     { type: 'choice', label: 'Height', options: [['tall', 'Tall'], ['full', 'Full'], ['half', 'Half'], ['low', 'Low']], get: (s) => s.walls.height, set: (v) => ({ walls: { height: v as LookSettings['walls']['height'] } }) },
     { type: 'choice', label: 'Tops', options: [['fade', 'Fade into the dark'], ['hard', 'Hard edge']], get: (s) => s.walls.tops, set: (v) => ({ walls: { tops: v as LookSettings['walls']['tops'] } }) },
+  ]],
+  ['Dug corridors', [
+    { type: 'slider', label: 'Corner rounding', range: RANGES.dugRounding, step: 0.01, show: squares, get: (s) => s.dug.rounding, set: (v) => ({ dug: { rounding: v } }) },
+    { type: 'slider', label: 'Rock roughness', range: RANGES.dugRoughness, step: 0.01, show: squares, get: (s) => s.dug.roughness, set: (v) => ({ dug: { roughness: v } }) },
+    { type: 'slider', label: 'Floor bumps', range: RANGES.dugBumps, step: 0.005, show: squares, get: (s) => s.dug.bumps, set: (v) => ({ dug: { bumps: v } }) },
+  ]],
+  ['Pillars', [
+    { type: 'slider', label: 'Waist', range: RANGES.pillarWaist, step: 0.01, show: squares, get: (s) => s.pillar.waist, set: (v) => ({ pillar: { waist: v } }) },
+    { type: 'slider', label: 'Foot', range: RANGES.pillarFoot, step: 0.01, show: squares, get: (s) => s.pillar.foot, set: (v) => ({ pillar: { foot: v } }) },
+    { type: 'slider', label: 'Top', range: RANGES.pillarTop, step: 0.01, show: squares, get: (s) => s.pillar.top, set: (v) => ({ pillar: { top: v } }) },
+    { type: 'slider', label: 'Flare height', range: RANGES.pillarFlare, step: 0.01, show: squares, get: (s) => s.pillar.flare, set: (v) => ({ pillar: { flare: v } }) },
   ]],
   ['Grid', [
     { type: 'toggle', label: 'Gaps between tiles', get: (s) => s.grid.gaps, set: (v) => ({ grid: { gaps: v } }) },
@@ -100,7 +114,7 @@ export class SettingsPanel {
     this.#root = root;
     this.#lab = lab;
     this.#presets = presets;
-    root.replaceChildren(heading('h2', 'Look lab'), note('Every change shows at once. Press ` (the key left of 1) to hide or show this panel.'));
+    root.replaceChildren(heading('h2', 'Look lab'), note('Every change shows at once. Press ` (the key left of 1) to hide or show this panel. Press Escape to start the level again.'));
     for (const [title, controls] of SECTIONS) {
       const section = element('section');
       section.append(heading('h3', title));

@@ -36,7 +36,7 @@ export interface WallPlan {
 }
 
 /** Squares a wall stands back from: everything with a floor, or a drop. */
-const OPEN: ReadonlySet<TileKind> = new Set(['floor', 'corridor', 'door', 'stairsDown', 'chasm', 'well']);
+const OPEN: ReadonlySet<TileKind> = new Set(['floor', 'corridor', 'door', 'stairsDown', 'chasm', 'well', 'pillar']);
 
 /**
  * Lay out the walls of a level.
@@ -209,7 +209,7 @@ export interface OpenField {
 export const VOID = 1e9;
 
 /** A wall sample before its distance is known. */
-const UNKNOWN = 1e8;
+export const UNKNOWN = 1e8;
 
 export function openField(map: TileMap, plan: WallPlan, perSquare: number): OpenField {
   const width = map.width * perSquare;
@@ -237,11 +237,20 @@ export function openField(map: TileMap, plan: WallPlan, perSquare: number): Open
       distance[j * width + i] = value;
     }
   }
-  // Two sweeps of a distance transform: each wall sample takes the nearest open sample's distance.
-  // A diagonal step costs the same as a straight one, so distance is measured square-wise and a fade
-  // turns an inside corner at a right angle, as the stone does, rather than in a curve.
-  const diagonal = 1;
-  const relax = (i: number, j: number, di: number, dj: number, cost: number): void => {
+  sweepDistance(distance, width, height, step);
+  return { width, height, perSquare, distance };
+}
+
+/**
+ * Two sweeps of a distance transform, in place: each wall sample takes the
+ * nearest open sample's distance, in world units. Open samples hold 0, wall
+ * samples `UNKNOWN`, and samples of rock with no wall `VOID`, which stay as
+ * they are. A diagonal step costs the same as a straight one, so distance is
+ * measured square-wise and a fade turns an inside corner at a right angle,
+ * as the stone does, rather than in a curve.
+ */
+export function sweepDistance(distance: Float32Array, width: number, height: number, step: number): void {
+  const relax = (i: number, j: number, di: number, dj: number): void => {
     const ni = i + di;
     const nj = j + dj;
     if (ni < 0 || nj < 0 || ni >= width || nj >= height) return;
@@ -249,7 +258,7 @@ export function openField(map: TileMap, plan: WallPlan, perSquare: number): Open
     const there = distance[nj * width + ni] ?? VOID;
     if (there === VOID) return;
     const current = distance[here] ?? VOID;
-    if (there + cost < current) distance[here] = there + cost;
+    if (there + 1 < current) distance[here] = there + 1;
   };
   const isWall = (i: number, j: number): boolean => {
     const value = distance[j * width + i] ?? VOID;
@@ -258,25 +267,23 @@ export function openField(map: TileMap, plan: WallPlan, perSquare: number): Open
   for (let j = 0; j < height; j++) {
     for (let i = 0; i < width; i++) {
       if (!isWall(i, j)) continue;
-      relax(i, j, -1, 0, 1);
-      relax(i, j, 0, -1, 1);
-      relax(i, j, -1, -1, diagonal);
-      relax(i, j, 1, -1, diagonal);
+      relax(i, j, -1, 0);
+      relax(i, j, 0, -1);
+      relax(i, j, -1, -1);
+      relax(i, j, 1, -1);
     }
   }
   for (let j = height - 1; j >= 0; j--) {
     for (let i = width - 1; i >= 0; i--) {
       if (!isWall(i, j)) continue;
-      relax(i, j, 1, 0, 1);
-      relax(i, j, 0, 1, 1);
-      relax(i, j, 1, 1, diagonal);
-      relax(i, j, -1, 1, diagonal);
+      relax(i, j, 1, 0);
+      relax(i, j, 0, 1);
+      relax(i, j, 1, 1);
+      relax(i, j, -1, 1);
     }
   }
   for (let k = 0; k < distance.length; k++) {
     const value = distance[k] ?? VOID;
     if (value > 0 && value < VOID) distance[k] = value * step;
   }
-
-  return { width, height, perSquare, distance };
 }

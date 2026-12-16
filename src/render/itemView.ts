@@ -37,6 +37,11 @@ export class ItemView {
     if (this.#isGem) this.#model.position.y = MOTION.gemFloatHeight;
   }
 
+  /** Rest on a floor whose height varies. */
+  setGround(ground: (x: number, z: number) => number): void {
+    this.object.position.y = ground(this.object.position.x, this.object.position.z);
+  }
+
   setShade(shade: Shade, inView: boolean): void {
     setShade(this.#shade, shade);
     this.object.visible = shade.brightness > 0;

@@ -15,10 +15,16 @@ export class HighlightView {
   readonly #pathMaterial = new MeshBasicMaterial({ transparent: true, opacity: 0.6, depthWrite: false });
   readonly #reach = new Group();
   readonly #target = new Group();
+  #ground: (x: number, z: number) => number = () => 0;
 
   constructor() {
     this.object.add(this.#reach, this.#target);
     this.object.renderOrder = 3;
+  }
+
+  /** The height of the floor at a point, so the marks sit on the bumps of a dug floor rather than under them. */
+  setGround(ground: (x: number, z: number) => number): void {
+    this.#ground = ground;
   }
 
   setColour(colour: string): void {
@@ -43,9 +49,18 @@ export class HighlightView {
     group.clear();
     for (const [point, geometry, material] of marks) {
       const mark = new Mesh(geometry, material);
-      mark.position.set(point.x, 0.012, point.y);
+      mark.position.set(point.x, this.#highest(point) + 0.012, point.y);
       mark.renderOrder = 3;
       group.add(mark);
     }
+  }
+
+  /** The highest the floor rises within a square, so a flat mark is never hidden by a bump. */
+  #highest(point: Point): number {
+    let top = 0;
+    for (let i = 0; i <= 4; i++) {
+      for (let j = 0; j <= 4; j++) top = Math.max(top, this.#ground(point.x - 0.5 + i / 4, point.y - 0.5 + j / 4));
+    }
+    return top;
   }
 }

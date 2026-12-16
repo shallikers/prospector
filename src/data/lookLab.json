@@ -29,7 +29,18 @@
     "palette": "slateEmber",
     "hud": "classic",
     "letters": false,
-    "colours": {}
+    "colours": {},
+    "dug": {
+      "rounding": 0.35,
+      "roughness": 0.12,
+      "bumps": 0.06
+    },
+    "pillar": {
+      "waist": 0.16,
+      "foot": 0.42,
+      "top": 0.4,
+      "flare": 0.4
+    }
   },
   "ranges": {
     "tilt": [
@@ -63,6 +74,34 @@
     "lineStrength": [
       0,
       1
+    ],
+    "dugRounding": [
+      0.15,
+      0.6
+    ],
+    "dugRoughness": [
+      0,
+      0.3
+    ],
+    "dugBumps": [
+      0,
+      0.15
+    ],
+    "pillarWaist": [
+      0.06,
+      0.4
+    ],
+    "pillarFoot": [
+      0.1,
+      0.5
+    ],
+    "pillarTop": [
+      0.1,
+      0.5
+    ],
+    "pillarFlare": [
+      0.1,
+      0.8
     ]
   },
   "wallHeights": {
@@ -191,5 +230,38 @@
     "mortarDepth": 0.06,
     "gravelGridLift": 0.012,
     "about": "Sizes for the dungeon's stonework, in squares. Room walls are blocks laid like brickwork; corridor walls are rough rocks; corridor floors are pebbles on a packed base; the strip by a room wall is kerb stones. Tones vary each stone's colour by up to that share either way. The rock spreads set how much each rough rock varies from the next: size, wander along and up the wall, overlap between rows, height, depth, twist and tilt. Roughness is how far a rock or pebble corner is pushed in or out. pebbleFlatness: a pebble's height as a share of its size. Bevel: the front face of a block or kerb as a share of its back, so the edges are cut at an angle. The beds and mortar are the layers under gravel, kerbs and tiles: their tops and depths, in squares. gravelGridLift: how far the grid lines sit above the gravel."
+  },
+  "finish": {
+    "built": {
+      "pristine": 0,
+      "worn": 0.33,
+      "damaged": 0.66,
+      "ruined": 1
+    },
+    "dug": {
+      "cut": 0.25,
+      "hewn": 0.5,
+      "rough": 0.75,
+      "raw": 1
+    },
+    "about": "How rough each condition is, from 0 to 1. Dug areas use it for how rough the rock and how bumpy the floor are; built areas will use it for damage."
+  },
+  "dug": {
+    "perSquare": 8,
+    "wallRows": 6,
+    "floorPerSquare": 4,
+    "noiseScale": 2.2,
+    "floorNoiseScale": 1.6,
+    "smoothToBuilt": 0.5,
+    "floorUnderRock": 0.4,
+        "joinRaise": 0.006,
+    "pebbleReach": 0.1,
+    "floorEdgeFade": 0.3,
+    "gridLineWidth": 0.035,
+    "pillarLeast": 0.3,
+    "pillarShade": 0.5,
+    "pillarSteps": 14,
+    "pillarSides": 9,
+    "about": "Dug corridors. perSquare: how finely the outline of the rock is traced. wallRows: facets up a dug wall. floorPerSquare: facets across a square of dug floor. noiseScale and floorNoiseScale: how many bumps to a square, on the walls and on the floor. smoothToBuilt: how far, in squares, dug rock takes to smooth out as it comes up to a built wall or door frame, so the two meet flush. floorUnderRock: how far, in squares, the dug floor runs on under the rock, so the walls' feet always stand on it. joinRaise: how far, in squares, dug tops sit above built wall tops; where they meet, the dug top runs on a little way over the wall's top, so the edge of the wall never shows as a line. pebbleReach: how far, in squares, gravel may lie under the rock past the foot of a wall. floorEdgeFade: how far, in squares, the dug floor's bumps take to flatten out where it meets a door or built floor. gridLineWidth: the width of a grid line on the dug floor, matching built floor. pillarLeast: the least share of the rock's roughness a pillar keeps, even in a smooth place. pillarShade: how far a pillar's colour lies from the rock's towards the wall tops', so it stands out from the floor. pillarSteps and pillarSides: facets up and round a pillar."
   }
 }

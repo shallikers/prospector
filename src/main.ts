@@ -34,7 +34,7 @@ const presets = new Presets(browserStore('prospector.lookLab.presets'));
 const world = new LabWorld(testLevel, creatures.creatures, LAB_SEED, look.settings.lanternRadius);
 const narrator = new Narrator(world, creatures.items);
 const stage = new Stage(canvas, look.settings.camera);
-const view = new LabView(stage, world, look.settings);
+const view = new LabView(stage, world, look.settings, testLevel.finish);
 const hud = new Hud(app);
 const panel = new SettingsPanel(panelRoot, look, presets);
 const input = new Input(canvas);
@@ -120,6 +120,8 @@ lookButton.addEventListener('click', () => {
   lookButton.blur();
 });
 input.panelToggled.connect(() => panel.toggle());
+// Starting again reloads the page: a fresh level, nothing seen yet. The look settings are kept in the browser, so they stay.
+input.restartAsked.connect(() => window.location.reload());
 
 let last = performance.now();
 stage.renderer.setAnimationLoop((now: number) => {
