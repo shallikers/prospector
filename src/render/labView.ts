@@ -7,6 +7,7 @@ import type { LabWorld } from '../rules/labWorld';
 import { ActorView } from './actorView';
 import { HighlightView } from './highlightView';
 import { ItemView } from './itemView';
+import { FinishMap, type FinishArea } from './finish';
 import { LevelView } from './levelView';
 import { creatureModel, prospectorModel } from './models/creatures';
 import type { Stage } from './stage';
@@ -30,12 +31,12 @@ export class LabView {
   #settings: LookSettings;
   #hover: Point | null = null;
 
-  constructor(stage: Stage, world: LabWorld, settings: LookSettings) {
+  constructor(stage: Stage, world: LabWorld, settings: LookSettings, finish: readonly FinishArea[] = []) {
     this.#stage = stage;
     this.#world = world;
     this.#settings = settings;
     const palette = paletteFor(settings);
-    this.#level = new LevelView(world.map, palette, settings);
+    this.#level = new LevelView(world.map, palette, settings, new FinishMap(world.map, finish));
     this.#prospector = new ActorView(prospectorModel(), world.prospector, this.tweens);
     for (const monster of world.monsters) {
       this.#monsters.set(monster.id, new ActorView(creatureModel(monster.kind), monster.position, this.tweens));
@@ -57,6 +58,11 @@ export class LabView {
     this.#stage.rig.apply(settings.camera);
     if (paletteChanged) this.#level.setPalette(palette, settings);
     this.#level.applySettings(settings);
+    // The floor's bumps can change with the settings, so everything steps onto it again.
+    const ground = (x: number, z: number): number => this.#level.groundAt(x, z);
+    this.#prospector.setGround(ground);
+    for (const view of this.#monsters.values()) view.setGround(ground);
+    for (const view of this.#items) view.setGround(ground);
     this.#highlights.setColour(palette.hud.accent);
     for (const monster of this.#world.monsters) {
       const letter = settings.letters ? this.#world.creature(monster.kind).letter : null;

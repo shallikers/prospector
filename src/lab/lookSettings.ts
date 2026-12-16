@@ -12,6 +12,10 @@ export type HudLayout = 'classic' | 'modern' | 'hybrid';
 export interface LookSettings {
   readonly camera: { readonly view: CameraView; readonly tilt: number; readonly perspective: boolean };
   readonly walls: { readonly height: WallHeight; readonly tops: WallTops };
+  /** Dug places: how round their corners, how rough their rock and how bumpy their floor, at their roughest. */
+  readonly dug: { readonly rounding: number; readonly roughness: number; readonly bumps: number };
+  /** The natural pillar's shape: radii at the waist, foot and top, and how far it flares, in squares. */
+  readonly pillar: { readonly waist: number; readonly foot: number; readonly top: number; readonly flare: number };
   readonly grid: { readonly gaps: boolean; readonly lineStrength: number; readonly reach: boolean; readonly target: boolean };
   readonly light: { readonly litRoom: number; readonly corridor: number; readonly darkRoom: number };
   readonly lanternRadius: number;
@@ -102,6 +106,8 @@ export function sanitiseLook(raw: unknown, fallback?: LookSettings): LookSetting
   const grid = record(o.grid);
   const light = record(o.light);
   const memory = record(o.memory);
+  const dug = record(o.dug);
+  const pillar = record(o.pillar);
   return {
     camera: {
       view: oneOf(camera.view, ['topDown', 'tilted'], base.camera.view),
@@ -111,6 +117,17 @@ export function sanitiseLook(raw: unknown, fallback?: LookSettings): LookSetting
     walls: {
       height: oneOf(walls.height, ['tall', 'full', 'half', 'low'], base.walls.height),
       tops: oneOf(walls.tops, ['fade', 'hard'], base.walls.tops),
+    },
+    dug: {
+      rounding: within(dug.rounding, RANGES.dugRounding, base.dug.rounding),
+      roughness: within(dug.roughness, RANGES.dugRoughness, base.dug.roughness),
+      bumps: within(dug.bumps, RANGES.dugBumps, base.dug.bumps),
+    },
+    pillar: {
+      waist: within(pillar.waist, RANGES.pillarWaist, base.pillar.waist),
+      foot: within(pillar.foot, RANGES.pillarFoot, base.pillar.foot),
+      top: within(pillar.top, RANGES.pillarTop, base.pillar.top),
+      flare: within(pillar.flare, RANGES.pillarFlare, base.pillar.flare),
     },
     grid: {
       gaps: flag(grid.gaps, base.grid.gaps),

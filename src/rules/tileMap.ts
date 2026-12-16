@@ -1,7 +1,8 @@
 import type { Point } from './grid';
 
 /** What a square of the map is made of. */
-export type TileKind = 'rock' | 'wall' | 'floor' | 'corridor' | 'door' | 'stairsDown' | 'chasm' | 'well';
+/** A pillar stands on a square of its own: it blocks the way, but not the view. */
+export type TileKind = 'rock' | 'wall' | 'floor' | 'corridor' | 'door' | 'stairsDown' | 'chasm' | 'well' | 'pillar';
 
 /** Where a square's baked light comes from: a lit room, a dark room, or a corridor. */
 export type Area = 'litRoom' | 'darkRoom' | 'corridor' | 'none';
@@ -29,6 +30,7 @@ const LEGEND: Readonly<Record<string, TileKind>> = {
   '>': 'stairsDown',
   ':': 'chasm',
   '{': 'well',
+  I: 'pillar',
 };
 
 const WALKABLE: ReadonlySet<TileKind> = new Set(['floor', 'corridor', 'door', 'stairsDown']);

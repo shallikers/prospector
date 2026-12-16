@@ -1,5 +1,5 @@
 {
-  "about": "The look lab's hand-made test level. Map letters: - and | wall, . lit floor, , dark floor, # corridor, + door, > stairs down, : chasm, { health well, space solid rock.",
+  "about": "The look lab's hand-made test level. Map letters: - and | wall, . lit floor, , dark floor, # corridor, + door, > stairs down, : chasm, { health well, I pillar, space solid rock. finish: how each area is made. Rooms are built and pristine unless an area says otherwise; corridors are dug and rough. Each area covers a rectangle of squares, from and to, inclusive. Built areas are pristine, worn, damaged or ruined; dug areas are cut, hewn, rough or raw. Later areas win.",
   "map": [
     "",
     "  -------------               -------------",
@@ -10,15 +10,15 @@
     "  |...........|               |,,,,,,,,,,,|",
     "  ------+------               ------+------",
     "        #                           #",
-    "        ######                 ######",
-    "             #                 #",
-    "             ###########       #",
-    "                       #       #",
-    "                 ------+-------+----",
-    "                 |.................|",
-    "                 |.................|",
-    "                 |.................|",
-    "                 -------------------",
+    "        ######      #          ######",
+    "         #   #      #          #",
+    "         #   ###########       #",
+    "         #          #  #       #",
+    "      #######    ---+--+-------+----",
+    "      #######    |.................|",
+    "      ###I#######+.................|",
+    "      #######    |.................|",
+    "      #######    -------------------",
     ""
   ],
   "start": {
@@ -72,6 +72,56 @@
       "kind": "potion",
       "x": 31,
       "y": 14
+    }
+  ],
+  "finish": [
+    {
+      "from": [
+        14,
+        3
+      ],
+      "to": [
+        28,
+        3
+      ],
+      "made": "built",
+      "condition": "pristine"
+    },
+    {
+      "from": [
+        8,
+        8
+      ],
+      "to": [
+        13,
+        10
+      ],
+      "made": "dug",
+      "condition": "hewn"
+    },
+    {
+      "from": [
+        31,
+        8
+      ],
+      "to": [
+        37,
+        12
+      ],
+      "made": "dug",
+      "condition": "cut"
+    },
+    {
+      "from": [
+        6,
+        11
+      ],
+      "to": [
+        16,
+        17
+      ],
+      "made": "dug",
+      "condition": "raw"
     }
   ]
 }

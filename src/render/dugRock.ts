@@ -1,0 +1,298 @@
+import type { Point } from '../rules/grid';
+import type { TileMap } from '../rules/tileMap';
+import type { FinishMap } from './finish';
+import { floorLump, rockPush } from './rockNoise';
+import { sweepDistance, UNKNOWN, type OpenField } from './wallPlan';
+
+/** Everything that sets the shape of dug rock, from the look lab's settings and data file. */
+export interface DugShape {
+  /** How round the corners are: the width of the blur over the floor plan, in squares. */
+  readonly rounding: number;
+  /** How far rock is pushed in and out at its roughest, in squares. */
+  readonly roughness: number;
+  /** How far the floor rises and dips at its roughest, in squares. */
+  readonly bumps: number;
+  readonly wallHeight: number;
+  /** How far a wall's face stands back from the edge of its square. */
+  readonly setback: number;
+  /** How far walls reach below the floor. */
+  readonly footing: number;
+  /** Samples per square for tracing the outline. */
+  readonly perSquare: number;
+  /** Facets up a wall. */
+  readonly wallRows: number;
+  /** Facets across a square of floor, each way. */
+  readonly floorPerSquare: number;
+  /** Bumps to a square, on the walls and on the floor. */
+  readonly noiseScale: number;
+  readonly floorNoiseScale: number;
+}
+
+/** The dug rock and floor of a level, as flat lists of triangle corners (x, y, z), three corners a triangle. */
+export interface DugMeshes {
+  /** The faces of the rock that look onto the floor. Each triangle faces the floor. */
+  readonly walls: Float32Array;
+  /** The top of the rock. */
+  readonly tops: Float32Array;
+  /** The uneven floor of every dug square, running on under the rock. */
+  readonly floor: Float32Array;
+  /** One value for each corner of the floor: 1 where grid lines are drawn, on open floor, and 0 under the rock. */
+  readonly floorGrid: Float32Array;
+  /** How far each point is inside the rock, for fading the tops. */
+  readonly field: OpenField;
+}
+
+const OPEN_KINDS = new Set(['floor', 'corridor', 'door', 'stairsDown', 'chasm', 'well', 'pillar']);
+
+/**
+ * Build the dug parts of a level.
+ *
+ * The floor plan is drawn on a fine grid, 1 for open floor and 0 for rock,
+ * and blurred. The wall's foot is where the blurred plan crosses the level
+ * that puts a straight wall `setback` back from its square's edge. Blurring
+ * rounds every corner, at bends and at junctions alike, by about `rounding`.
+ * The outline is then raised into a wall, capped with a top, and every
+ * corner of the result is pushed about by noise, more where the rock is
+ * rougher. Each corner is pushed by an amount set only by where it is, so
+ * pieces that share a corner always meet.
+ */
+export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugMeshes {
+  const n = shape.perSquare;
+  // Samples sit on a grid whose lines include every square's edges, so no piece of rock straddles two squares
+  // and the rock can be cut cleanly at a square's edge.
+  const width = map.width * n + 1;
+  const height = map.height * n + 1;
+  const worldOf = (i: number): number => i / n - 0.5;
+  /** The squares a sample touches: one inside a square, two on an edge, four on a corner. */
+  const squaresOf = (i: number): number[] => (i % n === 0 ? [i / n - 1, i / n] : [Math.floor(i / n)]);
+
+  // The floor plan, blurred. A sample on a square's edge takes the share of the squares it touches that are open.
+  const plan = new Float32Array(width * height);
+  for (let j = 0; j < height; j++) {
+    for (let i = 0; i < width; i++) {
+      let open = 0;
+      let count = 0;
+      for (const y of squaresOf(j)) {
+        for (const x of squaresOf(i)) {
+          open += OPEN_KINDS.has(map.at({ x, y }).kind) ? 1 : 0;
+          count++;
+        }
+      }
+      plan[j * width + i] = open / count;
+    }
+  }
+  const blurred = blur(plan, width, height, shape.rounding * n);
+  const level = normalBelow(-shape.setback / shape.rounding);
+  // Above zero is open floor, below is rock. Exactly zero is nudged, so every crossing falls between two samples.
+  const value = blurred.map((f) => (f - level === 0 ? 1e-6 : f - level));
+
+  const keep = (x: number, z: number): boolean => {
+    const cell = { x: Math.round(x), y: Math.round(z) };
+    return finish.isDugRock(cell) || (finish.isDugFloor(cell) && map.at(cell).kind !== 'door');
+  };
+  const roughAt = (x: number, z: number): number => shape.roughness * finish.amountAt(x, z);
+  const pushed = (x: number, y: number, z: number, out: number[]): void => {
+    const amount = roughAt(x, z);
+    const [px, py, pz] = rockPush(x, y, z, shape.noiseScale);
+    out.push(x + px * amount, y + py * amount, z + pz * amount);
+  };
+
+  const walls: number[] = [];
+  const tops: number[] = [];
+  const top = shape.wallHeight;
+  const bottom = -shape.footing;
+  const rows = Math.max(1, shape.wallRows);
+
+  /** A crossing on the edge between two samples, worked out the same way whichever side asks. */
+  const crossing = (a: number, b: number): [number, number] => {
+    const [lo, hi] = a < b ? [a, b] : [b, a];
+    const vl = value[lo] ?? 0;
+    const vh = value[hi] ?? 0;
+    const t = vl / (vl - vh);
+    const xl = worldOf(lo % width);
+    const zl = worldOf(Math.floor(lo / width));
+    const xh = worldOf(hi % width);
+    const zh = worldOf(Math.floor(hi / width));
+    return [xl + (xh - xl) * t, zl + (zh - zl) * t];
+  };
+
+  const addTop = (pts: readonly [number, number][]): void => {
+    // A fan over the solid part, each triangle wound to face up.
+    const first = pts[0];
+    if (!first) return;
+    for (let k = 1; k + 1 < pts.length; k++) {
+      const b = pts[k];
+      const c = pts[k + 1];
+      if (!b || !c) continue;
+      const cx = (first[0] + b[0] + c[0]) / 3;
+      const cz = (first[1] + b[1] + c[1]) / 3;
+      if (!keep(cx, cz)) continue;
+      const up = (b[1] - first[1]) * (c[0] - first[0]) - (b[0] - first[0]) * (c[1] - first[1]);
+      const [p, q] = up >= 0 ? [b, c] : [c, b];
+      pushed(first[0], top, first[1], tops);
+      pushed(p[0], top, p[1], tops);
+      pushed(q[0], top, q[1], tops);
+    }
+  };
+
+  const addWall = (p: [number, number], q: [number, number]): void => {
+    if (!keep((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)) return;
+    for (let r = 0; r < rows; r++) {
+      const y0 = bottom + ((top - bottom) * r) / rows;
+      const y1 = bottom + ((top - bottom) * (r + 1)) / rows;
+      // Wound so each triangle faces the floor: q0, p0, p1 and q0, p1, q1.
+      pushed(q[0], y0, q[1], walls);
+      pushed(p[0], y0, p[1], walls);
+      pushed(p[0], y1, p[1], walls);
+      pushed(q[0], y0, q[1], walls);
+      pushed(p[0], y1, p[1], walls);
+      pushed(q[0], y1, q[1], walls);
+    }
+  };
+
+  const triangle = (a: number, b: number, c: number): void => {
+    const ids = [a, b, c];
+    const vs = ids.map((id) => value[id] ?? 0);
+    const solid = vs.map((v) => v < 0);
+    if (solid.every((s) => !s)) return;
+    const point = (id: number): [number, number] => [worldOf(id % width), worldOf(Math.floor(id / width))];
+    // Tops only near the floor: deep in the rock they would be faded to black anyway.
+    if (vs.every((v) => v + level < 0.002)) return;
+    if (solid.every((s) => s)) {
+      addTop(ids.map(point));
+      return;
+    }
+    const polygon: [number, number][] = [];
+    const cut: [number, number][] = [];
+    for (let k = 0; k < 3; k++) {
+      const here = ids[k] ?? 0;
+      const next = ids[(k + 1) % 3] ?? 0;
+      if (solid[k]) polygon.push(point(here));
+      if (solid[k] !== solid[(k + 1) % 3]) {
+        const x = crossing(here, next);
+        polygon.push(x);
+        cut.push(x);
+      }
+    }
+    addTop(polygon);
+    const [p, q] = cut;
+    if (!p || !q) return;
+    // Face the wall towards the open corner of the triangle.
+    const openId = ids[solid.indexOf(false)] ?? 0;
+    const [ox, oz] = point(openId);
+    const facing = (q[1] - p[1]) * (ox - p[0]) - (q[0] - p[0]) * (oz - p[1]);
+    if (facing >= 0) addWall(p, q);
+    else addWall(q, p);
+  };
+
+  for (let j = 0; j + 1 < height; j++) {
+    for (let i = 0; i + 1 < width; i++) {
+      const a = j * width + i;
+      const b = a + 1;
+      const c = a + width + 1;
+      const d = a + width;
+      triangle(a, b, c);
+      triangle(a, c, d);
+    }
+  }
+
+  // How far each sample is inside the rock, for the tops' fade.
+  const distance = new Float32Array(width * height);
+  value.forEach((v, k) => (distance[k] = v >= 0 ? 0 : UNKNOWN));
+  sweepDistance(distance, width, height, 1 / n);
+
+  return {
+    walls: new Float32Array(walls),
+    tops: new Float32Array(tops),
+    ...buildFloor(map, finish, shape),
+    field: { width, height, perSquare: n, distance },
+  };
+}
+
+/** The height of the dug floor at a point: 0 on built floor, rising and dipping on dug floor. */
+export function dugFloorHeight(finish: FinishMap, shape: Pick<DugShape, 'bumps' | 'floorNoiseScale'>): (x: number, z: number) => number {
+  return (x, z) => shape.bumps * finish.amountAt(x, z) * floorLump(x, z, shape.floorNoiseScale);
+}
+
+/** The uneven floor of every dug square and the rock beside it, so it runs on under the walls. */
+function buildFloor(map: TileMap, finish: FinishMap, shape: DugShape): { floor: Float32Array; floorGrid: Float32Array } {
+  const heightAt = dugFloorHeight(finish, shape);
+  const f = Math.max(1, shape.floorPerSquare);
+  const corners: number[] = [];
+  const grid: number[] = [];
+  let lined = 0;
+  const corner = (x: number, z: number): void => {
+    corners.push(x, heightAt(x, z), z);
+    grid.push(lined);
+  };
+  for (const [point, tile] of map.each()) {
+    if (!isDugGround(finish, map, point)) continue;
+    lined = finish.isDugFloor(point) && tile.kind !== 'pillar' ? 1 : 0;
+    for (let b = 0; b < f; b++) {
+      for (let a = 0; a < f; a++) {
+        const x0 = point.x - 0.5 + a / f;
+        const z0 = point.y - 0.5 + b / f;
+        const x1 = x0 + 1 / f;
+        const z1 = z0 + 1 / f;
+        // Wound to face up.
+        corner(x0, z0);
+        corner(x0, z1);
+        corner(x1, z0);
+        corner(x1, z0);
+        corner(x0, z1);
+        corner(x1, z1);
+      }
+    }
+  }
+  return { floor: new Float32Array(corners), floorGrid: new Float32Array(grid) };
+}
+
+/** Whether a square has dug floor on it, or under the rock beside dug floor. */
+export function isDugGround(finish: FinishMap, map: TileMap, point: Point): boolean {
+  return (finish.isDugFloor(point) && map.at(point).kind !== 'door') || finish.isDugRock(point);
+}
+
+/** A Gaussian blur, across then down. `sigma` is in samples. */
+function blur(source: Float32Array, width: number, height: number, sigma: number): Float32Array {
+  const reach = Math.max(1, Math.ceil(sigma * 3));
+  const weights: number[] = [];
+  let total = 0;
+  for (let k = -reach; k <= reach; k++) {
+    const w = Math.exp(-(k * k) / (2 * sigma * sigma));
+    weights.push(w);
+    total += w;
+  }
+  const kernel = weights.map((w) => w / total);
+  const across = new Float32Array(width * height);
+  const down = new Float32Array(width * height);
+  for (let j = 0; j < height; j++) {
+    for (let i = 0; i < width; i++) {
+      let sum = 0;
+      for (let k = -reach; k <= reach; k++) {
+        const ii = Math.min(width - 1, Math.max(0, i + k));
+        sum += (source[j * width + ii] ?? 0) * (kernel[k + reach] ?? 0);
+      }
+      across[j * width + i] = sum;
+    }
+  }
+  for (let j = 0; j < height; j++) {
+    for (let i = 0; i < width; i++) {
+      let sum = 0;
+      for (let k = -reach; k <= reach; k++) {
+        const jj = Math.min(height - 1, Math.max(0, j + k));
+        sum += (across[jj * width + i] ?? 0) * (kernel[k + reach] ?? 0);
+      }
+      down[j * width + i] = sum;
+    }
+  }
+  return down;
+}
+
+/** The share of a normal spread that lies below `z` standard widths. */
+function normalBelow(z: number): number {
+  // Abramowitz and Stegun's approximation of the error function, good to about one part in ten million.
+  const x = Math.abs(z) / Math.SQRT2;
+  const t = 1 / (1 + 0.3275911 * x);
+  const erf = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+  return z >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
+}

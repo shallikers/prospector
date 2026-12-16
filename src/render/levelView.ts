@@ -34,6 +34,8 @@ import {
   type DoorFacing,
   type WallKind,
 } from './models/features';
+import { DugView } from './dugView';
+import type { FinishMap } from './finish';
 import { doorRunsNorthSouth, lightSources, openField, planWalls, VOID, type OpenField, type WallBox } from './wallPlan';
 import { StoneSet, bedGeometry, blockGeometry, pebbleGeometry, rockGeometry, slabGeometry } from './stoneSet';
 import { blocksFor, hash, joinStrips, kerbsFor, pebblesFor, rocksFor, squareArea, wallFaces, type FloorArea, type Stone, type WallFace } from './stonework';
@@ -134,21 +136,32 @@ export class LevelView {
   /** The wall height the blocks and rocks were last laid for. */
   #laidFor = -1;
   #features: Feature[] = [];
+  /** The rock, floor and pillars of dug places. */
+  readonly #dug: DugView;
   #palette: Palette;
   #featureKey = '';
 
-  constructor(map: TileMap, palette: Palette, settings: LookSettings) {
+  constructor(map: TileMap, palette: Palette, settings: LookSettings, finish: FinishMap) {
     this.#map = map;
     this.#palette = palette;
+    // Dug floor is drawn by the dug view, uneven; built floor has slabs.
     for (const [point, tile] of map.each()) {
-      if (FLOORED.has(tile.kind)) this.#floors.push({ point, gravel: tile.kind === 'corridor' });
+      if (FLOORED.has(tile.kind) && !(finish.isDugFloor(point) && tile.kind !== 'door')) this.#floors.push({ point, gravel: false });
     }
-    const plan = planWalls(map, SHAPE.setback, SHAPE.doorInset);
-    this.#faces = wallFaces(map, plan);
+    // Rock beside dug floor is drawn by the dug view, so it has no blocks or strips here.
+    const fullPlan = planWalls(map, SHAPE.setback, SHAPE.doorInset);
+    const plan = {
+      ...fullPlan,
+      boxes: fullPlan.boxes.filter((box) => !finish.isDugRock(box.cell)),
+      strips: fullPlan.strips.filter((strip) => !finish.isDugRock(strip.cell)),
+    };
+    // Rock that lines only built places is masonry, like a room's walls.
+    const builtLike = (cell: Point): boolean => map.at(cell).kind === 'wall' || finish.isBuiltRock(cell);
+    this.#faces = wallFaces(map, plan, (cell) => (builtLike(cell) ? 'room' : 'corridor'));
 
-    // Gravel covers each corridor square and the strips beside corridor walls; kerbs line the strips beside room walls.
-    const corridorStrips = plan.strips.filter((strip) => strip.beside === 'corridor');
-    const roomStrips = plan.strips.filter((strip) => strip.beside !== 'corridor');
+    // Gravel covers the strips beside corridor walls; kerbs line the strips beside masonry.
+    const corridorStrips = plan.strips.filter((strip) => !builtLike(strip.cell));
+    const roomStrips = plan.strips.filter((strip) => builtLike(strip.cell));
     const gravelAreas: FloorArea[] = [...this.#floors.filter((slab) => slab.gravel).map((slab) => squareArea(slab.point)), ...corridorStrips];
     const bed = (area: FloorArea, top: number, depth: number, tone: number): Stone => ({
       cell: area.cell,
@@ -194,6 +207,8 @@ export class LevelView {
       uFadeTops: { value: 1 },
       uTopFade: { value: new Vector2(SHAPE.topLitEdge, SHAPE.topFadeLength) },
     };
+    this.#dug = new DugView(map, finish, this.#wallField);
+    this.object.add(this.#dug.object);
     const wallMaterial = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
     shadeWallWithField(wallMaterial, this.#wallField);
     // Room walls are built from wall squares; corridor walls from the rock beside a corridor.
@@ -204,8 +219,8 @@ export class LevelView {
       mesh: new InstancedMesh(withShade(wallGeometry(palette, kind), boxes.length), wallMaterial, boxes.length),
     });
     this.#wallSets = [
-      wallSet('room', plan.boxes.filter((box) => map.at(box.cell).kind === 'wall'), false),
-      wallSet('corridor', plan.boxes.filter((box) => map.at(box.cell).kind !== 'wall'), false),
+      wallSet('room', plan.boxes.filter((box) => builtLike(box.cell)), false),
+      wallSet('corridor', plan.boxes.filter((box) => !builtLike(box.cell)), false),
       wallSet('room', plan.headers, true),
     ];
 
@@ -240,6 +255,7 @@ export class LevelView {
     // The wall behind the stones is darker, so it reads as mortar in the joints.
     for (const set of this.#wallSets) paintWall(set.mesh.geometry, palette, set.kind, set.header ? 1 : STONE.mortarBehind);
     for (const set of Object.values(this.#stonework)) set.paint(palette);
+    this.#dug.paint(palette);
     this.#gridMaterial.color.set(palette.grid);
     this.#featureKey = '';
     this.#rebuildFeatures(settings);
@@ -254,7 +270,28 @@ export class LevelView {
     this.#gridMesh.visible = settings.grid.lineStrength > 0;
     this.#wallField.uFadeTops.value = settings.walls.tops === 'fade' ? 1 : 0;
     this.#layWallStones(WALL_HEIGHTS[settings.walls.height]);
+    this.#dug.setGridStrength(settings.grid.lineStrength);
+    this.#dug.rebuild(
+      {
+        ...settings.dug,
+        wallHeight: WALL_HEIGHTS[settings.walls.height],
+        setback: SHAPE.setback,
+        footing: SHAPE.footing,
+        perSquare: lookLab.dug.perSquare,
+        wallRows: lookLab.dug.wallRows,
+        floorPerSquare: lookLab.dug.floorPerSquare,
+        noiseScale: lookLab.dug.noiseScale,
+        floorNoiseScale: lookLab.dug.floorNoiseScale,
+      },
+      settings.pillar,
+      this.#palette,
+    );
     this.#rebuildFeatures(settings);
+  }
+
+  /** The height of the floor at a point, for anything standing on it. */
+  groundAt(x: number, z: number): number {
+    return this.#dug.groundAt(x, z);
   }
 
   /** Lay the blocks and rocks on the wall faces again, for a new wall height. */
@@ -337,6 +374,7 @@ export class LevelView {
     }
     lightMap.needsUpdate = true;
     for (const set of Object.values(this.#stonework)) set.shade(shadeOfCell);
+    this.#dug.pebbles.shade(shadeOfCell);
 
     for (const feature of this.#features) {
       const shade = shadeAt(feature.point, this.#map.at(feature.point));

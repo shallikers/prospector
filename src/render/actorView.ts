@@ -26,6 +26,8 @@ export class ActorView {
   readonly #offset = new Vector3();
   #hop = 0;
   #letter: Sprite | null = null;
+  /** The floor's height at a point, so the actor stands on dips and bumps. */
+  #ground: (x: number, z: number) => number = () => 0;
 
   constructor(model: Group, at: Point, tweens: Tweens) {
     this.#model = model;
@@ -107,9 +109,15 @@ export class ActorView {
     disposeObject(this.object);
   }
 
+  /** Stand on a floor whose height varies, and step onto it now. */
+  setGround(ground: (x: number, z: number) => number): void {
+    this.#ground = ground;
+    this.#apply();
+  }
+
   #apply(): void {
     this.object.position.copy(this.#home).add(this.#offset);
-    this.object.position.y += this.#hop;
+    this.object.position.y += this.#hop + this.#ground(this.object.position.x, this.object.position.z);
   }
 }
 
