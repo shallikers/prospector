@@ -35,6 +35,7 @@ import {
   type WallKind,
 } from './models/features';
 import { DugView } from './dugView';
+import { addWear, makeWear } from './wear';
 import type { FinishMap } from './finish';
 import { doorRunsNorthSouth, lightSources, openField, planWalls, VOID, type OpenField, type WallBox } from './wallPlan';
 import { StoneSet, bedGeometry, blockGeometry, pebbleGeometry, rockGeometry, slabGeometry } from './stoneSet';
@@ -136,6 +137,8 @@ export class LevelView {
   /** The wall height the blocks and rocks were last laid for. */
   #laidFor = -1;
   #features: Feature[] = [];
+  /** How worn the level looks, shared by every material that wears. */
+  readonly #wear = makeWear();
   /** The rock, floor and pillars of dug places. */
   readonly #dug: DugView;
   #palette: Palette;
@@ -188,14 +191,19 @@ export class LevelView {
     work.pebbles.setStones(gravelAreas.flatMap((area) => pebblesFor(area, STONE)), palette);
     work.kerbBed.setStones(roomStrips.map((strip) => bed(strip, STONE.kerbBedTop, STONE.kerbBedDepth, SHAPE.mortarShade)), palette);
     work.kerbs.setStones(joinStrips(roomStrips).flatMap((strip) => kerbsFor(strip, STONE)), palette);
-    for (const set of Object.values(work)) this.object.add(set.object);
+    for (const set of Object.values(work)) {
+      set.wear(this.#wear);
+      this.object.add(set.object);
+    }
 
     const floorMaterial = new MeshLambertMaterial({ color: 0xffffff, flatShading: true });
     shadeWithAttribute(floorMaterial);
+    addWear(floorMaterial, this.#wear, 'surface');
     this.#floorMesh = new InstancedMesh(withShade(floorGeometry(settings.grid.gaps), this.#floors.length), floorMaterial, this.#floors.length);
 
     const mortarMaterial = new MeshLambertMaterial({ color: 0xffffff, flatShading: true });
     shadeWithAttribute(mortarMaterial);
+    addWear(mortarMaterial, this.#wear, 'surface');
     const mortarGeometry = new BoxGeometry(1, STONE.mortarDepth, 1);
     mortarGeometry.translate(0, STONE.mortarTop - STONE.mortarDepth / 2, 0);
     this.#mortarMesh = new InstancedMesh(withShade(mortarGeometry, this.#floors.length), mortarMaterial, this.#floors.length);
@@ -208,9 +216,11 @@ export class LevelView {
       uTopFade: { value: new Vector2(SHAPE.topLitEdge, SHAPE.topFadeLength) },
     };
     this.#dug = new DugView(map, finish, this.#wallField);
+    this.#dug.wear(this.#wear);
     this.object.add(this.#dug.object);
     const wallMaterial = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
     shadeWallWithField(wallMaterial, this.#wallField);
+    addWear(wallMaterial, this.#wear, 'surface');
     // Room walls are built from wall squares; corridor walls from the rock beside a corridor.
     const wallSet = (kind: WallKind, boxes: readonly WallBox[], header: boolean): WallSet => ({
       kind,
@@ -269,6 +279,8 @@ export class LevelView {
     this.#gridMaterial.opacity = settings.grid.lineStrength;
     this.#gridMesh.visible = settings.grid.lineStrength > 0;
     this.#wallField.uFadeTops.value = settings.walls.tops === 'fade' ? 1 : 0;
+    this.#wear.uDirt.value = settings.wear.dirt;
+    this.#wear.uGrain.value = settings.wear.grain;
     this.#layWallStones(WALL_HEIGHTS[settings.walls.height]);
     this.#dug.setGridStrength(settings.grid.lineStrength);
     this.#dug.rebuild(

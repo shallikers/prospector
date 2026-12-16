@@ -62,6 +62,10 @@ const SECTIONS: readonly (readonly [string, readonly Control[]])[] = [
     { type: 'slider', label: 'Rock roughness', range: RANGES.dugRoughness, step: 0.01, show: squares, get: (s) => s.dug.roughness, set: (v) => ({ dug: { roughness: v } }) },
     { type: 'slider', label: 'Floor bumps', range: RANGES.dugBumps, step: 0.005, show: squares, get: (s) => s.dug.bumps, set: (v) => ({ dug: { bumps: v } }) },
   ]],
+  ['Wear', [
+    { type: 'slider', label: 'Dirt', range: RANGES.wearDirt, step: 0.05, show: percent, get: (s) => s.wear.dirt, set: (v) => ({ wear: { dirt: v } }) },
+    { type: 'slider', label: 'Rock grain', range: RANGES.wearGrain, step: 0.05, show: percent, get: (s) => s.wear.grain, set: (v) => ({ wear: { grain: v } }) },
+  ]],
   ['Pillars', [
     { type: 'slider', label: 'Waist', range: RANGES.pillarWaist, step: 0.01, show: squares, get: (s) => s.pillar.waist, set: (v) => ({ pillar: { waist: v } }) },
     { type: 'slider', label: 'Foot', range: RANGES.pillarFoot, step: 0.01, show: squares, get: (s) => s.pillar.foot, set: (v) => ({ pillar: { foot: v } }) },

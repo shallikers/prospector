@@ -22,6 +22,7 @@ import type { TileMap } from '../rules/tileMap';
 import { buildDug, dugFloorHeight, isDugGround, type DugShape } from './dugRock';
 import type { FinishMap } from './finish';
 import { rockPush } from './rockNoise';
+import { addWear, type WearUniforms } from './wear';
 import { pebbleGeometry, StoneSet } from './stoneSet';
 import { pebblesFor, squareArea } from './stonework';
 import { VOID, type OpenField } from './wallPlan';
@@ -93,6 +94,14 @@ export class DugView {
   /** The height of the floor at a point: 0 except on dug floor. */
   groundAt(x: number, z: number): number {
     return isDugGround(this.#finish, this.#map, { x: Math.round(x), y: Math.round(z) }) ? this.#heightAt(x, z) : 0;
+  }
+  /** Let the rock wear: dirt on the floor, rock faces and pillars, and grain on the faces and pillars. The tops stay clean, as they are the dark beyond. */
+  /** Let the rock wear: dirt everywhere, and grain on the rock faces and pillars. */
+  wear(uniforms: WearUniforms): void {
+    addWear(this.#materials.rock, uniforms, 'rock');
+    addWear(this.#materials.pillar, uniforms, 'rock');
+    addWear(this.#materials.top, uniforms, 'surface');
+    this.pebbles.wear(uniforms);
   }
 
   /** Build the rock, floor and pillars again, if their shape has changed. */

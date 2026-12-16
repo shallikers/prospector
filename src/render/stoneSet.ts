@@ -18,6 +18,7 @@ import type { Palette } from '../lab/lookSettings';
 import type { Shade } from '../lab/shading';
 import type { Point } from '../rules/grid';
 import { shadeWithAttribute } from './shadeMaterial';
+import { addWear, type WearUniforms } from './wear';
 import { coveredSquares, hash, type Stone } from './stonework';
 
 /**
@@ -46,6 +47,11 @@ export class StoneSet {
     this.#colourOf = colourOf;
     this.#material = new MeshLambertMaterial({ color: 0xffffff, flatShading: true });
     shadeWithAttribute(this.#material);
+  }
+
+  /** Let the stones wear: take on dirt, as the rest of the level does. */
+  wear(uniforms: WearUniforms): void {
+    addWear(this.#material, uniforms, 'surface');
   }
 
   get count(): number {
