@@ -33,8 +33,7 @@
     "dug": {
       "rounding": 0.35,
       "roughness": 0.12,
-      "bumps": 0.06,
-      "topEdge": 1
+      "bumps": 0.06
     },
     "pillar": {
       "waist": 0.16,
@@ -87,10 +86,6 @@
     "dugBumps": [
       0,
       0.15
-    ],
-    "dugTopEdge": [
-      0,
-      1
     ],
     "pillarWaist": [
       0.06,
@@ -259,8 +254,8 @@
     "floorNoiseScale": 1.6,
     "smoothToBuilt": 0.5,
     "floorUnderRock": 0.4,
-    "joinLift": 0.006,
+        "joinRaise": 0.006,
     "pebbleReach": 0.1,
-    "about": "Dug corridors. perSquare: how finely the outline of the rock is traced. wallRows: facets up a dug wall. floorPerSquare: facets across a square of dug floor. noiseScale and floorNoiseScale: how many bumps to a square, on the walls and on the floor. smoothToBuilt: how far, in squares, dug rock takes to smooth out as it comes up to a built wall or door frame, so the two meet flush. floorUnderRock: how far, in squares, the dug floor runs on under the rock, so the walls' feet always stand on it. joinLift: how far, in squares, a dug top rises above a built wall's top where they meet, so the join never shows a gap. pebbleReach: how far, in squares, gravel may lie under the rock past the foot of a wall."
+    "about": "Dug corridors. perSquare: how finely the outline of the rock is traced. wallRows: facets up a dug wall. floorPerSquare: facets across a square of dug floor. noiseScale and floorNoiseScale: how many bumps to a square, on the walls and on the floor. smoothToBuilt: how far, in squares, dug rock takes to smooth out as it comes up to a built wall or door frame, so the two meet flush. floorUnderRock: how far, in squares, the dug floor runs on under the rock, so the walls' feet always stand on it. joinRaise: how far, in squares, dug tops sit above built wall tops; where they meet, the dug top runs on a little way over the wall's top, so the edge of the wall never shows as a line. pebbleReach: how far, in squares, gravel may lie under the rock past the foot of a wall."
   }
 }

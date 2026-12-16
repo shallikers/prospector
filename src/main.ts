@@ -120,6 +120,8 @@ lookButton.addEventListener('click', () => {
   lookButton.blur();
 });
 input.panelToggled.connect(() => panel.toggle());
+// Starting again reloads the page: a fresh level, nothing seen yet. The look settings are kept in the browser, so they stay.
+input.restartAsked.connect(() => window.location.reload());
 
 let last = performance.now();
 stage.renderer.setAnimationLoop((now: number) => {

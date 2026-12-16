@@ -13,8 +13,6 @@ export interface DugShape {
   readonly roughness: number;
   /** How far the floor rises and dips at its roughest, in squares. */
   readonly bumps: number;
-  /** How much of the rock's sideways roughness reaches the outline of its top, from 0 for a smooth outline to 1 for all of it. */
-  readonly topEdge: number;
   readonly wallHeight: number;
   /** How far a wall's face stands back from the edge of its square. */
   readonly setback: number;
@@ -129,14 +127,29 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
     const t = Math.min(1, nearest / lookLab.dug.smoothToBuilt);
     return t * t * (3 - 2 * t);
   };
-  // Right against a built wall the top rises a hair above the wall's own top, so no edge of the wall shows through the join.
-  const topAt = (x: number, z: number): number => shape.wallHeight + lookLab.dug.joinLift * (1 - smoothNearBuilt(x, z));
+  /**
+   * Whether a point on a built wall's top lies just past the edge where it meets dug rock. The built wall's back face
+   * stands at that edge, and would show as a black hairline, so the rock top rises a hair as it nears the wall and runs
+   * on over the wall's top as a thin lip, covering the edge.
+   */
+  const topAt = (_x: number, _z: number): number => shape.wallHeight + lookLab.dug.joinRaise;
+  const underBuiltEdge = (x: number, z: number): boolean => {
+    const cell = { x: Math.round(x), y: Math.round(z) };
+    if (!isBuilt(cell)) return false;
+    return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx = 0, dz = 0]) => {
+      const beside = { x: cell.x + dx, y: cell.y + dz };
+      if (!finish.isDugRock(beside)) return false;
+      const toEdge = 0.5 - ((x - cell.x) * dx + (z - cell.y) * dz);
+      // One whole row of the fine grid, so the lip's far edge is straight.
+      return toEdge < 1 / n;
+    });
+  };
   const roughAt = (x: number, z: number): number => shape.roughness * finish.amountAt(x, z) * smoothNearBuilt(x, z);
   const pushed = (x: number, y: number, z: number, out: number[]): void => {
     const amount = roughAt(x, z);
     const [px, py, pz] = rockPush(x, y, z, shape.noiseScale);
-    // Along the top every corner keeps one height, and is pushed only sideways, so the top, the walls and the caps share one edge.
-    if (y >= top) out.push(x + px * amount * shape.topEdge, topAt(x, z), z + pz * amount * shape.topEdge);
+    // Along the top every corner keeps one height and is not pushed at all, so the top's outline is smooth and the top, the walls and the caps share one edge.
+    if (y >= top) out.push(x, topAt(x, z), z);
     else out.push(x + px * amount, y + py * amount, z + pz * amount);
   };
 
@@ -174,12 +187,11 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
       if (!b || !c) continue;
       const cx = (first[0] + b[0] + c[0]) / 3;
       const cz = (first[1] + b[1] + c[1]) / 3;
-      if (!keep(cx, cz)) continue;
+      const lip = !keep(cx, cz) && underBuiltEdge(cx, cz);
+      if (!keep(cx, cz) && !lip) continue;
       const up = (b[1] - first[1]) * (c[0] - first[0]) - (b[0] - first[0]) * (c[1] - first[1]);
       const [p, q] = up >= 0 ? [b, c] : [c, b];
-      pushed(first[0], top, first[1], tops);
-      pushed(p[0], top, p[1], tops);
-      pushed(q[0], top, q[1], tops);
+      for (const [x, z] of [first, p, q]) tops.push(x, lip ? top + lookLab.dug.joinRaise : topAt(x, z), z);
       for (let k = 0; k < 3; k++) topOwners.push(Math.round(cx), Math.round(cz));
     }
   };

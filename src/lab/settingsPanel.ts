@@ -1,5 +1,4 @@
 import {
-  DEFAULT_LOOK,
   PALETTES,
   RANGES,
   SURFACES,
@@ -40,8 +39,6 @@ type Control =
       readonly label: string;
       readonly get: (s: LookSettings) => string;
       readonly set: (value: string) => LookChange;
-      /** The settings with this colour back to the palette's own. */
-      readonly reset: (s: LookSettings) => LookSettings;
     };
 
 const percent = (value: number): string => `${Math.round(value * 100)}%`;
@@ -64,7 +61,6 @@ const SECTIONS: readonly (readonly [string, readonly Control[]])[] = [
     { type: 'slider', label: 'Corner rounding', range: RANGES.dugRounding, step: 0.01, show: squares, get: (s) => s.dug.rounding, set: (v) => ({ dug: { rounding: v } }) },
     { type: 'slider', label: 'Rock roughness', range: RANGES.dugRoughness, step: 0.01, show: squares, get: (s) => s.dug.roughness, set: (v) => ({ dug: { roughness: v } }) },
     { type: 'slider', label: 'Floor bumps', range: RANGES.dugBumps, step: 0.005, show: squares, get: (s) => s.dug.bumps, set: (v) => ({ dug: { bumps: v } }) },
-    { type: 'slider', label: 'Top edge roughness', range: RANGES.dugTopEdge, step: 0.05, show: (v) => `${Math.round(v * 100)}%`, get: (s) => s.dug.topEdge, set: (v) => ({ dug: { topEdge: v } }) },
   ]],
   ['Pillars', [
     { type: 'slider', label: 'Waist', range: RANGES.pillarWaist, step: 0.01, show: squares, get: (s) => s.pillar.waist, set: (v) => ({ pillar: { waist: v } }) },
@@ -98,7 +94,6 @@ const SECTIONS: readonly (readonly [string, readonly Control[]])[] = [
     label,
     get: (s) => paletteFor(s)[surface],
     set: (v) => ({ colours: { [surface]: v } }),
-    reset: (s) => ({ ...s, colours: Object.fromEntries(Object.entries(s.colours).filter(([key]) => key !== surface)) }),
   }))],
 ];
 
@@ -119,16 +114,7 @@ export class SettingsPanel {
     this.#root = root;
     this.#lab = lab;
     this.#presets = presets;
-    const title = heading('h2', 'Look lab');
-    // A right click on the title puts every setting back to its starting value.
-    title.addEventListener('contextmenu', (event) => {
-      event.preventDefault();
-      this.#lab.replace(DEFAULT_LOOK);
-    });
-    root.replaceChildren(
-      title,
-      note('Every change shows at once. Press ` (the key left of 1) to hide or show this panel. Right-click a control to put it back to its starting value, or the title to put them all back.'),
-    );
+    root.replaceChildren(heading('h2', 'Look lab'), note('Every change shows at once. Press ` (the key left of 1) to hide or show this panel. Press Escape to start the level again.'));
     for (const [title, controls] of SECTIONS) {
       const section = element('section');
       section.append(heading('h3', title));
@@ -158,11 +144,6 @@ export class SettingsPanel {
     const row = element('label', 'row');
     const name = element('span', 'name');
     name.textContent = control.label;
-    // A right click puts the control back to its starting value.
-    row.addEventListener('contextmenu', (event) => {
-      event.preventDefault();
-      this.#reset(control);
-    });
     if (control.type === 'toggle') {
       const box = document.createElement('input');
       box.type = 'checkbox';
@@ -218,23 +199,6 @@ export class SettingsPanel {
     });
     row.append(name, value, slider);
     return row;
-  }
-
-  #reset(control: Control): void {
-    switch (control.type) {
-      case 'colour':
-        this.#lab.replace(control.reset(this.#lab.settings));
-        return;
-      case 'toggle':
-        this.#lab.change(control.set(control.get(DEFAULT_LOOK)));
-        return;
-      case 'choice':
-        this.#lab.change(control.set(control.get(DEFAULT_LOOK)));
-        return;
-      case 'slider':
-        this.#lab.change(control.set(control.get(DEFAULT_LOOK)));
-        return;
-    }
   }
 
   #paletteNote(): HTMLElement {

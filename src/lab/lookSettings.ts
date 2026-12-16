@@ -13,7 +13,7 @@ export interface LookSettings {
   readonly camera: { readonly view: CameraView; readonly tilt: number; readonly perspective: boolean };
   readonly walls: { readonly height: WallHeight; readonly tops: WallTops };
   /** Dug places: how round their corners, how rough their rock and how bumpy their floor, at their roughest. */
-  readonly dug: { readonly rounding: number; readonly roughness: number; readonly bumps: number; readonly topEdge: number };
+  readonly dug: { readonly rounding: number; readonly roughness: number; readonly bumps: number };
   /** The natural pillar's shape: radii at the waist, foot and top, and how far it flares, in squares. */
   readonly pillar: { readonly waist: number; readonly foot: number; readonly top: number; readonly flare: number };
   readonly grid: { readonly gaps: boolean; readonly lineStrength: number; readonly reach: boolean; readonly target: boolean };
@@ -122,7 +122,6 @@ export function sanitiseLook(raw: unknown, fallback?: LookSettings): LookSetting
       rounding: within(dug.rounding, RANGES.dugRounding, base.dug.rounding),
       roughness: within(dug.roughness, RANGES.dugRoughness, base.dug.roughness),
       bumps: within(dug.bumps, RANGES.dugBumps, base.dug.bumps),
-      topEdge: within(dug.topEdge, RANGES.dugTopEdge, base.dug.topEdge),
     },
     pillar: {
       waist: within(pillar.waist, RANGES.pillarWaist, base.pillar.waist),
