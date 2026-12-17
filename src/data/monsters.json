@@ -1882,7 +1882,7 @@
         19
       ],
       "biome": "The Maze",
-      "behaviour": "clever",
+      "behaviour": "angered",
       "size": "huge",
       "toughness": "tough",
       "attack": "deadly",
@@ -1892,10 +1892,11 @@
       "speed": "fast",
       "pack": "alone",
       "specials": [
-        "hunts"
+        "wanders",
+        "bane weapon"
       ],
       "model": "minotaur",
-      "note": "Hunts you through the Maze"
+      "note": "Wanders the Maze. The fallen hero's spear is its bane"
     },
     "wumpus": {
       "name": "wumpus",

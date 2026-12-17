@@ -1,3 +1,4 @@
+import { fallenHeroModel } from '../heroRelics';
 import type { CatalogueSection } from '../catalogue';
 import { prospectorModel } from '../creatures';
 import {
@@ -46,6 +47,7 @@ export const section: CatalogueSection = {
   order: 90,
   category: 'maze',
   entries: [
+    { id: 'fallen-hero', name: 'the fallen hero', note: 'The Maze: the remains of a hero who came for the minotaur. Their spear lies close by', build: fallenHeroModel },
     { id: 'kit-scale-check', name: 'wall with the prospector', note: 'Scale check: a 1.25 tall wall with the prospector in front', build: () => scaleCheckModel(prospectorModel) },
     { id: 'maze-wall-straight', name: 'straight wall', note: 'Runs east to west, half a square thick, face to the south', build: () => straightWallModel() },
     { id: 'maze-wall-corner', name: 'wall corner', note: 'Arms west and north from a quoined pier', build: () => cornerWallModel() },

@@ -1,4 +1,5 @@
 import type { CatalogueSection } from '../catalogue';
+import { heroSpearModel } from '../heroRelics';
 import { recoloured } from '../catalogue';
 import {
   arrowBundleModel,
@@ -34,6 +35,7 @@ export const section: CatalogueSection = {
     { id: 'mace', name: 'mace', note: 'Crush, strength. Flanged iron head', build: maceModel },
     { id: 'war-hammer', name: 'war hammer', note: 'Crush, strength. Flat face one side, beak the other', build: warHammerModel },
     { id: 'spear', name: 'spear', note: 'Pierce, dexterity. Longest weapon: reaches two squares', build: spearModel },
+    { id: 'hero-spear', name: "the hero's spear", note: 'The Maze: lies with the fallen hero. Especially deadly against the minotaur', build: heroSpearModel },
     { id: 'staff', name: 'staff', note: 'Crush, dexterity. Iron-capped quarterstaff', build: staffModel },
     { id: 'sling', name: 'sling', note: 'Crush, ranged. Pouch and two cords', build: slingModel },
     { id: 'bow', name: 'bow', note: 'Pierce, ranged. Curved stave and string', build: bowModel },

@@ -90,7 +90,7 @@ export const section: CatalogueSection = {
     { id: 'purple-worm', name: 'purple worm', letter: 'w', note: 'Rears out of a hole in the floor: waits below and swallows prey whole', build: purpleWormModel },
     { id: 'ettin', name: 'ettin', letter: 'H', note: 'Two heads, so never surprised. Drags a great club', build: ettinModel },
     { id: 'jabberwock', name: 'Jabberwock', letter: 'J', note: 'Fast and devastating: eyes of flame, whiskered fish head, bat wings. A Lewis Carroll nod', build: jabberwockModel },
-    { id: 'minotaur', name: 'minotaur', letter: 'H', note: 'The Maze, level 19: bull-headed, huge, great axe. Waits at junctions', build: minotaurModel },
+    { id: 'minotaur', name: 'minotaur', letter: 'H', note: 'The Maze, level 19: bull-headed, huge, great axe. Wanders the maze', build: minotaurModel },
     { id: 'wumpus', name: 'wumpus', letter: 'q', note: 'The Maze: a squat, shaggy beast on suckered feet. A nod to an old cave hunt', build: wumpusModel },
     { id: 'gem-golem', name: 'gem golem', letter: "'", note: 'Temple guardian: built of crystals, ruby heart, carries a great gem', build: gemGolemModel },
     { id: 'elder-dragon', name: 'elder dragon', letter: 'D', note: 'Temple guardian: huge, gold and bronze, wings half spread over its hoard', build: elderDragonModel },
