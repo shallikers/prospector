@@ -14,7 +14,7 @@ import {
   type Object3D,
 } from 'three';
 import { floorGeometry, squareOutline } from '../render/models/features';
-import { catalogue, type CatalogueSection, type ModelEntry } from '../render/models/catalogue';
+import { catalogue, isLifeSize, type CatalogueSection, type ModelEntry } from '../render/models/catalogue';
 import { prospectorModel } from '../render/models/creatures';
 import { MONSTERS, SPECIALS, inWords } from '../rules/monsterStats';
 import { LookLab, browserStore, paletteFor } from './lookSettings';
@@ -68,7 +68,7 @@ export function runGallery(root: HTMLElement): void {
 
   const header = document.createElement('header');
   header.innerHTML = `<h1>Model gallery</h1>
-    <p>${total} models. Each stands on one floor square. Models are drawn at ${size.toFixed(2)} times their made size, the look lab's model size.
+    <p>${total} models. Each stands on one floor square. Creatures and items are drawn at ${size.toFixed(2)} times their made size, the look lab's model size; traps, scenery and building pieces keep their true size.
     Creatures have the prospector beside them for scale.</p>`;
   const nav = document.createElement('nav');
   nav.append(link('All', '#gallery'), link('Back to the look lab', '#'));
@@ -166,6 +166,7 @@ function makeCard(entry: ModelEntry, section: CatalogueSection, size: number, fl
   const creature = section.category === 'creature' && entry.id !== 'prospector';
   // The model's own square, and the prospector's square beside it for creatures.
   for (const x of creature ? [0, -1] : [0]) {
+    if (x === 0 && entry.ownFloor) continue;
     const slab = new Mesh(floorGeometry(true), new MeshLambertMaterial({ color: floorColour, flatShading: true }));
     slab.position.x = x;
     const outline = new Mesh(squareOutline(0.03), new MeshBasicMaterial({ color: gridColour }));
@@ -180,7 +181,7 @@ function makeCard(entry: ModelEntry, section: CatalogueSection, size: number, fl
     caption.insertAdjacentHTML('beforeend', `<br><span class="error">Failed to build: ${String(error)}</span>`);
     model = new Group();
   }
-  model.scale.multiplyScalar(size);
+  if (!isLifeSize(section, entry)) model.scale.multiplyScalar(size);
   turntable.add(model);
   if (creature) {
     const beside = prospectorModel();

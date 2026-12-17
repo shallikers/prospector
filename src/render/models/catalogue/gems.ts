@@ -1,0 +1,48 @@
+import type { CatalogueSection } from '../catalogue';
+import {
+  amethystGlassModel,
+  amethystModel,
+  diamondGlassModel,
+  diamondModel,
+  emeraldGlassModel,
+  emeraldModel,
+  garnetGlassModel,
+  garnetModel,
+  gemHeapModel,
+  gemInRockModel,
+  opalGlassModel,
+  opalModel,
+  rubyGlassModel,
+  rubyModel,
+  sapphireGlassModel,
+  sapphireModel,
+  topazGlassModel,
+  topazModel,
+} from '../gear';
+
+/** Eight gems, each beside its glass look-alike, then a heap and a gem still in the rock. */
+export const section: CatalogueSection = {
+  title: 'Gems and glass',
+  order: 62,
+  category: 'gem',
+  entries: [
+    { id: 'diamond', name: 'diamond', note: 'Round brilliant, ice white. The brightest gem', build: diamondModel },
+    { id: 'diamond-glass', name: 'diamond glass', note: 'Look-alike: a touch greyer, less sparkle', build: diamondGlassModel },
+    { id: 'ruby', name: 'ruby', note: 'Oval brilliant, deep pinkish red. Fire caves', build: rubyModel },
+    { id: 'ruby-glass', name: 'ruby glass', note: 'Look-alike: a touch greyer, less sparkle', build: rubyGlassModel },
+    { id: 'sapphire', name: 'sapphire', note: 'Three-sided trillion cut, royal blue. Ice caves', build: sapphireModel },
+    { id: 'sapphire-glass', name: 'sapphire glass', note: 'Look-alike: a touch greyer, less sparkle', build: sapphireGlassModel },
+    { id: 'emerald', name: 'emerald', note: 'Step cut: long flat facets in rows', build: emeraldModel },
+    { id: 'emerald-glass', name: 'emerald glass', note: 'Look-alike: a touch greyer, less sparkle', build: emeraldGlassModel },
+    { id: 'topaz', name: 'topaz', note: 'Golden pear-shaped drop', build: topazModel },
+    { id: 'topaz-glass', name: 'topaz glass', note: 'Look-alike: a touch greyer, less sparkle', build: topazGlassModel },
+    { id: 'garnet', name: 'garnet', note: 'Pointed marquise, dark wine red', build: garnetModel },
+    { id: 'garnet-glass', name: 'garnet glass', note: 'Look-alike: a touch greyer, less sparkle', build: garnetGlassModel },
+    { id: 'amethyst', name: 'amethyst', note: 'Rough cluster of violet crystals', build: amethystModel },
+    { id: 'amethyst-glass', name: 'amethyst glass', note: 'Look-alike: a touch greyer, less sparkle', build: amethystGlassModel },
+    { id: 'opal', name: 'opal', note: 'Cabochon dome: milky, with flashes of every colour', build: opalModel },
+    { id: 'opal-glass', name: 'opal glass', note: 'Look-alike: milkier, its colours washed together', build: opalGlassModel },
+    { id: 'gem-heap', name: 'heap of gems', note: 'A mixed handful, as a stash or lucky find', build: gemHeapModel },
+    { id: 'gem-in-rock', name: 'gem in the rock', note: 'Blue crystals breaking out of a grey lump: dig it out', build: gemInRockModel },
+  ],
+};

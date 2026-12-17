@@ -22,6 +22,10 @@ export interface ModelEntry {
   readonly note?: string;
   /** Build a fresh copy. Built facing south (+z), standing on y = 0, centred on its square. */
   readonly build: () => Object3D;
+  /** True when the model makes its own floor, such as stairs going down, so the gallery draws no floor square under it. */
+  readonly ownFloor?: boolean;
+  /** True for a piece of the level in a section that is otherwise scaled, so it keeps its made size. */
+  readonly lifeSize?: boolean;
 }
 
 /** One section of the gallery: a group of models that belong together. */
@@ -31,6 +35,17 @@ export interface CatalogueSection {
   readonly order: number;
   readonly category: ModelCategory;
   readonly entries: readonly ModelEntry[];
+  /**
+   * True for pieces that are part of the level, such as traps, scenery and
+   * walls: they keep their made size and ignore the look lab's model size.
+   * Scenery and maze sections are always life size.
+   */
+  readonly lifeSize?: boolean;
+}
+
+/** Whether a model keeps its made size, ignoring the look lab's model size. */
+export function isLifeSize(section: CatalogueSection, entry: ModelEntry): boolean {
+  return entry.lifeSize === true || section.lifeSize === true || section.category === 'scenery' || section.category === 'maze';
 }
 
 /** Every catalogue section, in gallery order. */
