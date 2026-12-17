@@ -697,43 +697,6 @@ export function arrowSlitWallModel(palette: Palette = DEFAULT_PALETTE): Group {
   return model;
 }
 
-/**
- * A murder hole: a passage square roofed by a heavy slab at the wall top,
- * with a square hole in it over the middle of the floor. Thin walls hold the
- * slab up on the east and west. A dark stain marks the floor below.
- */
-export function murderHoleModel(palette: Palette = DEFAULT_PALETTE): Group {
-  const stone = stoneOf(palette);
-  const model = new Group();
-  for (const side of [-1, 1]) {
-    const wall = wallRun(stone, { length: 1, thickness: 0.2, height: H - 0.14, seed: 64 + side, coping: false });
-    wall.rotation.y = Math.PI / 2;
-    wall.position.x = side * 0.4;
-    model.add(wall);
-  }
-  const slab = 0.14;
-  const y = H - slab / 2;
-  const hole = 0.15;
-  const top = stone.top;
-  model.add(
-    at(part(box(1.04, slab, 0.5 - hole + 0.02), top), 0, y, -(hole + 0.5) / 2 - 0.01),
-    at(part(box(1.04, slab, 0.5 - hole + 0.02), top), 0, y, (hole + 0.5) / 2 + 0.01),
-    at(part(box(0.5 - hole + 0.02, slab, hole * 2), top), -(hole + 0.5) / 2 - 0.01, y, 0),
-    at(part(box(0.5 - hole + 0.02, slab, hole * 2), top), (hole + 0.5) / 2 + 0.01, y, 0),
-    // A rim of darker stone round the hole, and its soot-black sides.
-    at(part(box(hole * 2 + 0.1, 0.02, 0.05), stone.trim), 0, H + 0.01, -hole - 0.025),
-    at(part(box(hole * 2 + 0.1, 0.02, 0.05), stone.trim), 0, H + 0.01, hole + 0.025),
-    at(part(box(0.05, 0.02, hole * 2), stone.trim), -hole - 0.025, H + 0.01, 0),
-    at(part(box(0.05, 0.02, hole * 2), stone.trim), hole + 0.025, H + 0.01, 0),
-    at(part(box(hole * 2, slab - 0.01, 0.01), DARK), 0, y, -hole + 0.006),
-    at(part(box(hole * 2, slab - 0.01, 0.01), DARK), 0, y, hole - 0.006),
-    // The stain where things have been poured through.
-    at(part(tube(0.2, 0.2, 0.006, 8), shade(palette.floor, 0.45)), 0, 0.004, 0),
-    at(part(tube(0.1, 0.1, 0.008, 7), shade(palette.floor, 0.3)), 0.04, 0.006, 0.03),
-  );
-  return model;
-}
-
 /** A crenellated battlement: a wall with a walkway along its back and merlons along its front, each with a dark slit. */
 export function battlementModel(palette: Palette = DEFAULT_PALETTE): Group {
   const stone = stoneOf(palette);
