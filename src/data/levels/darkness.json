@@ -1,0 +1,45 @@
+{
+  "about": "The Darkness, level 16, the spiders' lair. Sizes are in squares. A pair is a least and a most. Shares and chances are from 0 to 1.",
+  "width": [66, 72],
+  "height": [30, 34],
+  "lair": {
+    "about": "The great spider's lair at the heart of the level.",
+    "radiusX": [8, 10],
+    "radiusY": [4, 6],
+    "roughness": 0.4,
+    "shell": 3,
+    "ways": [2, 3],
+    "webShare": 0.7,
+    "eggSacs": [4, 7],
+    "cocoons": [3, 5],
+    "boneHeaps": [1, 2]
+  },
+  "webCaves": {
+    "openness": 0.37
+  },
+  "warren": {
+    "about": "Old dug tunnels: points joined to their nearest neighbours, with small chambers at some of them.",
+    "points": [22, 30],
+    "links": [1, 2],
+    "chamberShare": 0.4,
+    "chamberWidth": [3, 5],
+    "chamberHeight": [2, 3],
+    "wander": 0.25
+  },
+  "chasm": {
+    "about": "A winding chasm across the level beside the lair, crossed by narrow bridges of web-covered rock.",
+    "width": [3, 5],
+    "bridges": [2, 3],
+    "openness": 0.38
+  },
+  "webShare": 0.28,
+  "webSquareShare": 0.15,
+  "webCorners": [8, 14],
+  "eggSacs": [4, 8],
+  "cocoons": [4, 7],
+  "cocoonLootChance": 0.6,
+  "cocoonLoot": ["gem", "garnet", "amethyst", "topaz", "opal", "potion", "scroll", "dagger", "helmet", "gold-ring", "rope-coil"],
+  "lairLoot": ["gem-heap", "diamond", "ruby", "sapphire", "emerald", "opal"],
+  "mushroomGlows": [1, 3],
+  "mushroomLight": 2
+}

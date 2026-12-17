@@ -1,0 +1,48 @@
+{
+  "about": "The Defences, levels 12 and 13. The fortress is a grid of blocks with double-wide corridors between them; each block holds one set room. Sizes are in squares. columns grows from level 12 to level 13; any other pair is a least and a most. The rooms lists are filled in order, one block each, after the variant's big room takes its blocks; any blocks left over take a filler. Light radii are in squares. pillarPitch is the gap from one pillar to the next in the pillar hall.",
+  "columns": [4, 5],
+  "rows": 3,
+  "cellWidth": [14, 16],
+  "cellHeight": [10, 11],
+  "maxWidth": 80,
+  "extraDoorChance": 0.45,
+  "secretDoorChance": 0.3,
+  "torchSpacing": [6, 9],
+  "torchRadius": 2.5,
+  "brazierRadius": 3.5,
+  "mushroomGlowRadius": 1.5,
+  "rubble": [8, 16],
+  "pressurePlates": [2, 4],
+  "castleMushrooms": [8, 14],
+  "wallBanners": [3, 6],
+  "towerChance": 0.75,
+  "pillarPitch": 3,
+  "shopGoods": [3, 5],
+  "fillers": ["courtyard", "mess", "armoury", "barracks"],
+  "variants": {
+    "castle with a moat": {
+      "about": "The keep, ringed by deep water, with one drawbridge.",
+      "big": "keep",
+      "bigSize": [2, 2],
+      "rooms": ["gatehouse", "shop", "cellar", "tavern", "market", "houses", "barracks", "armoury", "mess", "courtyard", "barracks"]
+    },
+    "fort with barracks": {
+      "about": "Barracks and a parade ground dominate.",
+      "big": "parade",
+      "bigSize": [2, 1],
+      "rooms": ["gatehouse", "shop", "cellar", "tavern", "market", "houses", "barracks", "barracks", "armoury", "barracks", "mess", "gatehouse", "barracks"]
+    },
+    "pillar hall": {
+      "about": "A vast hall of pillars, each pillar with its eight neighbours open.",
+      "big": "pillar hall",
+      "bigSize": [2, 2],
+      "rooms": ["gatehouse", "shop", "cellar", "tavern", "market", "houses", "barracks", "mess", "armoury", "courtyard", "courtyard"]
+    },
+    "mushroom cellars": {
+      "about": "The dwarves' cellars: many small rooms full of mushroom trays and castle mushrooms.",
+      "big": "",
+      "bigSize": [0, 0],
+      "rooms": ["gatehouse", "shop", "cellars", "tavern", "market", "houses", "cellars", "cellars", "cellars", "barracks", "armoury", "mess", "courtyard", "cellars", "houses"]
+    }
+  }
+}

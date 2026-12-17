@@ -1,5 +1,5 @@
 {
-  "about": "The biomes from the hut to the Temple, and the shortlist of monsters each one uses. A monster turns up on a level only if it is on that biome's list and the level is inside its band in monsters.json. Leaders and colour variants of a listed kind come with it as part of the same group. Monsters on no list are spares: they keep their models and stats, ready to bring in later. neutral: met there but neutral until annoyed. All of this is a proposal for Steve to approve.",
+  "about": "The biomes from the hut to the Temple, and the shortlist of monsters each one uses. A monster turns up on a level only if it is on that biome's list and the level is inside its band in monsters.json. Leaders and colour variants of a listed kind come with it as part of the same group. Monsters on no list are spares: they keep their models and stats, ready to bring in later. neutral: met there but neutral until annoyed. All of this is a proposal for Steve to approve. always: met on every level of that biome, one group each. groups: how many random groups, least and most, where the shared number in levelGen.json does not suit.",
   "biomes": [
     {
       "id": "old-mine",
@@ -25,7 +25,8 @@
       "id": "river-argand",
       "name": "The River Argand",
       "levels": [10, 10],
-      "monsters": ["troll", "giant-eel", "river-crab", "fog-cloud", "giant-bat"]
+      "monsters": ["troll", "giant-eel", "river-crab", "fog-cloud", "giant-bat"],
+      "always": ["troll"]
     },
     {
       "id": "mushroom-forest",
@@ -50,7 +51,8 @@
       "id": "darkness",
       "name": "The Darkness",
       "levels": [16, 16],
-      "monsters": ["great-spider", "giant-spider", "web-weaver", "lamp-eater", "gloam", "lurker-above", "trapper", "giant-bat"]
+      "monsters": ["great-spider", "giant-spider", "web-weaver", "lamp-eater", "gloam", "lurker-above", "trapper", "giant-bat"],
+      "always": ["great-spider"]
     },
     {
       "id": "fire-deep",
@@ -62,7 +64,9 @@
       "id": "maze",
       "name": "The Maze",
       "levels": [19, 19],
-      "monsters": ["minotaur", "wumpus", "hell-hound", "fire-imp", "salamander"]
+      "monsters": ["minotaur", "wumpus", "hell-hound", "fire-imp", "salamander"],
+      "always": ["minotaur"],
+      "groups": [2, 4]
     },
     {
       "id": "temple",

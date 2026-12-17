@@ -1,0 +1,51 @@
+{
+  "about": "Tuning shared by every level generator: the landmarks and the population. Each biome's own tuning is in src/data/levels/<biome id>.json, read only by its own generator. A pair is a least and a most.",
+  "landmarks": {
+    "about": "Which levels the carved landmarks can stand on. One of each per dungeon, chosen from the dungeon's seed.",
+    "xyzzyLevels": [
+      1,
+      4
+    ],
+    "ploverFirstLevels": [
+      6,
+      9
+    ],
+    "ploverSecondLevels": [
+      11,
+      18
+    ],
+    "monolithChance": 0.2
+  },
+  "population": {
+    "about": "Monster groups and loose items on each level. groups grows from the first number on level 1 to the second on level 20. Groups never start within safeDistance steps of the stairs up.",
+    "groups": [
+      4,
+      9
+    ],
+    "neutralGroups": [
+      1,
+      3
+    ],
+    "safeDistance": 7,
+    "gems": [
+      2,
+      5
+    ],
+    "glass": [
+      1,
+      3
+    ],
+    "potions": [
+      1,
+      3
+    ],
+    "scrolls": [
+      1,
+      2
+    ],
+    "otherItems": [
+      1,
+      3
+    ]
+  }
+}

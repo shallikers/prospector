@@ -1,0 +1,47 @@
+{
+  "about": "The Twisting Caves, levels 14 and 15. Sizes are in squares. A pair given for width, height, lightPools and crystalGlow grows from level 14 to level 15; any other pair is a least and a most. Shares and chances are from 0 to 1.",
+  "width": [64, 68],
+  "height": [30, 32],
+  "lightPools": [7, 4],
+  "lightRadius": [2, 3],
+  "twisty": {
+    "about": "Small chambers, all alike, on a rough grid, joined as a maze of one-wide winding tunnels.",
+    "columns": [6, 7],
+    "rows": [3, 4],
+    "jitter": 2,
+    "chamberShare": 0.75,
+    "extraLoops": [2, 4],
+    "deadEnds": [6, 10],
+    "deadEndLength": [4, 9],
+    "wander": 0.3,
+    "sway": 3,
+    "dugShare": 0.4
+  },
+  "crystal": {
+    "about": "Rounder caverns joined in a tree by winding tunnels, with crystal clusters that glow and gems in the rock.",
+    "caverns": [9, 12],
+    "radiusX": [3, 5],
+    "radiusY": [2, 4],
+    "spacing": 2,
+    "roughness": 0.5,
+    "extraLoops": [1, 3],
+    "deadEnds": [3, 6],
+    "deadEndLength": [4, 8],
+    "wander": 0.3,
+    "sway": 2,
+    "crystalsPerCavern": [1, 3],
+    "crystalGlow": [2, 1],
+    "gemsInRock": [8, 14]
+  },
+  "pillarMaze": {
+    "about": "Rings of eight open squares round a pillar, four squares apart, joined as a grid maze. Side caves fill the space either side.",
+    "pitch": 4,
+    "sideCaveWidth": 8,
+    "loopShare": 0.12,
+    "markers": [2, 4],
+    "exitsEachSide": [1, 3],
+    "sideCaveOpenness": 0.43
+  },
+  "stalagmites": [3, 7],
+  "boneChance": 0.4
+}

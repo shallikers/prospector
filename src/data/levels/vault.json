@@ -1,0 +1,13 @@
+{
+  "about": "The treasure vault reached by the PLOVER jump: a small sealed room with no door, heaped with gems. Sizes are in squares; a pair is a least and a most. The room sits inside a margin of rock, and the map's size is fixed.",
+  "width": 23,
+  "height": 17,
+  "strongroom": { "width": [9, 15], "height": [6, 11] },
+  "twinChambers": { "width": [5, 7], "height": [5, 9], "gap": 1 },
+  "pillaredHoard": { "width": [11, 15], "height": [7, 11], "pillarSpacing": 2 },
+  "gems": [6, 12],
+  "gemKinds": ["diamond", "ruby", "sapphire", "emerald", "topaz", "garnet", "amethyst", "opal"],
+  "gemHeapItems": [1, 3],
+  "chests": [1, 3],
+  "gemHeapScenery": [2, 4]
+}

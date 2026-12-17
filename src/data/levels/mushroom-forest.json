@@ -1,0 +1,92 @@
+{
+  "about": "The Mushroom Forest, level 11. Sizes are in squares; a pair is a least and a most. Winding paths join clearings and waypoints through a thicket of giant mushroom stems. spacing is the least gap between waypoints: smaller makes more, narrower ways. noiseWeight bends the paths: higher winds them more. jitter is a fresh scatter of small costs for each path, so it jinks. A link longer than bendOver first bends through a point pushed aside by up to bend times its length. widen is the share of path squares made two wide. stemDensity is the share of thicket squares that hold a stem; the rest are mossy hollows. Stems stand only within stemReach squares of a path; deeper in, the thicket is solid rock. glowPer100 is glowing mushroom patches per hundred open squares; each lights the squares within glowRadius.",
+  "width": [62, 72],
+  "height": [30, 36],
+  "caveOpenness": 0.6,
+  "caveSteps": 4,
+  "noiseScale": 4,
+  "noiseWeight": 6,
+  "jitter": 2,
+  "bend": 0.45,
+  "bendOver": 6,
+  "rockCost": 2.5,
+  "reusedPathCost": 0.4,
+  "stemDensity": 0.88,
+  "stemReach": 2,
+  "glowPer100": 2.2,
+  "glowRadius": 2.3,
+  "clustersPer100": 4,
+  "sporePuffs": [5, 9],
+  "variants": {
+    "dense forest": {
+      "about": "Narrow paths, one wide, tightly packed: the true maze of stems.",
+      "spacing": 5,
+      "widen": 0,
+      "extraLinks": [1, 2],
+      "clearings": [1, 2],
+      "clearingRadius": [2, 3],
+      "rings": [1, 1],
+      "ringRadius": [3, 3],
+      "camp": "small"
+    },
+    "clearings": {
+      "about": "Several open clearings joined by winding paths.",
+      "spacing": 9,
+      "widen": 0.35,
+      "extraLinks": [2, 3],
+      "clearings": [5, 7],
+      "clearingRadius": [3, 5],
+      "rings": [1, 1],
+      "ringRadius": [3, 4],
+      "camp": "small"
+    },
+    "fairy rings": {
+      "about": "Several rings of mushrooms round clearings.",
+      "spacing": 7,
+      "widen": 0.2,
+      "extraLinks": [1, 3],
+      "clearings": [0, 1],
+      "clearingRadius": [2, 3],
+      "rings": [3, 5],
+      "ringRadius": [3, 4],
+      "camp": "small"
+    },
+    "the dwarf camp": {
+      "about": "The dwarf camp is large and central.",
+      "spacing": 7,
+      "widen": 0.2,
+      "extraLinks": [1, 3],
+      "clearings": [1, 2],
+      "clearingRadius": [2, 3],
+      "rings": [1, 1],
+      "ringRadius": [3, 3],
+      "camp": "large"
+    }
+  },
+  "camps": {
+    "small": {
+      "width": [7, 9],
+      "height": [4, 5],
+      "barrels": [2, 3],
+      "crates": [1, 2],
+      "tables": [1, 1],
+      "racks": [1, 1],
+      "barricades": [0, 0],
+      "overgrowth": 0.3,
+      "stems": [0, 1],
+      "items": [1, 1]
+    },
+    "large": {
+      "width": [16, 20],
+      "height": [8, 10],
+      "barrels": [4, 6],
+      "crates": [3, 5],
+      "tables": [2, 3],
+      "racks": [2, 2],
+      "barricades": [3, 5],
+      "overgrowth": 0.3,
+      "stems": [2, 4],
+      "items": [2, 3]
+    }
+  }
+}

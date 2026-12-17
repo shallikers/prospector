@@ -1,0 +1,16 @@
+{
+  "about": "The Maze, level 19: one great maze filling the level, as in Rogue. Sizes are in squares; the maze's paths run on every other square, so width and height should be odd. A pair is a least and a most. loops are extra openings knocked through walls; braidShare is the share of dead ends opened up in the braided maze; chambers are counted in maze cells.",
+  "width": 79,
+  "height": 39,
+  "loops": [6, 10],
+  "braidedLoops": [20, 30],
+  "braidShare": 0.85,
+  "chambers": [4, 6],
+  "chamberWidth": [3, 5],
+  "chamberHeight": [2, 3],
+  "heroChamberChance": 0.4,
+  "runes": [6, 12],
+  "cracks": [6, 12],
+  "carvings": [2, 5],
+  "bonePiles": [5, 9]
+}

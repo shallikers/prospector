@@ -1,0 +1,38 @@
+{
+  "about": "The Old Mine, levels 1 to 4. Sizes are in squares. A pair given for width, height and darkRoomChance grows from level 1 to level 4; any other pair is a least and a most.",
+  "width": [
+    46,
+    70
+  ],
+  "height": [
+    20,
+    28
+  ],
+  "rooms": [
+    6,
+    9
+  ],
+  "roomWidth": [
+    4,
+    11
+  ],
+  "roomHeight": [
+    3,
+    6
+  ],
+  "darkRoomChance": [
+    0.25,
+    0.5
+  ],
+  "haulageChance": 0.5,
+  "vaultChance": 0.35,
+  "rubblePerRoom": [
+    3,
+    9
+  ],
+  "shafts": [
+    2,
+    4
+  ],
+  "floodedShare": 0.35
+}

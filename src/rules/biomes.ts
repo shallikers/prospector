@@ -11,6 +11,10 @@ export interface Biome {
   readonly monsters: readonly string[];
   /** Folk met here who are neutral until annoyed. */
   readonly neutral?: readonly string[];
+  /** Monsters met on every level of the biome, such as the minotaur in the Maze. */
+  readonly always?: readonly string[];
+  /** How many random groups, least and most, where the shared number does not suit. */
+  readonly groups?: readonly [number, number];
 }
 
 export const BIOMES = biomeData.biomes as unknown as readonly Biome[];

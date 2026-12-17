@@ -1,0 +1,22 @@
+{
+  "about": "The River Argand, level 10. Sizes are in squares; a pair is a least and a most. The river runs north to south down the level. riverBand keeps it inside that share of the level's width; bridgeBand keeps the bridge inside that share of its height. drift is the chance each row that a straight gorge shifts a square; windMove and windFlip set how a winding gorge swings.",
+  "width": 72,
+  "height": 34,
+  "openness": [0.38, 0.43],
+  "riverBand": [0.3, 0.7],
+  "chasmWidth": [1, 2],
+  "deepWidth": [2, 3],
+  "bridgeBand": [0.25, 0.75],
+  "straightDrift": 0.1,
+  "straightLimit": 3,
+  "windMove": 0.75,
+  "windFlip": 0.12,
+  "bankPassages": [1, 3],
+  "dropBelow": 5,
+  "sideChasms": [3, 5],
+  "sideChasmLength": [6, 14],
+  "sideChasmWidth": [1, 2],
+  "gemSeams": [4, 7],
+  "stalagmites": [4, 8],
+  "bonePiles": [3, 5]
+}
