@@ -71,7 +71,7 @@ export function runGallery(root: HTMLElement): void {
     <p>${total} models. Each stands on one floor square. Creatures and items are drawn at ${size.toFixed(2)} times their made size, the look lab's model size; traps, scenery and building pieces keep their true size.
     Creatures have the prospector beside them for scale.</p>`;
   const nav = document.createElement('nav');
-  nav.append(link('All', '#gallery'), link('Back to the look lab', '#'));
+  nav.append(link('All', '#gallery'), link('Back to the look lab', '#'), link('Monster lab', '#monsters'), link('Level prototypes', '#levels'));
   for (const section of sections) nav.append(link(section.title, `#gallery=${encodeURIComponent(section.title.toLowerCase())}`));
   header.append(nav);
   page.append(header);

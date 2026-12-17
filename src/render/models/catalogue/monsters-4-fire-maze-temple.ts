@@ -1,3 +1,4 @@
+import type { Group } from 'three';
 import { recoloured, type CatalogueSection } from '../catalogue';
 import {
   DRAGON_BELLY,
@@ -30,8 +31,8 @@ export const section: CatalogueSection = {
   order: 40,
   category: 'creature',
   entries: [
-    { id: 'salamander', name: 'salamander', letter: ':', note: 'A lizard with glowing flame frills. Fire Deep, levels 17–18', build: salamanderModel },
-    { id: 'fire-imp', name: 'fire imp', letter: 'i', note: 'Small horned imp holding a ball of fire. Levels 17–18', build: fireImpModel },
+    { id: 'salamander', name: 'salamander', letter: ':', note: 'A lizard with glowing flame frills. Fire Deep and the Maze, levels 17–19', build: salamanderModel },
+    { id: 'fire-imp', name: 'fire imp', letter: 'i', note: 'Small horned imp holding a ball of fire. Fire Deep and the Maze, levels 17–19', build: fireImpModel },
     { id: 'fire-imp-conjurer', name: 'fire imp conjurer', letter: 'i', note: 'Robed imp with a burning staff in a summoning circle: calls up more imps', build: fireImpConjurerModel },
     { id: 'hell-hound', name: 'hell hound', letter: 'd', note: 'Last of the jackal family: black, ember eyes, furnace mouth. Hunts in packs', build: hellHoundModel },
     { id: 'stone-giant', name: 'stone giant', letter: 'H', note: 'Grey giant with a boulder on its shoulder to throw', build: stoneGiantModel },
@@ -91,9 +92,15 @@ export const section: CatalogueSection = {
     { id: 'ettin', name: 'ettin', letter: 'H', note: 'Two heads, so never surprised. Drags a great club', build: ettinModel },
     { id: 'jabberwock', name: 'Jabberwock', letter: 'J', note: 'Fast and devastating: eyes of flame, whiskered fish head, bat wings. A Lewis Carroll nod', build: jabberwockModel },
     { id: 'minotaur', name: 'minotaur', letter: 'H', note: 'The Maze, level 19: bull-headed, huge, great axe. Wanders the maze', build: minotaurModel },
-    { id: 'wumpus', name: 'wumpus', letter: 'q', note: 'The Maze: a squat, shaggy beast on suckered feet. A nod to an old cave hunt', build: wumpusModel },
+    { id: 'wumpus', name: 'wumpus', letter: 'q', note: 'The Maze: a squat, shaggy beast on suckered feet. A nod to an old cave hunt', build: () => grown(wumpusModel(), 1.25) },
     { id: 'gem-golem', name: 'gem golem', letter: "'", note: 'Temple guardian: built of crystals, ruby heart, carries a great gem', build: gemGolemModel },
     { id: 'elder-dragon', name: 'elder dragon', letter: 'D', note: 'Temple guardian: huge, gold and bronze, wings half spread over its hoard', build: elderDragonModel },
     { id: 'the-collector', name: 'the Collector', letter: '@', note: 'Temple guardian: comic hoarder with monocle, sack and cabinet of curios. Wants the Amulet', build: collectorModel },
   ],
 };
+
+/** A model made bigger all over, keeping its feet on the floor. */
+function grown(model: Group, factor: number): Group {
+  model.scale.multiplyScalar(factor);
+  return model;
+}

@@ -365,10 +365,10 @@
       "name": "giant bat",
       "letter": "B",
       "band": [
-        3,
-        10
+        6,
+        16
       ],
-      "biome": "The Old Mine",
+      "biome": "The Wild Deep",
       "behaviour": "dark dweller",
       "size": "small",
       "toughness": "weak",
@@ -1548,7 +1548,7 @@
       "letter": ":",
       "band": [
         17,
-        18
+        19
       ],
       "biome": "The Fire Deep",
       "behaviour": "angered",
@@ -1570,7 +1570,7 @@
       "letter": "i",
       "band": [
         17,
-        18
+        19
       ],
       "biome": "The Fire Deep",
       "behaviour": "pack",

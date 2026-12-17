@@ -124,11 +124,15 @@ export class SettingsPanel {
     this.#root = root;
     this.#lab = lab;
     this.#presets = presets;
-    const gallery = document.createElement('a');
-    gallery.href = '#gallery';
-    gallery.textContent = 'Open the model gallery';
-    gallery.style.color = '#ffc21f';
-    root.replaceChildren(heading('h2', 'Look lab'), note('Every change shows at once. Press ` (the key left of 1) to hide or show this panel. Press Escape to start the level again.'), gallery);
+    const links = element('p');
+    for (const [href, text] of [['#gallery', 'Model gallery'], ['#monsters', 'Monster lab'], ['#levels', 'Level prototypes']] as const) {
+      const link = document.createElement('a');
+      link.href = href;
+      link.textContent = text;
+      link.style.cssText = 'color:#ffc21f;margin-right:0.8rem';
+      links.append(link);
+    }
+    root.replaceChildren(heading('h2', 'Look lab'), note('Every change shows at once. Press ` (the key left of 1) to hide or show this panel. Press Escape to start the level again.'), links);
     for (const [title, controls] of SECTIONS) {
       const section = element('section');
       section.append(heading('h3', title));
