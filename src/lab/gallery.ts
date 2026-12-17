@@ -16,6 +16,7 @@ import {
 import { floorGeometry, squareOutline } from '../render/models/features';
 import { catalogue, type CatalogueSection, type ModelEntry } from '../render/models/catalogue';
 import { prospectorModel } from '../render/models/creatures';
+import { MONSTERS, SPECIALS, inWords } from '../rules/monsterStats';
 import { LookLab, browserStore, paletteFor } from './lookSettings';
 
 /**
@@ -151,7 +152,7 @@ function makeCard(entry: ModelEntry, section: CatalogueSection, size: number, fl
   const stage = document.createElement('div');
   stage.className = 'stage';
   const caption = document.createElement('figcaption');
-  caption.innerHTML = `<b>${entry.name}</b>${entry.letter ? ` <span class="letter">${entry.letter}</span>` : ''}<br><code>${entry.id}</code>${entry.note ? `<br><span class="note">${entry.note}</span>` : ''}`;
+  caption.innerHTML = `<b>${entry.name}</b>${entry.letter ? ` <span class="letter">${entry.letter}</span>` : ''}<br><code>${entry.id}</code>${entry.note ? `<br><span class="note">${entry.note}</span>` : ''}${statsLine(entry)}`;
   element.append(stage, caption);
 
   const scene = new Scene();
@@ -219,8 +220,19 @@ function galleryStyle(): HTMLStyleElement {
     .gallery .letter { color: #ffc21f; font-family: ui-monospace, monospace; }
     .gallery code { color: #8a7c6a; font-size: 11px; }
     .gallery .note { color: #a89a86; }
+    .gallery .stats { color: #8fb3a0; }
     .gallery .error { color: #ff6a5a; }
     .gallery figure.failed { border-color: #ff6a5a; }
   `;
   return style;
+}
+
+/** A monster's level band, behaviour and stats in words, from the monster list, if the model is a monster. */
+function statsLine(entry: ModelEntry): string {
+  const monster = MONSTERS[entry.id];
+  if (!monster) return '';
+  const [first, last] = monster.band;
+  const levels = first === last ? `level ${first}` : `levels ${first}–${last}`;
+  const specials = monster.specials.map((s) => `<span title="${SPECIALS[s] ?? ''}">${s}</span>`).join(', ');
+  return `<br><span class="stats">${levels} · ${monster.behaviour} · ${inWords(monster)}, ${monster.damage === 'none' ? 'does no damage' : `${monster.damage} ${monster.kind} damage`}${specials ? ` · ${specials}` : ''}</span>`;
 }

@@ -1,0 +1,116 @@
+{
+  "about": "How a monster's words become numbers. Every monster in monsters.json is described in words: size, toughness, attack, defence, damage, speed and pack. This file turns those words, and the level the monster is met on, into the numbers the combat rules use. All values are starting points for playtesting. The level used is the dungeon level the monster is met on, held inside its band.",
+  "prospectorAtStart": {
+    "about": "For comparison only: roughly where a new heir starts. Attack and defence are base (B) and learned (L) as in the combat rules.",
+    "attackBase": 30,
+    "attackLearned": 10,
+    "defenceBase": 25,
+    "defenceLearned": 5,
+    "health": 20
+  },
+  "attack": {
+    "about": "Attack base B = core + perLevel x level + the word's bonus. Attack learned L = learnedPerLevel x level.",
+    "core": 15,
+    "perLevel": 2.5,
+    "learnedPerLevel": 2,
+    "words": { "feeble": -10, "poor": -5, "fair": 0, "good": 8, "deadly": 16 }
+  },
+  "defence": {
+    "about": "Defence base B = core + perLevel x level + the word's bonus. Defence learned L = learnedPerLevel x level.",
+    "core": 12,
+    "perLevel": 2.5,
+    "learnedPerLevel": 1.5,
+    "words": { "clumsy": -10, "slow": -5, "fair": 0, "nimble": 8, "elusive": 16 }
+  },
+  "health": {
+    "about": "Health = the size's base x the toughness multiplier x (1 + growthPerLevel x level), rounded, at least 1.",
+    "growthPerLevel": 0.08,
+    "size": { "tiny": 3, "small": 6, "medium": 12, "large": 24, "huge": 48 },
+    "toughness": { "frail": 0.5, "weak": 0.75, "sturdy": 1, "tough": 1.5, "very tough": 2.25 }
+  },
+  "damage": {
+    "about": "Damage per hit is the word's dice, plus one for every levelsPerBonus levels.",
+    "levelsPerBonus": 4,
+    "words": {
+      "none": { "dice": 0, "sides": 0 },
+      "scratch": { "dice": 1, "sides": 2 },
+      "light": { "dice": 1, "sides": 4 },
+      "moderate": { "dice": 1, "sides": 6 },
+      "heavy": { "dice": 2, "sides": 6 },
+      "crushing": { "dice": 3, "sides": 6 }
+    }
+  },
+  "speed": {
+    "about": "Moves for each of the prospector's turns.",
+    "words": { "very slow": 0.5, "slow": 0.75, "normal": 1, "fast": 1.5, "very fast": 2 }
+  },
+  "pack": {
+    "about": "How many come together, from least to most. Packs grow by one, at both ends, for every levelsPerExtra levels below the first level of the monster's band.",
+    "levelsPerExtra": 4,
+    "words": {
+      "alone": [1, 1],
+      "pair": [1, 2],
+      "small group": [2, 4],
+      "pack": [3, 6],
+      "swarm": [5, 10]
+    }
+  },
+  "experience": {
+    "about": "Experience for a kill = perLevel x level x the toughness multiplier, plus specialBonus for each special, rounded.",
+    "perLevel": 5,
+    "specialBonus": 5
+  },
+  "specials": {
+    "poison": "Its bite or sting poisons. Constitution resists",
+    "sleep bite": "Its bite can send the prospector to sleep",
+    "paralysing gaze": "Hitting it in melee can paralyse the attacker",
+    "sticky": "Holds the prospector in place",
+    "stinging touch": "Stings anyone who hits it in melee",
+    "spreads": "Slowly grows into empty squares next to it",
+    "corrodes weapons": "Hitting it can corrode a metal weapon",
+    "rusts metal": "Its touch rusts metal weapons and armour",
+    "steals gems": "Steals gems, then teleports away",
+    "steals items": "Steals an item, then teleports away",
+    "teleports": "Teleports away when hurt or cornered",
+    "digs": "Digs through rock",
+    "throws": "Throws weapons or rocks from range",
+    "flies": "Flies, so it crosses chasms and water",
+    "erratic": "Flies erratically and is hard to pin down",
+    "straight lines only": "Can only move up, down, left and right",
+    "warns kin": "Warns others of its kind when attacked",
+    "neutral": "Leaves the prospector alone until annoyed",
+    "leads": "Leads a band and makes it braver",
+    "heals others": "Heals or rallies its band",
+    "webs": "Spins webs that hold whoever walks into them",
+    "grabs": "Grabs and crushes",
+    "engulfs": "Swallows its prey; swallowed items show inside it",
+    "drains memory": "Makes the prospector forget parts of the map",
+    "regenerates": "Heals each turn, and gets back up unless finished properly",
+    "splits": "Splits in two when hit with a metal weapon",
+    "through rock": "Moves through rock",
+    "eats gems": "Eats gems, including the prospector's",
+    "fire breath": "Breathes fire in a line",
+    "cold breath": "Breathes cold in a line",
+    "lightning breath": "Breathes lightning in a line",
+    "fire touch": "Its touch burns",
+    "never surprised": "Has two heads, so sneaking past it fails",
+    "ignores sleep and slow": "Sleep and slow do nothing to it",
+    "hunts": "Hunts the prospector through loops and waits at junctions",
+    "swallows": "Waits under the floor and swallows its prey whole",
+    "dims lantern": "Shrinks the lantern's light while it lives",
+    "shuns light": "Cannot enter the lantern's light; strikes from the edge of it",
+    "drains health": "Heals itself with the health it drains",
+    "scatters": "Scatters when hurt, and gathers again",
+    "drops from ceiling": "Waits on the ceiling and drops on whoever passes",
+    "poses as floor": "Lies flat as the floor until stepped on",
+    "poses as item": "Poses as an item for sale",
+    "summons": "Calls more of its kind",
+    "berserk": "Fights harder as it is hurt and never runs",
+    "mushroom-mad": "Unpredictable: sometimes freezes, sometimes charges",
+    "swims": "Lives in water and strikes from it",
+    "carries gems": "Often carries gems",
+    "guards hoard": "Stays with its hoard and defends it first",
+    "guardian": "A guardian of the Amulet, released when it is taken",
+    "fast learner": "Grows tougher deeper down faster than most"
+  }
+}
