@@ -45,7 +45,7 @@ export const section: CatalogueSection = {
     { id: 'gnoll-shaman', name: 'gnoll shaman', letter: 'g', note: 'Robe, feather fetishes, skull staff with a green light', build: gnollShamanModel },
     { id: 'troll', name: 'troll', letter: 'T', note: 'Tall, stooped, long arms, warty. Lives under the bridge. The River Argand, level 10', build: trollModel },
     { id: 'rock-troll', name: 'rock troll', letter: 'T', note: 'Stone-grey variant. The Defences', build: recoloured(trollModel, ROCK_TROLL_SWAPS) },
-    { id: 'ice-troll', name: 'ice troll', letter: 'T', note: 'Frosty blue variant with white hair, a touch bigger. The Darkness', build: recoloured(ice(), ICE_TROLL_SWAPS) },
+    { id: 'ice-troll', name: 'ice troll', letter: 'T', note: 'Frosty blue variant with white hair, a touch bigger. The Twisting Caves', build: recoloured(ice(), ICE_TROLL_SWAPS) },
     { id: 'giant-eel', name: 'giant eel', letter: ';', note: 'Arching out of the water; the floor is the surface', build: giantEelModel },
     { id: 'river-crab', name: 'river crab', letter: 'c', note: 'Broad spiked shell, big claws held up', build: riverCrabModel },
     { id: 'fog-cloud', name: 'fog cloud', letter: 'v', note: 'Pale see-through lumps drifting, two dim eyes', build: fogCloudModel },

@@ -915,7 +915,7 @@
         14,
         18
       ],
-      "biome": "The Darkness",
+      "biome": "The Twisting Caves",
       "behaviour": "angered",
       "size": "large",
       "toughness": "very tough",
@@ -1144,7 +1144,7 @@
       "letter": "h",
       "band": [
         6,
-        14
+        13
       ],
       "biome": "The Defences",
       "behaviour": "hoarder",
@@ -1169,7 +1169,7 @@
       "letter": "h",
       "band": [
         12,
-        14
+        13
       ],
       "biome": "The Defences",
       "behaviour": "hoarder",
@@ -1193,7 +1193,7 @@
       "letter": "h",
       "band": [
         12,
-        15
+        14
       ],
       "biome": "The Defences",
       "behaviour": "angered",
@@ -1289,7 +1289,7 @@
         13,
         16
       ],
-      "biome": "The Darkness",
+      "biome": "The Twisting Caves",
       "behaviour": "trap",
       "size": "small",
       "toughness": "sturdy",
@@ -1308,7 +1308,7 @@
       "name": "web weaver",
       "letter": "s",
       "band": [
-        15,
+        16,
         16
       ],
       "biome": "The Darkness",
@@ -1357,7 +1357,7 @@
       "name": "lamp-eater",
       "letter": "y",
       "band": [
-        15,
+        16,
         16
       ],
       "biome": "The Darkness",
@@ -1381,7 +1381,7 @@
       "name": "the Gloam",
       "letter": "v",
       "band": [
-        15,
+        16,
         16
       ],
       "biome": "The Darkness",
@@ -1407,7 +1407,7 @@
         15,
         18
       ],
-      "biome": "The Darkness",
+      "biome": "The Twisting Caves",
       "behaviour": "clever",
       "size": "medium",
       "toughness": "weak",
@@ -1429,7 +1429,7 @@
       "name": "lurker above",
       "letter": "t",
       "band": [
-        15,
+        16,
         18
       ],
       "biome": "The Darkness",
@@ -1452,7 +1452,7 @@
       "name": "trapper",
       "letter": "t",
       "band": [
-        15,
+        16,
         18
       ],
       "biome": "The Darkness",
@@ -1478,7 +1478,7 @@
         13,
         18
       ],
-      "biome": "The Darkness",
+      "biome": "The Twisting Caves",
       "behaviour": "angered",
       "size": "large",
       "toughness": "very tough",
@@ -1502,7 +1502,7 @@
         14,
         19
       ],
-      "biome": "The Darkness",
+      "biome": "The Twisting Caves",
       "behaviour": "loner",
       "size": "medium",
       "toughness": "very tough",

@@ -25,7 +25,7 @@ import {
 const palette = paletteFor(DEFAULT_LOOK);
 
 export const section: CatalogueSection = {
-  title: 'Monsters 12–16: the Defences and the Darkness',
+  title: 'Monsters 12–16: the Defences, the Twisting Caves and the Darkness',
   order: 30,
   category: 'creature',
   entries: [
