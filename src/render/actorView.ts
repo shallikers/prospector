@@ -18,6 +18,8 @@ const MOTION = lookLab.animation;
 export class ActorView {
   readonly object = new Group();
   readonly #model: Group;
+  /** Holds the model at the size the look lab sets, apart from the squash of a recoil. */
+  readonly #sizer = new Group();
   readonly #shade = makeShadeUniform();
   readonly #tweens: Tweens;
   /** Where the actor rests: the centre of its square. */
@@ -33,7 +35,8 @@ export class ActorView {
     this.#model = model;
     this.#tweens = tweens;
     shadeObject(model, this.#shade);
-    this.object.add(model);
+    this.#sizer.add(model);
+    this.object.add(this.#sizer);
     this.#home.set(at.x, 0, at.y);
     this.#apply();
   }
@@ -45,6 +48,11 @@ export class ActorView {
 
   setShade(shade: Shade): void {
     setShade(this.#shade, shade);
+  }
+
+  /** Draw the model at a multiple of the size it was made at. */
+  setSize(size: number): void {
+    this.#sizer.scale.setScalar(size);
   }
 
   /** Turn to face a direction. Models are built facing south. */

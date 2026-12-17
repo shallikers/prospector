@@ -44,6 +44,7 @@ type Control =
 const percent = (value: number): string => `${Math.round(value * 100)}%`;
 
 /** A size in squares, as the panel shows it. */
+const times = (v: number): string => `${v.toFixed(2)} times`;
 const squares = (v: number): string => `${v.toFixed(2)} of a square`;
 
 /** The panel's sections and controls, in order. */
@@ -67,6 +68,9 @@ const SECTIONS: readonly (readonly [string, readonly Control[]])[] = [
     { type: 'slider', label: 'Rock grain', range: RANGES.wearGrain, step: 0.05, show: percent, get: (s) => s.wear.grain, set: (v) => ({ wear: { grain: v } }) },
     { type: 'slider', label: 'Stone damage', range: RANGES.wearDamage, step: 0.05, show: percent, get: (s) => s.wear.damage, set: (v) => ({ wear: { damage: v } }) },
     { type: 'slider', label: 'Rubble', range: RANGES.wearRubble, step: 0.05, show: percent, get: (s) => s.wear.rubble, set: (v) => ({ wear: { rubble: v } }) },
+  ]],
+  ['Models', [
+    { type: 'slider', label: 'Model size', range: RANGES.modelSize, step: 0.05, show: times, get: (s) => s.modelSize, set: (v) => ({ modelSize: v }) },
   ]],
   ['Pillars', [
     { type: 'slider', label: 'Waist', range: RANGES.pillarWaist, step: 0.01, show: squares, get: (s) => s.pillar.waist, set: (v) => ({ pillar: { waist: v } }) },
@@ -120,7 +124,11 @@ export class SettingsPanel {
     this.#root = root;
     this.#lab = lab;
     this.#presets = presets;
-    root.replaceChildren(heading('h2', 'Look lab'), note('Every change shows at once. Press ` (the key left of 1) to hide or show this panel. Press Escape to start the level again.'));
+    const gallery = document.createElement('a');
+    gallery.href = '#gallery';
+    gallery.textContent = 'Open the model gallery';
+    gallery.style.color = '#ffc21f';
+    root.replaceChildren(heading('h2', 'Look lab'), note('Every change shows at once. Press ` (the key left of 1) to hide or show this panel. Press Escape to start the level again.'), gallery);
     for (const [title, controls] of SECTIONS) {
       const section = element('section');
       section.append(heading('h3', title));

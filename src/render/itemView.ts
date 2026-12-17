@@ -14,6 +14,8 @@ const MOTION = lookLab.animation;
 export class ItemView {
   readonly object = new Group();
   readonly #model: Group;
+  /** Holds the model at the size the look lab sets. */
+  readonly #sizer = new Group();
   readonly #shade = makeShadeUniform();
   readonly #isGem: boolean;
   readonly #glint: Sprite | null;
@@ -28,13 +30,19 @@ export class ItemView {
     this.#isGem = kind === 'gem';
     this.#phase = (at.x * 0.37 + at.y * 0.61) % 1;
     shadeObject(this.#model, this.#shade);
-    this.object.add(this.#model);
+    this.#sizer.add(this.#model);
+    this.object.add(this.#sizer);
     this.object.position.set(at.x, 0, at.y);
     this.#glint = this.#isGem ? glintSprite() : null;
     if (this.#glint) this.object.add(this.#glint);
     this.#pool = this.#isGem ? colourPool(0xff2f6a) : null;
     if (this.#pool) this.object.add(this.#pool);
     if (this.#isGem) this.#model.position.y = MOTION.gemFloatHeight;
+  }
+
+  /** Draw the model at a multiple of the size it was made at. */
+  setSize(size: number): void {
+    this.#sizer.scale.setScalar(size);
   }
 
   /** Rest on a floor whose height varies. */

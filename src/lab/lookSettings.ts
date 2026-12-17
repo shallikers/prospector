@@ -19,6 +19,8 @@ export interface LookSettings {
    * broken the stone of a damaged built place is, and how much rubble has fallen from its walls.
    */
   readonly wear: { readonly dirt: number; readonly grain: number; readonly damage: number; readonly rubble: number };
+  /** How big creatures and items are drawn, as a multiple of the size they were made at. */
+  readonly modelSize: number;
   /** The natural pillar's shape: radii at the waist, foot and top, and how far it flares, in squares. */
   readonly pillar: { readonly waist: number; readonly foot: number; readonly top: number; readonly flare: number };
   readonly grid: { readonly gaps: boolean; readonly lineStrength: number; readonly reach: boolean; readonly target: boolean };
@@ -135,6 +137,7 @@ export function sanitiseLook(raw: unknown, fallback?: LookSettings): LookSetting
       damage: within(wear.damage, RANGES.wearDamage, base.wear.damage),
       rubble: within(wear.rubble, RANGES.wearRubble, base.wear.rubble),
     },
+    modelSize: within(o.modelSize, RANGES.modelSize, base.modelSize),
     pillar: {
       waist: within(pillar.waist, RANGES.pillarWaist, base.pillar.waist),
       foot: within(pillar.foot, RANGES.pillarFoot, base.pillar.foot),
