@@ -145,3 +145,42 @@ export function cutArtifactRoom(b: LevelBuilder, options: ArtifactRoomOptions): 
   }
   return { centre, door: place.door, scroll };
 }
+
+/**
+ * Where there is no rock left for a shrine, a lone obelisk on one square: at
+ * the far end of a dead end, where it blocks nobody's way. A scroll, if one is
+ * asked for, lies on the square before it. Returns null only if the level has
+ * no dead end and no quiet corner at all.
+ */
+export function placeLoneObelisk(b: LevelBuilder, scroll: string | undefined, awayFrom: readonly Point[], minimum: number): ArtifactRoom | null {
+  const taken = new Set([...b.features, ...b.monsters, ...b.items].map((p) => p.y * b.width + p.x));
+  const reachable = b.distances(b.start);
+  const blocked = new Set(b.features.filter((f) => f.blocks).map((f) => f.y * b.width + f.x));
+  const open = (x: number, y: number): boolean => b.interior(x, y) && isWalkable(b.ground(x, y)) && !blocked.has(y * b.width + x);
+  const neighbours = (p: Point): Point[] => {
+    const out: Point[] = [];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && open(p.x + dx, p.y + dy)) out.push({ x: p.x + dx, y: p.y + dy });
+    return out;
+  };
+  const candidates = b.walkable().filter((p) => {
+    const g = b.ground(p.x, p.y);
+    return (
+      (g === 'floor' || g === 'corridor') &&
+      reachable.has(p.y * b.width + p.x) &&
+      !taken.has(p.y * b.width + p.x) &&
+      awayFrom.every((a) => Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)) >= minimum)
+    );
+  });
+  // A dead end's last square has one way in; failing that, a corner with few ways round it.
+  for (const most of [1, 2, 3]) {
+    const ends = candidates.filter((p) => neighbours(p).length <= most);
+    while (ends.length > 0) {
+      const spot = ends.splice(b.random.int(0, ends.length - 1), 1)[0]!;
+      if (!b.feature('obelisk', spot.x, spot.y, true)) continue;
+      const before = neighbours(spot).find((n) => !taken.has(n.y * b.width + n.x) && b.ground(n.x, n.y) !== 'stairsUp' && b.ground(n.x, n.y) !== 'stairsDown') ?? null;
+      if (scroll && before) b.items.push({ id: scroll, x: before.x, y: before.y });
+      return { centre: spot, door: before ?? spot, scroll: scroll ? before : null };
+    }
+  }
+  return null;
+}

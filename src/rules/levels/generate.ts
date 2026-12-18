@@ -1,7 +1,7 @@
 import levelGen from '../../data/levelGen.json';
 import { SeededRandom } from '../../core/random';
 import { biomeFor } from '../biomes';
-import { cutArtifactRoom } from './artifactRoom';
+import { cutArtifactRoom, placeLoneObelisk } from './artifactRoom';
 import { LevelBuilder, type GeneratedLevel, type LevelId } from './level';
 import { populate } from './populate';
 
@@ -100,8 +100,8 @@ export function generateLevel(level: LevelId, dungeonSeed: number, variant?: str
 
 /**
  * The XYZZY boulder on its level, and the artifact room: a small walled shrine with an obelisk that teaches a
- * skill. One level's room holds the scroll of PLOVER, and one may hold a scroll of XYZZY. Other levels have a
- * room by chance. A level with no block of rock big enough has none; the scroll of PLOVER then lies loose.
+ * skill. One level's room holds the scroll of PLOVER, and one may hold a scroll of XYZZY. Every level has one
+ * (Steve's ruling). A level with no block of rock big enough gets a lone obelisk at the end of a dead end.
  */
 function placeLandmarks(builder: LevelBuilder, level: number, dungeon: DungeonContext): void {
   const marks = levelGen.landmarks;
@@ -112,27 +112,31 @@ function placeLandmarks(builder: LevelBuilder, level: number, dungeon: DungeonCo
       builder.notes.push('The XYZZY boulder stands on this level. Reading a scroll of XYZZY anywhere brings you back to it.');
     }
   }
-  if (marks.noArtifactRooms.includes(level)) return;
+  if ((marks.noArtifactRooms as readonly number[]).includes(level)) return;
   const scroll = level === dungeon.landmarks.ploverScroll ? 'plover-scroll' : level === dungeon.landmarks.xyzzyScroll ? 'xyzzy-scroll' : undefined;
   if (!scroll && !builder.random.chance(marks.artifactRoomChance)) return;
   const large = builder.random.chance(marks.largeRoomChance);
   const room = cutArtifactRoom(builder, { large, scroll });
+  // No rock left for a shrine: a lone obelisk at the end of a dead end instead, so every level has its artifact.
+  const lone = room ? null : placeLoneObelisk(builder, scroll, away, 4);
   if (room) {
     builder.notes.push(
       large
         ? 'An artifact room: an obelisk in a walled shrine, 5 by 5 inside, with a brazier at each corner. Reading the obelisk teaches a skill.'
         : 'An artifact room: an obelisk in a walled shrine, 3 by 3 inside. Reading the obelisk teaches a skill.',
     );
+  } else if (lone) {
+    builder.notes.push('An obelisk stands alone at the end of a dead end. Reading it teaches a skill.');
   }
   if (scroll === 'plover-scroll') {
-    // The way to the vault is never lost: with no room for the shrine, the scroll lies loose on the floor.
-    if (!room) {
+    // The way to the vault is never lost: with no obelisk at all, the scroll lies loose on the floor.
+    if (!room && !lone?.scroll) {
       const spot = builder.freeSquare(away, 4, ['floor', 'corridor']);
       if (spot) builder.items.push({ id: scroll, x: spot.x, y: spot.y });
     }
     builder.notes.push(
-      `A scroll of PLOVER lies ${room ? 'by the obelisk' : 'on the floor'}. It is always named, never unidentified. Reading it takes you to the treasure vault, which holds another scroll of PLOVER that brings you back to where you read this one.`,
+      `A scroll of PLOVER lies ${room || lone?.scroll ? 'by the obelisk' : 'on the floor'}. It is always named, never unidentified. Reading it takes you to the treasure vault, which holds another scroll of PLOVER that brings you back to where you read this one.`,
     );
   }
-  if (scroll === 'xyzzy-scroll' && room) builder.notes.push('A scroll of XYZZY lies by the obelisk. Reading it takes you back to the XYZZY boulder in the Old Mine.');
+  if (scroll === 'xyzzy-scroll' && (room || lone?.scroll)) builder.notes.push('A scroll of XYZZY lies by the obelisk. Reading it takes you back to the XYZZY boulder in the Old Mine.');
 }

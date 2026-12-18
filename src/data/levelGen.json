@@ -1,7 +1,7 @@
 {
   "about": "Tuning shared by every level generator: the landmarks, artifact rooms and the population. Each biome's own tuning is in src/data/levels/<biome id>.json, read only by its own generator. A pair is a least and a most.",
   "landmarks": {
-    "about": "Where the carved landmarks and artifact rooms go. The XYZZY boulder stands on one Old Mine level, chosen from the dungeon's seed. An artifact room is a small walled shrine with an obelisk in the middle; reading the obelisk teaches a skill. One artifact room on a level in ploverScrollLevels holds the scroll of PLOVER. It is always named, never unidentified. Reading it takes you to the treasure vault, which holds another scroll of PLOVER that takes you back to where you read the first. With xyzzyScrollChance, one artifact room on a level in xyzzyScrollLevels (never the boulder's level) holds a scroll of XYZZY, which takes you back to the boulder. Every other level has an artifact room with just the obelisk at artifactRoomChance: Steve's ruling is one on every level, so it is 1. What each artifact does is random, and never harmful, though not always useful. largeRoomChance: the share of artifact rooms that are 5 by 5 inside with a brazier at each corner, not the usual 3 by 3. noArtifactRooms: levels that never have one. A pair is a least and a most.",
+    "about": "Where the carved landmarks and artifact rooms go. The XYZZY boulder stands on one Old Mine level, chosen from the dungeon's seed. An artifact room is a small walled shrine with an obelisk in the middle; reading the obelisk teaches a skill. One artifact room on a level in ploverScrollLevels holds the scroll of PLOVER. It is always named, never unidentified. Reading it takes you to the treasure vault, which holds another scroll of PLOVER that takes you back to where you read the first. With xyzzyScrollChance, one artifact room on a level in xyzzyScrollLevels (never the boulder's level) holds a scroll of XYZZY, which takes you back to the boulder. Every other level has an artifact room with just the obelisk at artifactRoomChance: Steve's ruling is one on every level, so it is 1. What each artifact does is random, and never harmful, though not always useful. largeRoomChance: the share of artifact rooms that are 5 by 5 inside with a brazier at each corner, not the usual 3 by 3. noArtifactRooms: levels that never have one (none: every level has its artifact). Where no shrine fits, as in the Maze and the Temple, a lone obelisk stands at the end of a dead end. A pair is a least and a most.",
     "xyzzyLevels": [
       1,
       4
@@ -23,10 +23,7 @@
     "xyzzyScrollChance": 0.75,
     "artifactRoomChance": 1,
     "largeRoomChance": 0.25,
-    "noArtifactRooms": [
-      19,
-      20
-    ]
+    "noArtifactRooms": []
   },
   "population": {
     "about": "Monster groups and loose items on each level. groups grows from the first number on level 1 to the second on level 20. Groups never start within safeDistance steps of the stairs up.",
