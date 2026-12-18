@@ -1,10 +1,10 @@
 {
-  "about": "The Wild Deep, levels 6 to 9. Sizes are in squares. A pair given for width, height, bend and crystals grows from level 6 to level 9; any other pair is a least and a most. chambers is how many small natural chambers to make; chamberWidth and chamberHeight are their sizes; chamberGap is the least rock between two chambers, which sets how long the tunnels are. roughness is how much a chamber's edge waves in and out. bend is how strongly the tunnels wind: more each level down. bendScale is the size in squares of the bends. jitter makes them jink. hug keeps a tunnel from running along a chamber's edge. rim keeps tunnels off the level's outer edge. apart is what it costs a tunnel to pass with only one square of rock between it and other open ground, so the rock between ways stays thick. loops, forks and deadEnds are the extra tunnels: loops join chambers already joined another way, forks meet another tunnel part way, dead ends stop in the rock. deadEndLength is how far a dead end runs. A loop or fork that would run more than stretch times the straight gap is given up, so none goes the long way round. A tunnel longer than detourOver bends through a point pushed aside by up to detour times its length, so it swings in an arc. deadEndGemChance is the chance a gem lies at the end of each. gnomeRoom is the size of the square-cut gnome chamber by the stairs up; gnomeGalleries is how many straight dug galleries leave it; gnomeTurn is what a corner costs a gallery, so they run straight; gnomeSpurs are the straight dead-end workings off them. setPiece is the size of the variant's one big cave: the great cavern, the geode or the lake cavern. setPieceTakes is how many fewer small chambers there are when it is there. riverDeepWidth is the river's width in deep water; a tunnel that crosses it wades a ford, and fordCost puts tunnels off crossing too often. streamChance is the chance of a shallow stream on the other variants.",
-  "width": [54, 62],
-  "height": [24, 28],
-  "chambers": [10, 13],
-  "chamberWidth": [3, 6],
-  "chamberHeight": [3, 5],
+  "about": "The Wild Deep, levels 6 to 9. Sizes are in squares. A pair given for width, height, bend and crystals grows from level 6 to level 9; any other pair is a least and a most. chambers is how many natural caves to make; chamberWidth and chamberHeight are their sizes; chamberGap is the least rock between two caves, which sets how long the tunnels are. roughness is how much a cave's edge waves in and out. bend is how strongly the tunnels wind: more each level down. bendScale is the size in squares of the bends. jitter makes them jink. hug keeps a tunnel from running along a cave's edge. rim keeps tunnels off the level's outer edge. apart is what it costs a tunnel to pass with only one square of rock between it and other open ground, so the rock between ways stays thick. tunnelWidth sets how wide the tunnels are: one is the share of a tunnel that stays one square wide, three the share that opens to three, and the rest is two wide; scale is how many squares a stretch of one width runs. loops, forks and deadEnds are the extra tunnels: loops join caves already joined another way, forks meet another tunnel part way, dead ends stop in the rock. deadEndLength is how far a dead end runs. deadEndCaves is how many small dead-end caves to add, each of deadEndCave width and height, with at least gap squares of rock round it, reached by one tunnel of no more than reach squares. A loop or fork that would run more than stretch times the straight gap is given up, so none goes the long way round. A tunnel longer than detourOver bends through a point pushed aside by up to detour times its length, so it swings in an arc. deadEndGemChance is the chance a gem lies at the end of each dead end. gnomeRoom is the size of the square-cut gnome chamber by the stairs up; gnomeGalleries is how many straight dug galleries leave it; gnomeTurn is what a corner costs a gallery, so they run straight; gnomeSpurs are the straight dead-end workings off them. setPiece is the size of the variant's one big cave: the great cavern, the geode or the lake cavern. setPieceTakes is how many fewer caves there are when it is there. river is the river caverns' stream, flowing from the west edge to the east: it swings through swings points on the way, each high or low at random, and bend and bendScale make it wind between them; wideShare is the share of it two squares wide, in stretches of about widthScale squares; poolShare is the share that is deep pools, in stretches of about poolScale squares; deepAtEdge is how many squares from each edge it runs deep before it leaves the map. caves is how many places along it open into caves, a cave on each bank of caveWidth by caveHeight. A tunnel that crosses deep water wades a ford, and fordCost puts tunnels off crossing too often. reedChance is the chance of reeds on each shallow square. streamChance is the chance, on the other variants, of a stream that rises at a spring and drains into a sinkhole or the lake; streamLength is the least and most squares it runs; springPool is how many squares of deep water the spring and the sinkhole fill.",
+  "width": [66, 78],
+  "height": [30, 36],
+  "chambers": [15, 19],
+  "chamberWidth": [4, 8],
+  "chamberHeight": [4, 6],
   "chamberGap": 4,
   "roughness": 0.22,
   "bend": [4, 7],
@@ -12,30 +12,52 @@
   "jitter": 1,
   "hug": 3,
   "rim": 4,
-  "apart": 3,
+  "apart": 6,
+  "tunnelWidth": {
+    "one": 0.25,
+    "three": 0.2,
+    "scale": 5
+  },
   "stretch": 1.6,
   "detour": 0.35,
   "detourOver": 8,
-  "loops": [3, 4],
-  "forks": [2, 3],
-  "deadEnds": [3, 5],
-  "deadEndLength": [4, 8],
+  "loops": [4, 5],
+  "forks": [2, 4],
+  "deadEnds": [5, 8],
+  "deadEndLength": [5, 10],
+  "deadEndCave": {
+    "width": [3, 5],
+    "height": [3, 4],
+    "gap": 2,
+    "reach": 10
+  },
   "deadEndGemChance": 0.35,
-  "gnomeRoom": { "width": [3, 4], "height": [3, 3] },
+  "gnomeRoom": {
+    "width": [3, 4],
+    "height": [3, 3]
+  },
   "gnomeGalleries": [1, 2],
   "gnomeTurn": 8,
   "gnomeSpurs": [1, 2],
   "setPiece": {
-    "great cavern": { "width": 12, "height": 7 },
-    "crystal cave": { "width": 9, "height": 6 },
-    "island in a lake": { "width": 12, "height": 7 }
+    "great cavern": {
+      "width": 14,
+      "height": 9
+    },
+    "crystal cave": {
+      "width": 10,
+      "height": 7
+    },
+    "island in a lake": {
+      "width": 14,
+      "height": 9
+    }
   },
   "setPieceTakes": 2,
   "greatStalagmites": [6, 9],
-  "riverDeepWidth": 1,
   "fordCost": 6,
-  "reedChance": 0.15,
-  "streamChance": 0.7,
+  "reedChance": 0.12,
+  "streamChance": 0.75,
   "crystals": [2, 4],
   "crystalLight": 2,
   "stalagmites": [4, 7],
@@ -51,5 +73,21 @@
   "islandRadius": [1, 2],
   "islandGems": [2, 4],
   "bridgeChance": 0.5,
-  "gems": ["garnet", "amethyst", "topaz", "opal", "emerald", "sapphire"]
+  "gems": ["garnet", "amethyst", "topaz", "opal", "emerald", "sapphire"],
+  "river": {
+    "bend": 10,
+    "bendScale": 5,
+    "wideShare": 0.35,
+    "widthScale": 4,
+    "poolShare": 0.25,
+    "poolScale": 4,
+    "deepAtEdge": 3,
+    "caves": 3,
+    "caveWidth": [5, 8],
+    "caveHeight": [3, 4],
+    "swings": 2
+  },
+  "streamLength": [18, 45],
+  "springPool": [2, 4],
+  "deadEndCaves": [3, 5]
 }

@@ -1,0 +1,867 @@
+{
+  "about": "Colour palettes for the level prototypes, two suggested for each biome, A and B, each with its own character. Steve chooses between them in the level prototypes page. Each has the same surfaces as the look lab's palettes: floor and floorAlt colour built room floors (floorAlt is the scattered second tone); strip the kerb stones at the foot of room walls; corridor the gravel and dug floor; roomWall the masonry blocks; corridorWall the dug and natural rock; wallTop the tops of every wall; wallSide wells and chasm sides; door and trim doors, frames and fittings; lowerFloor the bottom of a chasm; grid the grid lines; letter the letters. water, if given, recolours the biome's water and lava: shore is the colour at the edge, colour out in the middle, hot the brightest streaks in lava.",
+  "palettes": {
+    "old-mine-a": {
+      "name": "Timber and Ochre",
+      "about": "Warm ochre earth and dark umber rock, with honey-coloured pit props.",
+      "floor": "#8a6a48",
+      "floorAlt": "#7d5f3f",
+      "corridor": "#74583b",
+      "strip": "#735738",
+      "roomWall": "#4e3826",
+      "corridorWall": "#3f2d1f",
+      "wallTop": "#b8925f",
+      "wallSide": "#4a3424",
+      "door": "#8a5a2c",
+      "trim": "#3a2a1c",
+      "lowerFloor": "#24190f",
+      "grid": "#1a120a",
+      "letter": "#ffd9a0",
+      "hud": {
+        "panel": "#150f0add",
+        "text": "#f0e4d2",
+        "dim": "#a8957c",
+        "accent": "#e8a040"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#c8b088",
+          "colour": "#6a7a6a"
+        },
+        "deep": {
+          "shore": "#6a7a68",
+          "colour": "#1e2a26"
+        }
+      }
+    },
+    "old-mine-b": {
+      "name": "Coal and Rust",
+      "about": "Sooty coal-black rock and grey-brown floors, with rusty iron and dark pit props.",
+      "floor": "#5e554c",
+      "floorAlt": "#554c44",
+      "corridor": "#4c443c",
+      "strip": "#50473e",
+      "roomWall": "#2a2520",
+      "corridorWall": "#221e1a",
+      "wallTop": "#8c6a4c",
+      "wallSide": "#2a2520",
+      "door": "#5a3c22",
+      "trim": "#6a3a1e",
+      "lowerFloor": "#141210",
+      "grid": "#0c0a08",
+      "letter": "#ffc890",
+      "hud": {
+        "panel": "#0e0c0add",
+        "text": "#ece4da",
+        "dim": "#9a8e80",
+        "accent": "#d8743a"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#a09080",
+          "colour": "#4a4a3a"
+        },
+        "deep": {
+          "shore": "#4a4a3a",
+          "colour": "#141410"
+        }
+      }
+    },
+    "mine-town-a": {
+      "name": "Lamplit Sandstone",
+      "about": "Honey sandstone glowing as if under lamps, with red-painted doors.",
+      "floor": "#a88c62",
+      "floorAlt": "#9a7e56",
+      "corridor": "#86704e",
+      "strip": "#8e7650",
+      "roomWall": "#6e5438",
+      "corridorWall": "#54422c",
+      "wallTop": "#dcc292",
+      "wallSide": "#6e5438",
+      "door": "#9a3e22",
+      "trim": "#5a4630",
+      "lowerFloor": "#2e2416",
+      "grid": "#22180c",
+      "letter": "#fff0c8",
+      "hud": {
+        "panel": "#1a1208dd",
+        "text": "#fbf0dc",
+        "dim": "#b8a47e",
+        "accent": "#ffb347"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#d8c8a0",
+          "colour": "#5a8a90"
+        },
+        "deep": {
+          "shore": "#5a8a90",
+          "colour": "#173840"
+        }
+      }
+    },
+    "mine-town-b": {
+      "name": "Brick and Soot",
+      "about": "Terracotta tiles and red brick, darkened by lamp soot, with green doors.",
+      "floor": "#96604a",
+      "floorAlt": "#8a5644",
+      "corridor": "#6a5246",
+      "strip": "#6e5044",
+      "roomWall": "#7e3e2e",
+      "corridorWall": "#3e322c",
+      "wallTop": "#be8a70",
+      "wallSide": "#4e2a22",
+      "door": "#3e5e3a",
+      "trim": "#2e2a28",
+      "lowerFloor": "#24160f",
+      "grid": "#180e0a",
+      "letter": "#ffd0b0",
+      "hud": {
+        "panel": "#160e0cdd",
+        "text": "#f6e6dc",
+        "dim": "#b09484",
+        "accent": "#ff8a50"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#c8a890",
+          "colour": "#4a6a70"
+        },
+        "deep": {
+          "shore": "#4a6a70",
+          "colour": "#142a30"
+        }
+      }
+    },
+    "wild-deep-a": {
+      "name": "Mossy Hollow",
+      "about": "Damp green-grey stone with bright moss along every top. Green, still pools.",
+      "floor": "#5e6e52",
+      "floorAlt": "#56664a",
+      "corridor": "#4c5a44",
+      "strip": "#506046",
+      "roomWall": "#34442e",
+      "corridorWall": "#2c3a2a",
+      "wallTop": "#86a85c",
+      "wallSide": "#34442e",
+      "door": "#5c4630",
+      "trim": "#3a4434",
+      "lowerFloor": "#1e2a1c",
+      "grid": "#121a10",
+      "letter": "#d8ffc0",
+      "hud": {
+        "panel": "#0e140cdd",
+        "text": "#e2eed8",
+        "dim": "#90a280",
+        "accent": "#8ee07a"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#b0dcb8",
+          "colour": "#3a7a68"
+        },
+        "deep": {
+          "shore": "#3a8070",
+          "colour": "#0c3434"
+        }
+      }
+    },
+    "wild-deep-b": {
+      "name": "Crystal Grotto",
+      "about": "Cool blue-violet rock, with pale crystal glinting along the tops. Clear blue pools.",
+      "floor": "#5a6880",
+      "floorAlt": "#526078",
+      "corridor": "#48546a",
+      "strip": "#4c5870",
+      "roomWall": "#2e3852",
+      "corridorWall": "#262e46",
+      "wallTop": "#9ad4ec",
+      "wallSide": "#2e3852",
+      "door": "#4a3a5a",
+      "trim": "#3a4260",
+      "lowerFloor": "#181c30",
+      "grid": "#0e1020",
+      "letter": "#c8f4ff",
+      "hud": {
+        "panel": "#0c1020dd",
+        "text": "#e0ecff",
+        "dim": "#8c9ab8",
+        "accent": "#6ae0ff"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#b8f4ff",
+          "colour": "#3a9ac8"
+        },
+        "deep": {
+          "shore": "#4ab0e0",
+          "colour": "#0e2a5c"
+        }
+      }
+    },
+    "river-argand-a": {
+      "name": "Wet Slate",
+      "about": "Dark blue-grey slate, slick with spray. Cold, deep blue water.",
+      "floor": "#4e5a66",
+      "floorAlt": "#46525e",
+      "corridor": "#3e4852",
+      "strip": "#424c58",
+      "roomWall": "#283038",
+      "corridorWall": "#20272e",
+      "wallTop": "#7c8c9a",
+      "wallSide": "#283038",
+      "door": "#4a3a2a",
+      "trim": "#2a3036",
+      "lowerFloor": "#10161c",
+      "grid": "#0a0e12",
+      "letter": "#c8e0f0",
+      "hud": {
+        "panel": "#0a0e12dd",
+        "text": "#e0e8f0",
+        "dim": "#8a98a6",
+        "accent": "#5ab8e8"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#9cd0e0",
+          "colour": "#2a6e90"
+        },
+        "deep": {
+          "shore": "#2a7098",
+          "colour": "#06183a"
+        }
+      }
+    },
+    "river-argand-b": {
+      "name": "Green Spray",
+      "about": "Blue-green river stone with pale lichen tops. The river runs jade green.",
+      "floor": "#4a6a64",
+      "floorAlt": "#43625c",
+      "corridor": "#3a524e",
+      "strip": "#3e5852",
+      "roomWall": "#22383a",
+      "corridorWall": "#1c2e30",
+      "wallTop": "#80b4a6",
+      "wallSide": "#22383a",
+      "door": "#5a4228",
+      "trim": "#2a3a38",
+      "lowerFloor": "#0e1c1c",
+      "grid": "#081212",
+      "letter": "#c0ffe8",
+      "hud": {
+        "panel": "#081210dd",
+        "text": "#dcf0ea",
+        "dim": "#86a49c",
+        "accent": "#4ae0b8"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#a8e8cc",
+          "colour": "#2a8a7c"
+        },
+        "deep": {
+          "shore": "#2a8a7c",
+          "colour": "#08302e"
+        }
+      }
+    },
+    "mushroom-forest-a": {
+      "name": "Violet Glow",
+      "about": "Purple stone with violet light glowing from the tops, like the caps above it.",
+      "floor": "#6a5480",
+      "floorAlt": "#604a76",
+      "corridor": "#544068",
+      "strip": "#56446a",
+      "roomWall": "#36284c",
+      "corridorWall": "#2c203e",
+      "wallTop": "#c48cec",
+      "wallSide": "#36284c",
+      "door": "#5a3a5a",
+      "trim": "#4a3a5e",
+      "lowerFloor": "#1c1228",
+      "grid": "#120a1c",
+      "letter": "#f0c8ff",
+      "hud": {
+        "panel": "#120a1cdd",
+        "text": "#f0e4ff",
+        "dim": "#a490c0",
+        "accent": "#e080ff"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#d8b0f0",
+          "colour": "#6a4aa8"
+        },
+        "deep": {
+          "shore": "#7a5ab8",
+          "colour": "#1e1040"
+        }
+      }
+    },
+    "mushroom-forest-b": {
+      "name": "Loam and Spore",
+      "about": "Dark loamy earth with pale yellow-green spore dust on the tops.",
+      "floor": "#5c5a3a",
+      "floorAlt": "#545236",
+      "corridor": "#484830",
+      "strip": "#4c4c32",
+      "roomWall": "#34301e",
+      "corridorWall": "#2a2818",
+      "wallTop": "#b4c070",
+      "wallSide": "#34301e",
+      "door": "#6a4a2a",
+      "trim": "#3e3a24",
+      "lowerFloor": "#1a180c",
+      "grid": "#100e06",
+      "letter": "#f0ffb0",
+      "hud": {
+        "panel": "#100e06dd",
+        "text": "#eef0d8",
+        "dim": "#a0a280",
+        "accent": "#c8e060"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#c8d0a0",
+          "colour": "#5a6a3a"
+        },
+        "deep": {
+          "shore": "#5a6a3a",
+          "colour": "#1a2010"
+        }
+      }
+    },
+    "defences-a": {
+      "name": "Castle Ashlar",
+      "about": "Pale grey dressed stone, oak doors with iron straps, and heraldic red.",
+      "floor": "#aeaca6",
+      "floorAlt": "#a09e98",
+      "corridor": "#8a8882",
+      "strip": "#c0beb6",
+      "roomWall": "#8a8882",
+      "corridorWall": "#66645e",
+      "wallTop": "#e4e2da",
+      "wallSide": "#6a6862",
+      "door": "#6a4426",
+      "trim": "#26262a",
+      "lowerFloor": "#2a2a2c",
+      "grid": "#3a3a38",
+      "letter": "#ffe0d8",
+      "hud": {
+        "panel": "#121214dd",
+        "text": "#f0f0ee",
+        "dim": "#a0a0a0",
+        "accent": "#d83a3a"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#b8c8cc",
+          "colour": "#4a6a78"
+        },
+        "deep": {
+          "shore": "#4a6a78",
+          "colour": "#121e28"
+        }
+      }
+    },
+    "defences-b": {
+      "name": "Gatehouse Granite",
+      "about": "Dark blue-grey granite and black iron: a grim gatehouse, with royal blue.",
+      "floor": "#43474f",
+      "floorAlt": "#3b3f47",
+      "corridor": "#34373e",
+      "strip": "#565a63",
+      "roomWall": "#2a2d34",
+      "corridorWall": "#202227",
+      "wallTop": "#6c727c",
+      "wallSide": "#2a2d34",
+      "door": "#4a3020",
+      "trim": "#141418",
+      "lowerFloor": "#0c0e10",
+      "grid": "#08090b",
+      "letter": "#d8e4ff",
+      "hud": {
+        "panel": "#0c0e12dd",
+        "text": "#e8ecf2",
+        "dim": "#9098a4",
+        "accent": "#5a8ae8"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#a0b4c8",
+          "colour": "#3a5a78"
+        },
+        "deep": {
+          "shore": "#3a5a78",
+          "colour": "#0c1626"
+        }
+      }
+    },
+    "twisting-caves-a": {
+      "name": "Pale Limestone",
+      "about": "Cream-grey limestone with clear layers and soft buff tops.",
+      "floor": "#a8a28e",
+      "floorAlt": "#9e9884",
+      "corridor": "#8c8674",
+      "strip": "#928c7a",
+      "roomWall": "#6e685a",
+      "corridorWall": "#605a4c",
+      "wallTop": "#dad3ba",
+      "wallSide": "#6e685a",
+      "door": "#6a5038",
+      "trim": "#58524a",
+      "lowerFloor": "#2e2a22",
+      "grid": "#1e1a14",
+      "letter": "#fff4d0",
+      "hud": {
+        "panel": "#14120edd",
+        "text": "#f6f2e6",
+        "dim": "#aca692",
+        "accent": "#e0c070"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#d0e0d0",
+          "colour": "#5a9a9a"
+        },
+        "deep": {
+          "shore": "#5a9a9a",
+          "colour": "#163a3e"
+        }
+      }
+    },
+    "twisting-caves-b": {
+      "name": "Red Sandstone",
+      "about": "Desert-red sandstone in bands of rust and orange.",
+      "floor": "#a86a4a",
+      "floorAlt": "#9c6044",
+      "corridor": "#8a553d",
+      "strip": "#925a40",
+      "roomWall": "#6e3a28",
+      "corridorWall": "#5c3022",
+      "wallTop": "#d89a70",
+      "wallSide": "#6e3a28",
+      "door": "#4a3020",
+      "trim": "#4a2a1e",
+      "lowerFloor": "#2a140c",
+      "grid": "#1a0c06",
+      "letter": "#ffd8b0",
+      "hud": {
+        "panel": "#160c08dd",
+        "text": "#fae8dc",
+        "dim": "#b89480",
+        "accent": "#ff9a50"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#d8b090",
+          "colour": "#4a8a8a"
+        },
+        "deep": {
+          "shore": "#4a8a8a",
+          "colour": "#123034"
+        }
+      }
+    },
+    "darkness-a": {
+      "name": "Pitch",
+      "about": "Near-black stone with barely a grey edge: the lantern is all you have.",
+      "floor": "#2a2a2e",
+      "floorAlt": "#252529",
+      "corridor": "#202024",
+      "strip": "#242428",
+      "roomWall": "#141416",
+      "corridorWall": "#101012",
+      "wallTop": "#3a3a40",
+      "wallSide": "#141416",
+      "door": "#2a2018",
+      "trim": "#18181a",
+      "lowerFloor": "#050506",
+      "grid": "#000000",
+      "letter": "#c0c0d8",
+      "hud": {
+        "panel": "#060608ee",
+        "text": "#d8d8e0",
+        "dim": "#7a7a88",
+        "accent": "#9a9ab8"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#3a4048",
+          "colour": "#141a20"
+        },
+        "deep": {
+          "shore": "#20262e",
+          "colour": "#040608"
+        }
+      }
+    },
+    "darkness-b": {
+      "name": "Ink and Bruise",
+      "about": "Black with a faint violet bruise in it, and tops like old bone in the dark.",
+      "floor": "#2a2232",
+      "floorAlt": "#251e2e",
+      "corridor": "#1e1828",
+      "strip": "#221c2c",
+      "roomWall": "#140f1c",
+      "corridorWall": "#100c16",
+      "wallTop": "#4a4050",
+      "wallSide": "#140f1c",
+      "door": "#2a1a1a",
+      "trim": "#1a1420",
+      "lowerFloor": "#060408",
+      "grid": "#000000",
+      "letter": "#d8c0e8",
+      "hud": {
+        "panel": "#08060cee",
+        "text": "#e4dcec",
+        "dim": "#84789a",
+        "accent": "#a070e0"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#3a3048",
+          "colour": "#181024"
+        },
+        "deep": {
+          "shore": "#241a34",
+          "colour": "#06040a"
+        }
+      }
+    },
+    "fire-deep-a": {
+      "name": "Basalt and Ember",
+      "about": "Black basalt with red-hot tops and orange lava. Scorched and smoking.",
+      "floor": "#3c3532",
+      "floorAlt": "#35302e",
+      "corridor": "#2e2826",
+      "strip": "#342c2a",
+      "roomWall": "#201a19",
+      "corridorWall": "#1a1414",
+      "wallTop": "#9a3c22",
+      "wallSide": "#201a19",
+      "door": "#3a1a10",
+      "trim": "#120c0a",
+      "lowerFloor": "#5a1406",
+      "grid": "#2a0804",
+      "letter": "#ffb080",
+      "hud": {
+        "panel": "#120806ee",
+        "text": "#fae4d8",
+        "dim": "#b08a7c",
+        "accent": "#ff5a20"
+      },
+      "water": {
+        "lava": {
+          "shore": "#2a0a04",
+          "colour": "#ff4a10",
+          "hot": "#ffe070"
+        }
+      }
+    },
+    "fire-deep-b": {
+      "name": "Obsidian and Sulphur",
+      "about": "Glassy purple-black obsidian with sulphur-yellow crust and golden lava.",
+      "floor": "#302c36",
+      "floorAlt": "#2a2630",
+      "corridor": "#24202a",
+      "strip": "#28242e",
+      "roomWall": "#17131d",
+      "corridorWall": "#120e16",
+      "wallTop": "#b8962c",
+      "wallSide": "#17131d",
+      "door": "#3a2a14",
+      "trim": "#0e0a10",
+      "lowerFloor": "#4a2a06",
+      "grid": "#1a1004",
+      "letter": "#ffe890",
+      "hud": {
+        "panel": "#0e0a10ee",
+        "text": "#f8f2e0",
+        "dim": "#a89c80",
+        "accent": "#ffc030"
+      },
+      "water": {
+        "lava": {
+          "shore": "#1a0c14",
+          "colour": "#ff8a1a",
+          "hot": "#fff0a0"
+        }
+      }
+    },
+    "maze-a": {
+      "name": "Tomb Sandstone",
+      "about": "Ancient golden sandstone of a sealed tomb, with turquoise inlay.",
+      "floor": "#bc9c6a",
+      "floorAlt": "#ae8e5e",
+      "corridor": "#9e8056",
+      "strip": "#a2865a",
+      "roomWall": "#8a6c44",
+      "corridorWall": "#6e5636",
+      "wallTop": "#e4ca92",
+      "wallSide": "#8a6c44",
+      "door": "#5a3a1e",
+      "trim": "#2f8a84",
+      "lowerFloor": "#2e2214",
+      "grid": "#3a2a14",
+      "letter": "#b0fff4",
+      "hud": {
+        "panel": "#14100add",
+        "text": "#faf0da",
+        "dim": "#b8a07a",
+        "accent": "#40d0c8"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#a8e0d0",
+          "colour": "#3a9a90"
+        },
+        "deep": {
+          "shore": "#3a9a90",
+          "colour": "#0e3634"
+        }
+      }
+    },
+    "maze-b": {
+      "name": "Verdigris Bronze",
+      "about": "Green-blue patina over old bronze: verdigris walls on dark bronze floors.",
+      "floor": "#7a5e3a",
+      "floorAlt": "#6e5432",
+      "corridor": "#5e4a30",
+      "strip": "#6a5034",
+      "roomWall": "#3e7a6a",
+      "corridorWall": "#2e5e52",
+      "wallTop": "#8ccab2",
+      "wallSide": "#3e7a6a",
+      "door": "#6a4a24",
+      "trim": "#c08a30",
+      "lowerFloor": "#1e1a10",
+      "grid": "#120e06",
+      "letter": "#b8ffe0",
+      "hud": {
+        "panel": "#0a1210dd",
+        "text": "#e6f4ee",
+        "dim": "#8aa89c",
+        "accent": "#5ae0b8"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#a8e8d0",
+          "colour": "#3a8a7a"
+        },
+        "deep": {
+          "shore": "#3a8a7a",
+          "colour": "#0c302a"
+        }
+      }
+    },
+    "temple-a": {
+      "name": "Gilded Hall",
+      "about": "Gold floors, cream walls and gold everywhere else. Crimson doors. Nothing held back.",
+      "floor": "#d0a232",
+      "floorAlt": "#e4c45a",
+      "corridor": "#a27c2a",
+      "strip": "#e8be4a",
+      "roomWall": "#ece0c2",
+      "corridorWall": "#cdbd92",
+      "wallTop": "#f0bc34",
+      "wallSide": "#c8a040",
+      "door": "#8a1a1a",
+      "trim": "#ffcc30",
+      "lowerFloor": "#4a3410",
+      "grid": "#6a4a0a",
+      "letter": "#fff0a0",
+      "hud": {
+        "panel": "#1a1206ee",
+        "text": "#fff4d8",
+        "dim": "#d0b070",
+        "accent": "#ffcc20"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#fff0b0",
+          "colour": "#c8a040"
+        },
+        "deep": {
+          "shore": "#e8c050",
+          "colour": "#5a4010"
+        },
+        "lava": {
+          "shore": "#6a3a08",
+          "colour": "#ffb020",
+          "hot": "#fff4a0"
+        }
+      }
+    },
+    "temple-b": {
+      "name": "Gold and Marble",
+      "about": "White marble floors set with gold, and solid gold walls. Royal purple doors.",
+      "floor": "#ece6d8",
+      "floorAlt": "#d8b040",
+      "corridor": "#b89a3a",
+      "strip": "#ffd448",
+      "roomWall": "#cc9c2a",
+      "corridorWall": "#a87c20",
+      "wallTop": "#fff0a8",
+      "wallSide": "#b88a20",
+      "door": "#5a1a5a",
+      "trim": "#fff0c0",
+      "lowerFloor": "#3a2a10",
+      "grid": "#8a7a5a",
+      "letter": "#fff0c0",
+      "hud": {
+        "panel": "#160e04ee",
+        "text": "#fff8e8",
+        "dim": "#d4bc8a",
+        "accent": "#ffd040"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#ffffff",
+          "colour": "#8ad0e8"
+        },
+        "deep": {
+          "shore": "#a0e0f0",
+          "colour": "#1a4a6a"
+        },
+        "lava": {
+          "shore": "#6a3a08",
+          "colour": "#ffb020",
+          "hot": "#fff4a0"
+        }
+      }
+    },
+    "sanctuary-a": {
+      "name": "Morning Chalk",
+      "about": "Soft chalk-white stone with a cool blue shade, and clear pale water.",
+      "floor": "#c4c8c4",
+      "floorAlt": "#bcc0bc",
+      "corridor": "#aeb2ae",
+      "strip": "#b8bcb8",
+      "roomWall": "#9aa2a8",
+      "corridorWall": "#8a9298",
+      "wallTop": "#eef0ee",
+      "wallSide": "#9aa2a8",
+      "door": "#8a7a62",
+      "trim": "#a8aca8",
+      "lowerFloor": "#6a7076",
+      "grid": "#7a8086",
+      "letter": "#3a5a80",
+      "hud": {
+        "panel": "#1a1e22dd",
+        "text": "#f4f6f8",
+        "dim": "#a8b0b8",
+        "accent": "#7ab0d8"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#e8f8ff",
+          "colour": "#8ac8e8"
+        },
+        "deep": {
+          "shore": "#8ac8e8",
+          "colour": "#3a7aa8"
+        }
+      }
+    },
+    "sanctuary-b": {
+      "name": "Rose Quartz",
+      "about": "Pale pink stone and warm ivory tops: soft, quiet and kind.",
+      "floor": "#d0c0bc",
+      "floorAlt": "#c8b6b2",
+      "corridor": "#b8a6a2",
+      "strip": "#c2b0ac",
+      "roomWall": "#a89090",
+      "corridorWall": "#988080",
+      "wallTop": "#f4e8e2",
+      "wallSide": "#a89090",
+      "door": "#8a6a5a",
+      "trim": "#b8a09a",
+      "lowerFloor": "#7a6a68",
+      "grid": "#8a7672",
+      "letter": "#803a50",
+      "hud": {
+        "panel": "#201618dd",
+        "text": "#fbf2f0",
+        "dim": "#b8a4a2",
+        "accent": "#e8a0b0"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#fff0f0",
+          "colour": "#c0a8c8"
+        },
+        "deep": {
+          "shore": "#c0a8c8",
+          "colour": "#5a4a78"
+        }
+      }
+    },
+    "vault-a": {
+      "name": "Steel Strongroom",
+      "about": "Dark gunmetal steel floors and walls, with gold kerbs, tops and trim.",
+      "floor": "#40464e",
+      "floorAlt": "#393f47",
+      "corridor": "#30353c",
+      "strip": "#b08a2a",
+      "roomWall": "#2c3036",
+      "corridorWall": "#23272b",
+      "wallTop": "#dcb442",
+      "wallSide": "#2c3036",
+      "door": "#5a5e66",
+      "trim": "#e0b840",
+      "lowerFloor": "#101214",
+      "grid": "#0a0c0e",
+      "letter": "#ffe080",
+      "hud": {
+        "panel": "#0a0c0eee",
+        "text": "#eef0f2",
+        "dim": "#9aa0a8",
+        "accent": "#ffd040"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#c8d8e0",
+          "colour": "#5a7a8a"
+        },
+        "deep": {
+          "shore": "#5a7a8a",
+          "colour": "#10202a"
+        }
+      }
+    },
+    "vault-b": {
+      "name": "Bullion",
+      "about": "Floors of stacked gold against black steel walls with gunmetal tops.",
+      "floor": "#bc922c",
+      "floorAlt": "#d4ac40",
+      "corridor": "#8a6c24",
+      "strip": "#2c2c30",
+      "roomWall": "#1e2024",
+      "corridorWall": "#18191c",
+      "wallTop": "#565c66",
+      "wallSide": "#1e2024",
+      "door": "#c8a030",
+      "trim": "#f0c848",
+      "lowerFloor": "#3a2a08",
+      "grid": "#4a3608",
+      "letter": "#fff0a0",
+      "hud": {
+        "panel": "#0c0a06ee",
+        "text": "#fff6e0",
+        "dim": "#c4ac7a",
+        "accent": "#ffd040"
+      },
+      "water": {
+        "shallow": {
+          "shore": "#fff0b0",
+          "colour": "#c8a040"
+        },
+        "deep": {
+          "shore": "#c8a040",
+          "colour": "#3a2a08"
+        }
+      }
+    }
+  }
+}

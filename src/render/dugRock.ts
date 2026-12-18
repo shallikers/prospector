@@ -103,14 +103,24 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
   // Above zero is open floor, below is rock. Exactly zero is nudged, so every crossing falls between two samples.
   const value = blurred.map((f) => (f - level === 0 ? 1e-6 : f - level));
 
+  // Each square's answers, worked out once: the samples ask about the same square many times over.
+  const keeps = new Uint8Array(map.width * map.height);
+  const builts = new Uint8Array(map.width * map.height);
+  for (const [cell, tile] of map.each()) {
+    const index = cell.y * map.width + cell.x;
+    keeps[index] = finish.isDugRock(cell) || (finish.isDugFloor(cell) && tile.kind !== 'door') ? 1 : 0;
+    builts[index] = tile.kind === 'wall' || tile.kind === 'door' || finish.isBuiltRock(cell) ? 1 : 0;
+  }
   const keep = (x: number, z: number): boolean => {
-    const cell = { x: Math.round(x), y: Math.round(z) };
-    return finish.isDugRock(cell) || (finish.isDugFloor(cell) && map.at(cell).kind !== 'door');
+    const cx = Math.round(x);
+    const cz = Math.round(z);
+    if (cx < 0 || cz < 0 || cx >= map.width || cz >= map.height) return false;
+    return keeps[cz * map.width + cx] === 1;
   };
   // Built walls and door frames are straight, so dug rock smooths out as it comes up to them and meets them flush.
   const isBuilt = (cell: Point): boolean => {
-    const kind = map.at(cell).kind;
-    return kind === 'wall' || kind === 'door' || finish.isBuiltRock(cell);
+    if (cell.x < 0 || cell.y < 0 || cell.x >= map.width || cell.y >= map.height) return false;
+    return builts[cell.y * map.width + cell.x] === 1;
   };
   const smoothNearBuilt = (x: number, z: number): number => {
     const cx = Math.round(x);
@@ -145,13 +155,25 @@ export function buildDug(map: TileMap, finish: FinishMap, shape: DugShape): DugM
     });
   };
   const roughAt = (x: number, z: number): number => shape.roughness * finish.amountAt(x, z) * smoothNearBuilt(x, z);
+  // Neighbouring triangles share their corners, so each corner's push is worked out once and kept.
+  const pushes = new Map<string, readonly [number, number, number, number]>();
   const pushed = (x: number, y: number, z: number, out: number[]): void => {
-    const amount = roughAt(x, z);
-    const [px, py, pz] = rockPush(x, y, z, shape.noiseScale);
     // Along the top every corner keeps one height and is not pushed at all, so the top's outline is smooth and the top, the walls and the caps share one edge.
-    if (y >= top) out.push(x, topHeight, z);
+    if (y >= top) {
+      out.push(x, topHeight, z);
+      return;
+    }
+    const key = `${Math.round(x * 4096)},${Math.round(y * 4096)},${Math.round(z * 4096)}`;
+    let push = pushes.get(key);
+    if (!push) {
+      const amount = roughAt(x, z);
+      const [nx, ny, nz] = amount === 0 ? [0, 0, 0] : rockPush(x, y, z, shape.noiseScale);
+      push = [nx, ny, nz, amount];
+      pushes.set(key, push);
+    }
+    const [px, py, pz, amount] = push;
     // The feet keep their depth, so a wall never lifts off the floor; they are still pushed sideways.
-    else if (y <= bottom) out.push(x + px * amount, y, z + pz * amount);
+    if (y <= bottom) out.push(x + px * amount, y, z + pz * amount);
     else out.push(x + px * amount, y + py * amount, z + pz * amount);
   };
 
@@ -408,7 +430,7 @@ export function isDugGround(finish: FinishMap, map: TileMap, point: Point): bool
 }
 
 /** A Gaussian blur, across then down. `sigma` is in samples. */
-function blur(source: Float32Array, width: number, height: number, sigma: number): Float32Array {
+export function blur(source: Float32Array, width: number, height: number, sigma: number): Float32Array {
   const reach = Math.max(1, Math.ceil(sigma * 3));
   const weights: number[] = [];
   let total = 0;

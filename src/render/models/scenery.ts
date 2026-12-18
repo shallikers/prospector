@@ -908,19 +908,37 @@ export function mooringPostModel(palette: Palette = DEFAULT_PALETTE): Group {
 
 /** A giant mushroom, 1.2 tall: a pale stem, a wide red-purple cap with cream spots. */
 export function giantMushroomModel(): Group {
+  return giantMushroom({ height: 1, cap: 1, capColour: 0x9a3a5a, gillColour: 0x5a2a3a });
+}
+
+/** A tall, thin giant mushroom with a narrow tawny cap, for the Mushroom Forest's hedges. */
+export function tallMushroomModel(): Group {
+  return giantMushroom({ height: 1.45, cap: 0.75, capColour: 0xb0652a, gillColour: 0x5e3416 });
+}
+
+/** A squat, fat giant mushroom with a wide violet cap, for the Mushroom Forest's hedges. */
+export function squatMushroomModel(): Group {
+  return giantMushroom({ height: 0.7, cap: 1.3, capColour: 0x6a3a8a, gillColour: 0x3a2050 });
+}
+
+/**
+ * A giant mushroom: a pale stem, a ring, gills and a spotted cap. `height` and `cap` scale the stem's height and
+ * the cap's width from the plain one, about 1.2 tall and nearly a square across.
+ */
+function giantMushroom(shape: { height: number; cap: number; capColour: number; gillColour: number }): Group {
   const model = new Group();
-  const cap = 0x9a3a5a;
+  const { height: h, cap: c, capColour: cap, gillColour } = shape;
   const stem = 0xe0d4b8;
   model.add(
-    at(part(tube(0.12, 0.18, 0.9, 7), stem), 0, 0.45, 0),
-    at(part(tube(0.2, 0.22, 0.06, 7), shade(stem, 0.85)), 0, 0.6, 0),
+    at(part(tube(0.12 * Math.min(1, c), 0.18 * Math.min(1.1, c), 0.9 * h, 7), stem), 0, 0.45 * h, 0),
+    at(part(tube(0.2 * c, 0.22 * c, 0.06, 7), shade(stem, 0.85)), 0, 0.6 * h, 0),
     at(blob(0.18, shade(stem, 0.9), 1.4, 0.4, 1.4), 0, 0.03, 0),
-    at(part(tube(0.42, 0.44, 0.03, 10), 0x5a2a3a), 0, 0.9, 0),
-    at(part(tube(0.3, 0.48, 0.16, 10), cap), 0, 1.0, 0),
-    at(part(tube(0.04, 0.3, 0.14, 10), cap), 0, 1.15, 0),
+    at(part(tube(0.42 * c, 0.44 * c, 0.03, 10), gillColour), 0, 0.9 * h, 0),
+    at(part(tube(0.3 * c, 0.48 * c, 0.16, 10), cap), 0, 0.9 * h + 0.1, 0),
+    at(part(tube(0.04, 0.3 * c, 0.14, 10), cap), 0, 0.9 * h + 0.25, 0),
   );
-  for (const [x, y, z] of [[0.2, 1.12, 0.22], [-0.25, 1.1, 0.15], [0.05, 1.2, -0.12], [-0.1, 1.15, 0.27], [0.3, 1.08, -0.15], [-0.22, 1.1, -0.22]] as const) {
-    model.add(at(blob(0.045, 0xf0e6c8, 1, 0.5, 1), x, y, z));
+  for (const [x, y, z] of [[0.2, 0.22, 0.22], [-0.25, 0.2, 0.15], [0.05, 0.3, -0.12], [-0.1, 0.25, 0.27], [0.3, 0.18, -0.15], [-0.22, 0.2, -0.22]] as const) {
+    model.add(at(blob(0.045, 0xf0e6c8, 1, 0.5, 1), x * c, 0.9 * h + y, z * c));
   }
   return model;
 }

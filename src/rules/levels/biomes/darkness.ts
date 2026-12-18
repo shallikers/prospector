@@ -2,22 +2,25 @@ import TUNING from '../../../data/levels/darkness.json';
 import { SeededRandom } from '../../../core/random';
 import type { Point } from '../../grid';
 import type { BiomeGenerator } from '../generate';
-import { LevelBuilder, between, type Made, type Rect } from '../level';
-import { bore, deadEnd, linkPlan, passageShare, pocket, route, scatter, solid, worm } from './twistingCaves/network';
+import { LevelBuilder, between, type Rect } from '../level';
+import { blob, caveSystem, type CaveTuning } from './twistingCaves/caves';
+import { passageShare } from './twistingCaves/network';
 
 /**
- * The Darkness, level 16: the spiders' lair. Winding tunnels and small
- * chambers hung with webs, with no light but the lantern and the odd
- * glowing mushroom. Every tunnel has rock on both sides.
- * Webs lie on many squares: they can be walked through, but they are sticky.
- * Cocoons hold what the spiders caught, often loot.
+ * The Darkness, level 16: the spiders' lair. Built as the Twisting Caves
+ * are, with no rooms: big natural caves with stalagmite pillars, joined by
+ * winding tunnels one to three squares wide that loop and end blind. But
+ * here there is no light at all: not a lit square, not a glowing patch.
+ * Only the lantern shows the way.
  *
- * Near the middle lies the great spider's lair, the one larger chamber, thick with web,
- * egg sacs, cocoons with gems in them, and bones. The monsters themselves,
- * the great spider among them, are placed by the population step.
+ * Webs lie on many squares: they can be walked through, but they are
+ * sticky. Cocoons hold what the spiders caught, often loot. Near the middle
+ * lies the great spider's lair, the one bigger cave, thick with web, egg
+ * sacs, cocoons with gems in them, and bones. The monsters themselves, the
+ * great spider among them, are placed by the population step.
  *
- * Variants, all round the lair: web caves, winding natural tunnels and
- * small chambers; tunnel warren, old dug galleries and square-cut chambers;
+ * Variants, all round the lair: web caves, big caves and winding tunnels;
+ * tunnel warren, more and smaller caves in a tangle of narrower tunnels;
  * great chasm lair, the lair beside a chasm crossed by narrow bridges of
  * web-covered rock.
  */
@@ -46,19 +49,17 @@ function buildLevel(variant: string, seed: number): LevelBuilder {
   const sizer = new SeededRandom(seed ^ 0x5bd1e995);
   const b = new LevelBuilder(between(sizer, TUNING.width), between(sizer, TUNING.height), seed);
   const l = TUNING.lair;
-  const t = TUNING.tunnels;
   const chasm = variant === 'great chasm lair';
-  const dug = variant === 'tunnel warren';
-  const made: Made = dug ? 'dug' : 'natural';
+  const warren = variant === 'tunnel warren';
 
   // The lair near the middle; beside the chasm, it moves over to leave the chasm room.
   const lw = between(b.random, l.width);
   const lh = between(b.random, l.height);
   const side = b.random.chance(0.5) ? 1 : -1;
-  const cx = Math.floor(b.width / 2) + b.random.int(-3, 3) - (chasm ? side * Math.floor(lw / 2 + 3) : 0);
+  const cx = Math.floor(b.width / 2) + b.random.int(-4, 4) - (chasm ? side * Math.floor(lw / 2 + 4) : 0);
   const cy = Math.floor(b.height / 2) + b.random.int(-2, 2);
   const lairRect = { x: cx - Math.floor(lw / 2), y: cy - Math.floor(lh / 2), width: lw, height: lh };
-  const lairSquares = dug ? squareChamber(b, lairRect) : pocket(b, lairRect, 'natural', 0.25);
+  const lairSquares = blob(b, lairRect, 'natural');
   const places: Point[][] = [lairSquares];
 
   let note = '';
@@ -68,61 +69,9 @@ function buildLevel(variant: string, seed: number): LevelBuilder {
     note = `A chasm runs down the level beside it, crossed by ${bridges.length} narrow bridge${bridges.length === 1 ? '' : 's'} of web-covered rock.`;
   }
 
-  // Small chambers round it.
-  const c = TUNING.chambers;
-  let chambers = 0;
-  const wanted = between(b.random, c.count);
-  for (let tries = 0; chambers < wanted && tries < 300; tries++) {
-    const p = { x: b.random.int(4, b.width - 5), y: b.random.int(4, b.height - 5) };
-    const w = between(b.random, c.width);
-    const h = between(b.random, c.height);
-    const rect = { x: p.x - Math.floor(w / 2), y: p.y - Math.floor(h / 2), width: w, height: h };
-    if (!solid(b, rect, c.gap)) continue;
-    places.push(dug ? squareChamber(b, rect) : pocket(b, rect, 'natural'));
-    chambers++;
-  }
-
-  let loops: number;
-  let deadEnds: number;
-  if (dug) {
-    [loops, deadEnds] = galleries(b, places);
-    // Old side drifts wander off the galleries until the warren is full enough.
-    const more = bore(b, places, {
-      made: () => 'dug',
-      spacing: t.spacing,
-      turn: t.turn / 2,
-      wormLength: t.wormLength,
-      joinChance: t.joinChance,
-      forkShare: 1,
-      worms: t.worms,
-      openShare: TUNING.warren.openShare,
-    });
-    loops += more.loops;
-    deadEnds += more.deadEnds;
-  } else {
-    // The first ways out of the lair, spread round it, then the rest of the tunnels.
-    const ways = between(b.random, l.ways);
-    const ring = lairSquares.flatMap((p) => [p, ...NEIGHBOURS.map((n) => ({ x: p.x + n.x, y: p.y + n.y }))]);
-    for (let n = 0; n < ways; n++) {
-      const angle = ((n + b.random.next() * 0.6) / ways) * Math.PI * 2;
-      const toward = { x: cx + Math.cos(angle) * lw, y: cy + Math.sin(angle) * lh };
-      const edge = lairSquares.filter((p) => SIDES.some((s) => b.ground(p.x + s.x, p.y + s.y) === 'rock'));
-      const start = edge.reduce((best, p) => (Math.hypot(p.x - toward.x, p.y - toward.y) < Math.hypot(best.x - toward.x, best.y - toward.y) ? p : best), edge[0] ?? { x: cx, y: cy });
-      worm(b, start, angle, ring, { made, spacing: t.spacing, margin: 3, turn: t.turn, length: between(b.random, t.wormLength), joinChance: t.joinChance });
-    }
-    ({ loops, deadEnds } = bore(b, places, {
-      made: () => made,
-      spacing: t.spacing,
-      turn: t.turn,
-      wormLength: t.wormLength,
-      joinChance: t.joinChance,
-      forkShare: t.forkShare,
-      worms: t.worms,
-      openShare: t.openShare,
-    }));
-  }
-
-  b.connect({ wander: 0.3, dropBelow: 6, made });
+  const tuning: CaveTuning = { ...TUNING.caves, ...(warren ? TUNING.warren : {}) };
+  const net = caveSystem(b, tuning, 'natural', places);
+  b.connect({ wander: 0.3, dropBelow: 6, made: 'natural' });
   // A join across the chasm is a narrow spine of rock hung with web, never a built bridge.
   for (const p of b.walkable()) if (b.ground(p.x, p.y) === 'bridge') b.set(p.x, p.y, 'web', 'natural');
   b.placeStairs();
@@ -132,56 +81,17 @@ function buildLevel(variant: string, seed: number): LevelBuilder {
   hangWebs(b, lairSet);
   dressLair(b, lairSquares);
   dressCaves(b, lairSet);
-  const glows = mushrooms(b, lairSet);
-  const kind = dug ? `A warren of old dug galleries and ${chambers} small square-cut chambers surrounds it.` : `Winding tunnels and ${chambers} small chambers, all hung with web, surround it.`;
+  // Totally dark: no square is lit.
+  for (let y = 0; y < b.height; y++) for (let x = 0; x < b.width; x++) if (b.at(x, y).lit) b.light(x, y, false);
+  const caves = net.caves.length - places.length;
+  const kind = warren
+    ? `A tangle of narrow tunnels joins ${caves} smaller caves round it.`
+    : `Winding tunnels join ${caves} big caves round it, with ${net.pillars.length} stalagmite pillars standing in them, all hung with web.`;
   b.notes.push(
-    `The Darkness, ${variant}: the great spider's lair, about ${lw} by ${lh} squares, thick with web, egg sacs and cocoons. ${kind} ${note}`.trim(),
-    `About ${Math.round(share * 100)}% of the ground is tunnel. ${loops} loop${loops === 1 ? '' : 's'} and ${deadEnds} dead end${deadEnds === 1 ? '' : 's'}. No light but the lantern, and ${glows} glowing mushroom patch${glows === 1 ? '' : 'es'}.`,
+    `The Darkness, ${variant}: no rooms, only caves. The great spider's lair, about ${lw} by ${lh} squares, lies near the middle, thick with web, egg sacs and cocoons. ${kind} ${note}`.trim(),
+    `About ${Math.round(share * 100)}% of the ground is tunnel. ${net.loops} loop${net.loops === 1 ? '' : 's'} and ${net.deadEnds} blind tunnel${net.deadEnds === 1 ? '' : 's'}. Totally dark: no square is lit and nothing glows. Only the lantern shows the way.`,
   );
   return b;
-}
-
-/** A square-cut chamber of dug floor. Returns its squares. */
-function squareChamber(b: LevelBuilder, rect: Rect): Point[] {
-  const squares: Point[] = [];
-  for (let y = rect.y; y < rect.y + rect.height; y++) {
-    for (let x = rect.x; x < rect.x + rect.width; x++) {
-      b.set(x, y, 'floor', 'dug', false);
-      squares.push({ x, y });
-    }
-  }
-  return squares;
-}
-
-/**
- * The tunnel warren: straight dug galleries with square bends between the
- * chambers and a few bare junctions, a tree with loops, and blind drifts.
- * Returns the loops and dead ends.
- */
-function galleries(b: LevelBuilder, places: Point[][]): [number, number] {
-  const w = TUNING.warren;
-  const t = TUNING.tunnels;
-  for (const p of scatter(b, { x: 4, y: 4, width: b.width - 8, height: b.height - 8 }, between(b.random, w.junctions), 6, places.map((q) => q[Math.floor(q.length / 2)] ?? { x: 0, y: 0 }))) {
-    if (!solid(b, { x: p.x, y: p.y, width: 1, height: 1 }, t.spacing)) continue;
-    b.set(p.x, p.y, 'corridor', 'dug');
-    places.push([p]);
-  }
-  const centres = places.map((q) => ({ x: Math.round(q.reduce((sum, p) => sum + p.x, 0) / q.length), y: Math.round(q.reduce((sum, p) => sum + p.y, 0) / q.length) }));
-  const wantedLoops = between(b.random, w.loops);
-  const links = linkPlan(b, centres, w.reach, wantedLoops);
-  const tree = new Set(links.slice(0, places.length - 1));
-  const options = { made: 'dug' as const, turnCost: w.turnCost, jitter: 0.3, spacing: t.spacing, crowdCost: 40, margin: 2 };
-  let loops = 0;
-  for (const link of links) {
-    const from = places[link[0]];
-    const to = places[link[1]];
-    if (!from || !to) continue;
-    const done = route(b, from, to, { ...options, crowdCost: Infinity }) ?? (tree.has(link) ? route(b, from, to, options) : null);
-    if (done && !tree.has(link)) loops++;
-  }
-  let deadEnds = 0;
-  for (let n = between(b.random, w.drifts); n > 0; n--) if (deadEnd(b, b.random.pick(places), between(b.random, w.driftLength), options)) deadEnds++;
-  return [loops, deadEnds];
 }
 
 /**
@@ -315,21 +225,4 @@ function dressCaves(b: LevelBuilder, lair: ReadonlySet<number>): void {
     b.feature('web-corner', p.x, p.y, false, turns[`${across},${upDown}`] ?? 0);
     corners--;
   }
-}
-
-/** A few glowing mushroom patches, each lighting a little pool round it, never in the lair. */
-function mushrooms(b: LevelBuilder, lair: ReadonlySet<number>): number {
-  let placed = 0;
-  const spots = b.random.shuffle(b.walkable().filter((p) => !lair.has(p.y * b.width + p.x) && b.ground(p.x, p.y) === 'floor'));
-  for (let n = between(b.random, TUNING.mushroomGlows); n > 0; n--) {
-    const p = spots.find((q) => free(b, q) && b.features.every((f) => f.id !== 'glowing-mushroom-patch' || Math.abs(f.x - q.x) + Math.abs(f.y - q.y) > 12));
-    if (!p) break;
-    b.feature('glowing-mushroom-patch', p.x, p.y, false);
-    const r = TUNING.mushroomLight;
-    for (let dy = -r; dy <= r; dy++) {
-      for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r + r && b.ground(p.x + dx, p.y + dy) !== 'rock') b.light(p.x + dx, p.y + dy, true);
-    }
-    placed++;
-  }
-  return placed;
 }

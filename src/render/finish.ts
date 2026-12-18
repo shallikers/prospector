@@ -32,9 +32,19 @@ const ROCK_KINDS = new Set(['rock', 'wall']);
 export class FinishMap {
   readonly #map: TileMap;
   readonly #open: Finish[];
+  /**
+   * Answers worked out once a square, on first asking: the drawing asks about the same square many thousands of
+   * times. -1 is not yet known.
+   */
+  readonly #dugRock: Int8Array;
+  readonly #builtRock: Int8Array;
+  readonly #amount: Float32Array;
 
   constructor(map: TileMap, areas: readonly FinishArea[] = []) {
     this.#map = map;
+    this.#dugRock = new Int8Array(map.width * map.height).fill(-1);
+    this.#builtRock = new Int8Array(map.width * map.height).fill(-1);
+    this.#amount = new Float32Array(map.width * map.height).fill(-1);
     const rough = CONDITIONS.dug.rough ?? 0.75;
     this.#open = [];
     for (const [, tile] of map.each()) {
@@ -101,13 +111,26 @@ export class FinishMap {
   /** Whether a square of rock lines a dug place: rock, not a room wall, with dug floor beside or across a corner. */
   isDugRock(point: Point): boolean {
     if (this.#map.at(point).kind !== 'rock') return false;
-    return this.#around(point).some((p) => this.isDugFloor(p));
+    if (!this.#map.inBounds(point)) return this.#around(point).some((p) => this.isDugFloor(p));
+    const index = point.y * this.#map.width + point.x;
+    const known = this.#dugRock[index] ?? -1;
+    if (known >= 0) return known === 1;
+    const answer = this.#around(point).some((p) => this.isDugFloor(p));
+    this.#dugRock[index] = answer ? 1 : 0;
+    return answer;
   }
 
   /** Whether a square of rock lines a built place and no dug one, so it is drawn as masonry. */
   isBuiltRock(point: Point): boolean {
     if (this.#map.at(point).kind !== 'rock' || this.isDugRock(point)) return false;
-    return this.#around(point).some((p) => !ROCK_KINDS.has(this.#map.at(p).kind) && this.#map.at(p).kind !== 'door');
+    const ask = (): boolean => this.#around(point).some((p) => !ROCK_KINDS.has(this.#map.at(p).kind) && this.#map.at(p).kind !== 'door');
+    if (!this.#map.inBounds(point)) return ask();
+    const index = point.y * this.#map.width + point.x;
+    const known = this.#builtRock[index] ?? -1;
+    if (known >= 0) return known === 1;
+    const answer = ask();
+    this.#builtRock[index] = answer ? 1 : 0;
+    return answer;
   }
 
   /**
@@ -127,6 +150,16 @@ export class FinishMap {
   }
 
   #squareAmount(point: Point): number {
+    if (!this.#map.inBounds(point)) return this.#workOutAmount(point);
+    const index = point.y * this.#map.width + point.x;
+    const known = this.#amount[index] ?? -1;
+    if (known >= 0) return known;
+    const answer = this.#workOutAmount(point);
+    this.#amount[index] = answer;
+    return answer;
+  }
+
+  #workOutAmount(point: Point): number {
     const own = this.ownAt(point);
     if (own.made === 'dug') return own.amount;
     if (!ROCK_KINDS.has(this.#map.at(point).kind)) return 0;

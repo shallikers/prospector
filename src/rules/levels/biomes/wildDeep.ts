@@ -7,31 +7,42 @@ import {
   AROUND,
   SIDES,
   blob,
+  blockSafe,
   blockedBy,
+  deadEndCaves,
   farthest,
   joinAll,
   joinChambers,
   layChambers,
+  live,
   placeBlocking,
   route,
+  smoothField,
   spur,
   type Chamber,
+  type Network,
   type RouteOptions,
 } from './wildDeep/caves';
 
 /**
  * The Wild Deep, levels 6 to 9: the natural caves the gnomes explored.
- * Many small round chambers, joined by winding one-wide tunnels with loops,
- * forks and dead ends. The tunnels wind more each level down. By the stairs
- * up, the gnomes' own square-cut chamber and straight dug galleries reach
- * in, so straight meets round. It is dark, except where crystals glow.
- * Stalagmites, stalactites and natural pillars stand in the chambers; there
- * are bone piles, a stream, a bee hive and an ant nest.
+ * A big, tall level of round caves of many sizes, joined by winding tunnels
+ * one to three squares wide, with loops, forks, dead ends and small dead-end
+ * caves. The tunnels wind more each level down. By the stairs up, the
+ * gnomes' own square-cut chamber and straight dug galleries reach in, so
+ * straight meets round. It is dark, except where crystals glow. Stalagmites,
+ * stalactites and natural pillars stand in the caves; there are bone piles,
+ * a bee hive and an ant nest.
  *
- * Variants: river caverns, with a narrow river forded where tunnels cross
- * it; a crystal cave, a geode rich in crystals and gems; a great cavern, the
- * one big cave, studded with stalagmites; and an island in a lake, with
- * treasure on the island.
+ * Water always makes sense. On the river caverns variant a stream flows in
+ * at one edge of the level and out at the other, deep where it meets the
+ * edge. Elsewhere a stream may rise at a spring pool and drain into a
+ * sinkhole, or into the lake. Shallow water can be waded; deep water cannot
+ * be crossed on foot, except at a ford or a bridge.
+ *
+ * Variants: river caverns, with the stream; a crystal cave, a geode rich in
+ * crystals and gems; a great cavern, the one big cave, studded with
+ * stalagmites; and an island in a lake, with treasure on the island.
  */
 export const generator: BiomeGenerator = {
   biome: 'wild-deep',
@@ -53,37 +64,43 @@ export const generator: BiomeGenerator = {
       apart: TUNING.apart,
       cross: (x, y) => (river.has(y * width + x) && b.ground(x, y) === 'deepWater' ? 'shallowWater' : null),
       crossCost: TUNING.fordCost,
+      widen: TUNING.tunnelWidth,
     };
 
-    // The variant's one big cave goes in first, then the gnomes' chamber, then the small chambers round them.
+    // The variant's one big cave goes in first, then the gnomes' chamber, then the caves round them.
     const special = setPiece(b, variant);
     const gnome = gnomeRoom(b);
+    const wet = variant === 'river caverns' ? carveRiver(b, river, gnome) : { path: [], caves: [] };
     const chambers = layChambers(b, between(b.random, TUNING.chambers) - (special ? TUNING.setPieceTakes : 0), {
       width: TUNING.chamberWidth,
       height: TUNING.chamberHeight,
       gap: TUNING.chamberGap,
       rough: TUNING.roughness,
     });
-    if (variant === 'river caverns') carveRiver(b, river, [...chambers, ...(special ? [special] : [])]);
-    const caves = special ? [special, ...chambers] : chambers;
+    chambers.push(...wet.caves);
+    const riverPath = wet.path;
+    const caves = special ? [special, ...chambers] : [...chambers];
     const network = joinChambers(b, caves, {
       loops: between(b.random, TUNING.loops),
       branches: between(b.random, TUNING.forks),
       spurs: between(b.random, TUNING.deadEnds),
       spurLength: TUNING.deadEndLength,
       stretch: TUNING.stretch,
-        detour: TUNING.detour,
-        detourOver: TUNING.detourOver,
+      detour: TUNING.detour,
+      detourOver: TUNING.detourOver,
       tunnel,
     });
+    const ends = endCaves(b, network, tunnel);
+    chambers.push(...ends.caves);
+    caves.push(...ends.caves);
     if (gnome) gnomeGalleries(b, gnome, caves);
     else b.placeStairs(false);
     joinAll(b, b.start, tunnel);
 
     let island = new Set<number>();
     if (variant === 'island in a lake' && special) island = lake(b, special);
-    if (variant !== 'river caverns' && b.random.chance(TUNING.streamChance)) stream(b, caves);
-    if (variant === 'river caverns') riverNotes(b, river);
+    if (variant === 'river caverns') finishRiver(b, river, riverPath);
+    else if (b.random.chance(TUNING.streamChance)) springStream(b, chambers, variant === 'island in a lake' ? special : null);
     stairsDown(b, island);
 
     const blocked = blockedBy(b);
@@ -91,18 +108,21 @@ export const generator: BiomeGenerator = {
     if (variant === 'island in a lake' && island.size > 0) treasure(b, island);
     if (variant === 'great cavern' && special) greatCavern(b, special, blocked);
     setPieces(b, chambers, blocked, tunnel);
-    deadEndFinds(b, network.deadEnds);
+    deadEndFinds(b, ends.finds);
     scenery(b, caves, blocked);
     crystals(b, caves, blocked, between(b.random, [Math.round(along(TUNING.crystals, depth, levels)), Math.round(along(TUNING.crystals, depth, levels)) + 1]));
 
     const what: Record<string, string> = {
-      'river caverns': 'a narrow river winds through the caves; the tunnels wade across it at fords',
+      'river caverns': 'a stream flows right across the caves, in at one edge of the level and out at the other',
       'crystal cave': 'one cave is a geode, glittering with crystals and gems in the rock',
-      'great cavern': 'one great cavern, studded with stalagmites, among the small caves',
+      'great cavern': 'one great cavern, studded with stalagmites, among the smaller caves',
       'island in a lake': 'one cave holds a dark lake with an island at its heart, and treasure on the island',
     };
-    b.notes.push(`The Wild Deep, ${variant}: ${what[variant] ?? variant}.`);
-    b.notes.push(`${caves.length} small caves, joined by ${network.tunnels.length} winding tunnels. Some tunnels loop round; ${network.deadEnds.length} end in the rock. Dark, except where crystals glow.`);
+    b.notes.unshift(`The Wild Deep, ${variant}: ${what[variant] ?? variant}.`);
+    b.notes.push(
+      `${caves.length} caves, joined by ${network.tunnels.length} winding tunnels, one to three squares wide. Some tunnels loop round. ${ends.count} are dead ends, and ${ends.caves.length === 1 ? 'one leads' : `${ends.caves.length} lead`} to a small cave of its own.`,
+    );
+    b.notes.push('Dark, except where crystals glow.');
     return b;
   },
 };
@@ -171,117 +191,211 @@ function gnomeGalleries(b: LevelBuilder, gnome: Chamber, caves: readonly Chamber
 }
 
 /**
- * A winding line from one point to another: it heads for the goal but
- * swings from side to side by `bend`, with no diagonal gaps.
+ * The river caverns' stream: a winding way from the west edge of the level
+ * to the east through the rock, kept clear of the gnomes' chamber and the
+ * big cave. It is laid as deep water, so the tunnels dug next can ford it;
+ * finishRiver then makes most of it shallow. Caves are opened on its banks
+ * at a few places along it, so it runs through them. Returns its squares,
+ * and the caves.
  */
-function wind(b: LevelBuilder, from: Point, to: Point, bend: number): Point[] {
-  const path: Point[] = [];
-  let x = from.x;
-  let y = from.y;
-  let fx = x;
-  let fy = y;
-  let heading = Math.atan2(to.y - y, to.x - x);
-  path.push({ x, y });
-  const limit = (Math.abs(to.x - x) + Math.abs(to.y - y)) * 3 + 20;
-  for (let step = 0; step < limit && Math.abs(to.x - x) + Math.abs(to.y - y) > 1; step++) {
-    const aim = Math.atan2(to.y - fy, to.x - fx);
-    let turn = aim - heading;
-    while (turn > Math.PI) turn -= Math.PI * 2;
-    while (turn < -Math.PI) turn += Math.PI * 2;
-    heading += turn * 0.3 + b.random.range(-bend, bend);
-    fx = Math.min(b.width - 2, Math.max(1, fx + Math.cos(heading)));
-    fy = Math.min(b.height - 3, Math.max(2, fy + Math.sin(heading)));
-    const nx = Math.round(fx);
-    const ny = Math.round(fy);
-    if (nx === x && ny === y) continue;
-    if (nx !== x && ny !== y) path.push({ x: nx, y });
-    x = nx;
-    y = ny;
-    path.push({ x, y });
+function carveRiver(b: LevelBuilder, river: Set<number>, gnome: Chamber | null): { path: Point[]; caves: Chamber[] } {
+  const third = Math.floor(b.height / 3);
+  const avoid = new Set<number>();
+  if (gnome) {
+    const r = gnome.rect;
+    for (let y = r.y - 3; y < r.y + r.height + 3; y++) for (let x = r.x - 3; x < r.x + r.width + 3; x++) avoid.add(y * b.width + x);
   }
-  while (x !== to.x || y !== to.y) {
-    if (x !== to.x) x += Math.sign(to.x - x);
-    else y += Math.sign(to.y - y);
-    path.push({ x, y });
+  const free = (x: number, y: number): boolean => !avoid.has(y * b.width + x);
+  const rows = (x: number): number[] => Array.from({ length: b.height - third * 2 }, (_, i) => third + i).filter((y) => free(x, y));
+  const fromY = b.random.pick(rows(1).length > 0 ? rows(1) : [third]);
+  const toY = b.random.pick(rows(b.width - 2).length > 0 ? rows(b.width - 2) : [third]);
+  const from = { x: 1, y: fromY };
+  const goal = { x: b.width - 2, y: toY };
+  b.set(from.x, from.y, 'deepWater', 'natural', false);
+  const how: RouteOptions = {
+    made: 'natural',
+    ground: 'deepWater',
+    bend: TUNING.river.bend,
+    scale: TUNING.river.bendScale,
+    jitter: 0.5,
+    rim: TUNING.rim,
+    apart: TUNING.apart,
+    avoid,
+  };
+  // It swings through a point or two on the way, high or low, so it winds across the level.
+  const stops: Point[] = [];
+  for (let i = 1; i <= TUNING.river.swings; i++) {
+    const x = Math.round((b.width * i) / (TUNING.river.swings + 1));
+    const ys = rows(x);
+    if (ys.length > 0) stops.push({ x, y: b.random.pick(ys) });
   }
-  return path;
+  const path: Point[] = [from];
+  for (const stop of [...stops, goal]) {
+    const last = path[path.length - 1] ?? from;
+    const cut = route(b, [last], [stop], how) ?? (stop === goal ? route(b, [last], [stop], { ...how, loose: true }) : null);
+    if (!cut) continue;
+    b.set(stop.x, stop.y, 'deepWater', 'natural', false);
+    path.push(...cut, stop);
+  }
+  const wide = smoothField(b, TUNING.river.widthScale);
+  const extra: Point[] = [];
+  const pour = (p: Point): void => {
+    const g = b.ground(p.x, p.y);
+    if (g === 'stairsUp' || b.at(p.x, p.y).made === 'dug' || avoid.has(p.y * b.width + p.x)) return;
+    b.set(p.x, p.y, 'deepWater', 'natural', false);
+    river.add(p.y * b.width + p.x);
+  };
+  for (const p of path) {
+    pour(p);
+    // In places the stream runs two squares wide.
+    if ((wide[p.y * b.width + p.x] ?? 0) > 1 - TUNING.river.wideShare && b.interior(p.x, p.y + 1) && p.y + 1 < b.height - 2) {
+      const q = { x: p.x, y: p.y + 1 };
+      if (!river.has(q.y * b.width + q.x)) extra.push(q);
+      pour(q);
+    }
+  }
+  // Where it meets the edge of the level it is deep, and flows on off the map.
+  const first = path[0];
+  const last = path[path.length - 1];
+  for (const end of [first, last]) {
+    if (!end) continue;
+    const x = end.x <= 1 ? 0 : b.width - 1;
+    b.set(x, end.y, 'deepWater', 'natural', false);
+    river.add(end.y * b.width + x);
+  }
+  // Caves on the banks: a pair at each of a few places, one each side, with the stream between them.
+  const caves: Chamber[] = [];
+  const inner = path.filter((p) => p.x > 6 && p.x < b.width - 7);
+  const spacing = Math.max(8, Math.floor(inner.length / (TUNING.river.caves + 1)));
+  for (let i = spacing; i < inner.length - 4 && caves.length < TUNING.river.caves * 2; i += spacing) {
+    const p = inner[i + b.random.int(-2, 2)] ?? inner[i];
+    if (!p) continue;
+    for (const way of [-1, 1]) {
+      const width = between(b.random, TUNING.river.caveWidth);
+      const height = between(b.random, TUNING.river.caveHeight);
+      const rect = { x: p.x - Math.floor(width / 2), y: way < 0 ? p.y - height : p.y + 1, width, height };
+      if (rect.x < 2 || rect.y < 2 || rect.x + width > b.width - 2 || rect.y + height > b.height - 2) continue;
+      const cave = blob(b, rect, { rough: TUNING.roughness, kind: 'river' });
+      if (cave) caves.push(cave);
+    }
+  }
+  return { path: [...path, ...extra], caves };
 }
 
 /**
- * The river: a narrow line of deep water winding right across the level,
- * through rock and caves alike. Where it crosses a cave, the shallows at the
- * cave's middle make a ford. Tunnels dug later wade across it.
+ * The stream's finish: most of it turns shallow, to be waded, but it stays
+ * deep for a few squares where it meets each edge of the level, and in deep
+ * pools along the way. Fords cut by the tunnels stay shallow.
  */
-function carveRiver(b: LevelBuilder, river: Set<number>, caves: readonly Chamber[]): void {
-  const third = Math.floor(b.height / 3);
-  const path = wind(b, { x: 1, y: b.random.int(third, b.height - third) }, { x: b.width - 2, y: b.random.int(third, b.height - third) }, 0.35);
-  const deep = TUNING.riverDeepWidth;
-  for (const p of path) {
-    for (let dy = 0; dy < deep; dy++) {
-      const y = p.y + dy;
-      if (!b.interior(p.x, y)) continue;
-      const g = b.ground(p.x, y);
-      if (g === 'stairsUp' || b.at(p.x, y).made === 'dug') continue;
-      b.set(p.x, y, 'deepWater', 'natural', false);
-      river.add(y * b.width + p.x);
-    }
-  }
-  // A ford in each cave the river crosses: the river squares nearest its middle turn shallow.
-  for (const cave of caves) {
-    const wet = cave.squares.filter((p) => river.has(p.y * b.width + p.x));
-    if (wet.length === 0) continue;
-    const ford = wet.reduce((best, p) => (dist(p, cave.centre) < dist(best, cave.centre) ? p : best));
-    for (const p of wet) if (dist(p, ford) <= 1) b.set(p.x, p.y, 'shallowWater', 'natural', false);
-  }
-}
-
-function riverNotes(b: LevelBuilder, river: ReadonlySet<number>): void {
-  let fords = 0;
+function finishRiver(b: LevelBuilder, river: ReadonlySet<number>, path: readonly Point[]): void {
+  const pools = smoothField(b, TUNING.river.poolScale);
+  const edge = TUNING.river.deepAtEdge;
+  let shallow = 0;
+  let pooled = 0;
   for (const k of river) {
     const x = k % b.width;
     const y = Math.floor(k / b.width);
-    if (b.ground(x, y) === 'shallowWater') {
-      if (b.random.chance(TUNING.reedChance)) b.feature('reeds', x, y, false);
-      fords++;
+    if (b.ground(x, y) !== 'deepWater') continue;
+    const nearEdge = x < edge + 1 || x > b.width - edge - 2;
+    if (nearEdge || (pools[k] ?? 0) > 1 - TUNING.river.poolShare) {
+      pooled++;
+      continue;
     }
+    b.set(x, y, 'shallowWater', 'natural', false);
+    shallow++;
   }
-  b.notes.push(`A narrow river winds right across the caves. Deep water must be swum; ${fords} squares of shallows let you wade.`);
+  for (const p of path) if (b.ground(p.x, p.y) === 'shallowWater' && b.random.chance(TUNING.reedChance)) b.feature('reeds', p.x, p.y, false);
+  b.notes.push(
+    `The stream flows in at the west edge and out at the east, deep where it leaves the map. It is mostly shallow: ${shallow} squares can be waded. ${pooled} squares are deep pools, which cannot be crossed on foot.`,
+  );
 }
 
-/** A shallow stream along the way between the two caves farthest apart, through tunnels and caves. */
-function stream(b: LevelBuilder, caves: readonly Chamber[]): void {
-  let best: [Chamber, Chamber] | null = null;
-  let most = -1;
-  for (const p of caves) for (const q of caves) if (dist(p.centre, q.centre) > most) [best, most] = [[p, q], dist(p.centre, q.centre)];
-  if (!best) return;
-  const [p, q] = best;
-  const start = p.squares.find((s) => b.ground(s.x, s.y) === 'floor');
-  const goal = q.squares.find((s) => b.ground(s.x, s.y) === 'floor');
-  if (!start || !goal) return;
-  // The shortest way on foot, by the four straight steps, so the water has no diagonal gaps.
+/**
+ * A stream that rises at a spring pool in one cave, runs shallow along the
+ * floor of the tunnels and caves, and drains into a sinkhole in another
+ * cave, or into the lake. The spring and the sinkhole are deep.
+ */
+function springStream(b: LevelBuilder, caves: readonly Chamber[], lakeCave: Chamber | null): void {
   const w = b.width;
-  const back = new Map<number, number>([[start.y * w + start.x, -1]]);
-  const queue = [start.y * w + start.x];
-  for (let i = 0; i < queue.length; i++) {
-    const k = queue[i] ?? 0;
-    if (k === goal.y * w + goal.x) break;
-    for (const s of b.random.shuffle(SIDES)) {
-      const x = (k % w) + s.x;
-      const y = Math.floor(k / w) + s.y;
-      const n = y * w + x;
-      const g = b.ground(x, y);
-      if (back.has(n) || (g !== 'floor' && g !== 'corridor' && g !== 'shallowWater')) continue;
-      back.set(n, k);
-      queue.push(n);
+  const none = new Set<number>();
+  const spot = (c: Chamber): Point | null =>
+    [...live(b, c)].filter((p) => b.ground(p.x, p.y) === 'floor').sort((p, q) => dist(p, c.centre) - dist(q, c.centre)).find((p) => blockSafe(b, p, none)) ?? null;
+  const [least, most] = TUNING.streamLength;
+  const lakeShore = lakeCave
+    ? new Set(lakeCave.squares.filter((p) => b.ground(p.x, p.y) === 'floor' && SIDES.some((s) => b.ground(p.x + s.x, p.y + s.y) === 'deepWater')).map((p) => p.y * w + p.x))
+    : null;
+  for (const source of b.random.shuffle(caves)) {
+    const spring = spot(source);
+    if (!spring) continue;
+    // The way on foot from the spring, by the four straight steps, so the water has no diagonal gaps.
+    const back = new Map<number, number>([[spring.y * w + spring.x, -1]]);
+    const steps = new Map<number, number>([[spring.y * w + spring.x, 0]]);
+    const queue = [spring.y * w + spring.x];
+    for (let i = 0; i < queue.length; i++) {
+      const k = queue[i] ?? 0;
+      for (const s of SIDES) {
+        const x = (k % w) + s.x;
+        const y = Math.floor(k / w) + s.y;
+        const n = y * w + x;
+        const g = b.ground(x, y);
+        if (back.has(n) || (g !== 'floor' && g !== 'corridor')) continue;
+        back.set(n, k);
+        steps.set(n, (steps.get(k) ?? 0) + 1);
+        queue.push(n);
+      }
     }
+    const fits = (k: number): boolean => {
+      const d = steps.get(k) ?? -1;
+      return d >= (least ?? 15) && d <= (most ?? 40);
+    };
+    let sink: number | null = null;
+    if (lakeShore) {
+      sink = [...lakeShore].filter(fits).sort((p, q) => (steps.get(p) ?? 0) - (steps.get(q) ?? 0))[0] ?? null;
+    } else {
+      for (const other of b.random.shuffle(caves)) {
+        if (other === source) continue;
+        const hole = spot(other);
+        if (hole && fits(hole.y * w + hole.x)) {
+          sink = hole.y * w + hole.x;
+          break;
+        }
+      }
+    }
+    if (sink === null) continue;
+    for (let k = back.get(sink) ?? -1; k !== -1 && k !== spring.y * w + spring.x; k = back.get(k) ?? -1) b.set(k % w, Math.floor(k / w), 'shallowWater', 'natural', false);
+    const pool = (p: Point, size: number): void => {
+      b.set(p.x, p.y, 'deepWater', 'natural', false);
+      let left = size - 1;
+      // Straight neighbours first, so the pool is one piece.
+      for (const s of [...b.random.shuffle(SIDES), ...b.random.shuffle(AROUND.slice(4))]) {
+        if (left <= 0) break;
+        const q = { x: p.x + s.x, y: p.y + s.y };
+        if (b.ground(q.x, q.y) !== 'floor' || !blockSafe(b, q, none)) continue;
+        b.set(q.x, q.y, 'deepWater', 'natural', false);
+        left--;
+      }
+    };
+    pool(spring, between(b.random, TUNING.springPool));
+    if (lakeShore) {
+      b.set(sink % w, Math.floor(sink / w), 'shallowWater', 'natural', false);
+      b.notes.push('A stream rises at a deep spring pool and runs shallow through the tunnels into the lake. You can wade the stream; the pool and the lake are deep.');
+    } else {
+      pool({ x: sink % w, y: Math.floor(sink / w) }, between(b.random, TUNING.springPool));
+      b.notes.push('A stream rises at a deep spring pool, runs shallow through the tunnels and drains into a sinkhole in another cave. You can wade the stream; the pool and the sinkhole are deep.');
+    }
+    return;
   }
-  if (!back.has(goal.y * w + goal.x)) return;
-  for (let k = goal.y * w + goal.x; k !== -1; k = back.get(k) ?? -1) {
-    const x = k % w;
-    const y = Math.floor(k / w);
-    if (b.ground(x, y) === 'floor' || b.ground(x, y) === 'corridor') b.set(x, y, 'shallowWater', 'natural', false);
-  }
-  b.notes.push('A shallow stream runs through the tunnels and caves.');
+}
+
+/**
+ * Dead-end caves: small caves in pockets of rock between the others, each
+ * reached by one tunnel, so each is a dead end. Returns the caves made, where
+ * the finds go (the far end of each dead end, or the middle of its cave), and
+ * how many dead ends there are.
+ */
+function endCaves(b: LevelBuilder, network: Network, tunnel: RouteOptions): { caves: Chamber[]; finds: Point[]; count: number } {
+  const caves = deadEndCaves(b, network.tunnels.flat(), between(b.random, TUNING.deadEndCaves), { ...TUNING.deadEndCave, rough: TUNING.roughness }, tunnel);
+  return { caves, finds: [...network.deadEnds, ...caves.map((c) => c.centre)], count: network.deadEnds.length + caves.length };
 }
 
 /**
@@ -424,7 +538,7 @@ function setPieces(b: LevelBuilder, chambers: readonly Chamber[], blocked: Set<n
     // Short burrows run off from the nest into the rock and stop.
     let burrows = 0;
     for (let n = between(b.random, TUNING.antBurrows); n > 0; n--) if (spur(b, nest.squares, TUNING.antBurrowLength, { ...tunnel, ground: 'floor' })) burrows++;
-    b.notes.push(`An ant nest heaps up in another cave, with ${burrows} burrows running off into the rock.`);
+    b.notes.push(`An ant nest heaps up in another cave${burrows > 0 ? `, with ${burrows === 1 ? 'a burrow' : `${burrows} burrows`} running off into the rock` : ''}.`);
   }
 }
 
@@ -447,14 +561,19 @@ function scenery(b: LevelBuilder, caves: readonly Chamber[], blocked: Set<number
     if (!placeBlockingCheck(b, blocked, p)) continue;
     if (b.setIfSafe(p.x, p.y, 'pillar', 'natural')) left--;
   }
-  for (let i = between(b.random, TUNING.stalactites); i > 0; i--) {
-    const p = b.freeSquare(away, 2, ['floor', 'corridor']);
-    if (p) b.feature('stalactite', p.x, p.y, false);
-  }
-  for (let i = between(b.random, TUNING.bonePiles); i > 0; i--) {
-    const p = b.freeSquare(away, 2, ['floor', 'corridor']);
-    if (p) b.feature('bone-pile', p.x, p.y, false);
-  }
+  // Stalactites and bones on any free floor reached from the stairs up, found once for both.
+  const reach = b.distances(b.start);
+  const taken = new Set([...b.features, ...b.items].map((p) => p.y * b.width + p.x));
+  const free = b.random.shuffle(
+    [...reach.keys()]
+      .filter((k) => !taken.has(k))
+      .map((k) => ({ x: k % b.width, y: Math.floor(k / b.width) }))
+      .filter((p) => (b.ground(p.x, p.y) === 'floor' || b.ground(p.x, p.y) === 'corridor') && away.every((a) => Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)) >= 2)),
+  );
+  const stalactites = between(b.random, TUNING.stalactites);
+  const bones = between(b.random, TUNING.bonePiles);
+  free.slice(0, stalactites).forEach((p) => b.feature('stalactite', p.x, p.y, false));
+  free.slice(stalactites, stalactites + bones).forEach((p) => b.feature('bone-pile', p.x, p.y, false));
 }
 
 function placeBlockingCheck(b: LevelBuilder, blocked: ReadonlySet<number>, p: Point): boolean {

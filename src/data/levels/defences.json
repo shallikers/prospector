@@ -1,76 +1,323 @@
 {
-  "about": "The Defences, levels 12 and 13: a fortress of small built rooms joined by one-wide built corridors, inside a curtain wall with a passage running round inside it, entered by a gatehouse on the west. Dug approach tunnels wind through the rock outside. Sizes are in squares. A pair given for width and height grows from level 12 to level 13; any other pair is a least and a most. Light radii are in squares. maxRooms is the most rooms inside the walls, the set piece included: once the variant's own rooms are in, fillers are added wherever they still fit.",
-  "width": [56, 60],
-  "height": [24, 26],
+  "about": "The Defences, levels 12 and 13: a castle of grey stone. A moat rings the curtain wall, with a tower at each corner; a drawbridge and a gatehouse on the west let you in. Inside are a courtyard, the great hall and small rooms, joined by two-wide main corridors and one-wide side passages. Dug approach tunnels wind through the rock outside. Sizes are in squares. A pair given for width and height grows from level 12 to level 13; any other pair is a least and a most. Light radii are in squares. maxRooms is the most small rooms inside the walls: once the variant's own rooms are in, fillers from fillers are added wherever they still fit. moatWidth is how wide the moat is. towerRadius is the size of a corner tower; roundTowerChance the chance a tower is round rather than square. gatePassage is the length of the gate passage between its two portcullises. pillarPitch is the gap between pillars in the pillar hall. torchSpacing is how far apart torches are along the corridors. rubble, pressurePlates and wallBanners are how many of each. shopGoods are the goods out in the dealer's shop. roomGap is the least number of squares from a room's walls to another room's, so a two-wide corridor can run between them.",
+  "width": [
+    74,
+    78
+  ],
+  "height": [
+    32,
+    34
+  ],
+  "moatWidth": 2,
+  "towerRadius": 2.5,
+  "roundTowerChance": 0.5,
+  "gatePassage": 3,
   "outside": {
-    "about": "The rock west of the fortress where the approach tunnels run. width is how many columns it takes. chambers are small dug chambers on the tunnels; chamberWidth and chamberHeight their size. worms is how many tunnels are bored from the gate and the chambers; wormLength, turn and joinChance shape each tunnel as in the Twisting Caves. spacing is the rock kept between two tunnels. sallyPortChance is the chance a tunnel also reaches a secret sally port in the curtain wall.",
-    "width": [16, 18],
-    "chambers": [2, 3],
-    "chamberWidth": [3, 4],
-    "chamberHeight": [3, 3],
+    "about": "The rock west of the moat where the approach tunnels run. width is how many columns it takes. chambers are small dug chambers on the tunnels; chamberWidth and chamberHeight their size. worms is how many tunnels are bored from the drawbridge road and the chambers; wormLength, turn and joinChance shape each tunnel as in the Twisting Caves. spacing is the rock kept between two tunnels. sallyPortChance is the chance a tunnel also reaches a secret sally port in a west tower, with a causeway across the moat.",
+    "width": [
+      12,
+      14
+    ],
+    "chambers": [
+      2,
+      3
+    ],
+    "chamberWidth": [
+      3,
+      4
+    ],
+    "chamberHeight": [
+      3,
+      3
+    ],
     "worms": 14,
-    "wormLength": [8, 18],
+    "wormLength": [
+      8,
+      18
+    ],
     "turn": 0.05,
     "joinChance": 0.5,
     "spacing": 2,
     "sallyPortChance": 0.6
   },
   "corridors": {
-    "about": "The built corridors inside the fortress. turnCost is how strongly a corridor keeps straight. loops are corridors beyond those needed to join every room, so there is more than one way round. deadEnds are blind corridors, each deadEndLength long. secretDoorChance is the chance a loop corridor ends in a secret door.",
+    "about": "The corridors inside the castle. The main ways, which join every room to the rest, are two wide. turnCost is how strongly a corridor keeps straight. loops are one-wide side passages beyond the main ways, so there is more than one way round. deadEnds are blind one-wide passages, each deadEndLength long. secretDoorChance is the chance a side passage ends in a secret door.",
     "turnCost": 3,
-    "loops": [3, 5],
-    "deadEnds": [2, 4],
-    "deadEndLength": [3, 6],
+    "loops": [
+      4,
+      6
+    ],
+    "deadEnds": [
+      4,
+      6
+    ],
+    "deadEndLength": [
+      3,
+      6
+    ],
     "secretDoorChance": 0.2
   },
   "roomSizes": {
     "about": "The floor of each kind of room, inside its walls: width then height, each a least and a most.",
-    "barracks": [[5, 7], [3, 4]],
-    "armoury": [[4, 5], [3, 3]],
-    "mess": [[5, 7], [3, 4]],
-    "shop": [[5, 6], [4, 4]],
-    "tavern": [[5, 7], [4, 5]],
-    "cellar": [[4, 6], [3, 4]],
-    "market": [[6, 7], [4, 5]],
-    "house": [[3, 4], [3, 3]],
-    "guardroom": [[3, 4], [3, 3]],
-    "courtyard": [[5, 7], [4, 5]]
+    "barracks": [
+      [
+        5,
+        7
+      ],
+      [
+        3,
+        4
+      ]
+    ],
+    "armoury": [
+      [
+        4,
+        6
+      ],
+      [
+        3,
+        4
+      ]
+    ],
+    "mess": [
+      [
+        5,
+        7
+      ],
+      [
+        3,
+        4
+      ]
+    ],
+    "shop": [
+      [
+        5,
+        6
+      ],
+      [
+        4,
+        4
+      ]
+    ],
+    "tavern": [
+      [
+        5,
+        7
+      ],
+      [
+        4,
+        5
+      ]
+    ],
+    "cellar": [
+      [
+        4,
+        6
+      ],
+      [
+        3,
+        4
+      ]
+    ],
+    "market": [
+      [
+        6,
+        7
+      ],
+      [
+        4,
+        5
+      ]
+    ],
+    "house": [
+      [
+        3,
+        4
+      ],
+      [
+        3,
+        3
+      ]
+    ],
+    "guardroom": [
+      [
+        3,
+        4
+      ],
+      [
+        3,
+        3
+      ]
+    ],
+    "courtyard": [
+      [
+        5,
+        7
+      ],
+      [
+        4,
+        5
+      ]
+    ],
+    "kitchen": [
+      [
+        4,
+        5
+      ],
+      [
+        3,
+        4
+      ]
+    ],
+    "chapel": [
+      [
+        3,
+        5
+      ],
+      [
+        4,
+        5
+      ]
+    ],
+    "store": [
+      [
+        3,
+        4
+      ],
+      [
+        3,
+        3
+      ]
+    ]
   },
-  "keep": { "about": "The keep's hall inside its walls, ringed by a moat one square wide and an outer wall.", "width": [8, 9], "height": [4, 4] },
-  "parade": { "about": "The parade ground.", "width": [9, 12], "height": [5, 7] },
-  "pillarHall": { "about": "The pillar hall, with pillars pillarPitch apart.", "width": [10, 12], "height": [5, 7] },
+  "courtyard": {
+    "about": "The courtyard just inside the gate, with a well in the middle.",
+    "width": [
+      7,
+      9
+    ],
+    "height": [
+      5,
+      7
+    ]
+  },
+  "parade": {
+    "about": "The parade ground that takes the courtyard's place in the fort with barracks: the one big space of that castle.",
+    "width": [
+      10,
+      12
+    ],
+    "height": [
+      6,
+      7
+    ]
+  },
+  "hall": {
+    "about": "The great hall towards the east, with the dais across its far end: the one big space of the castle.",
+    "width": [
+      10,
+      12
+    ],
+    "height": [
+      5,
+      7
+    ]
+  },
   "pillarPitch": 3,
-  "maxRooms": 12,
-  "fillers": ["guardroom", "house", "armoury", "cellar", "barracks"],
-  "torchSpacing": [6, 9],
+  "maxRooms": 11,
+  "fillers": [
+    "guardroom",
+    "store",
+    "armoury",
+    "barracks",
+    "house"
+  ],
+  "torchSpacing": [
+    6,
+    9
+  ],
   "torchRadius": 2.5,
   "brazierRadius": 3.5,
-  "mushroomGlowRadius": 1.5,
-  "rubble": [4, 8],
-  "pressurePlates": [2, 4],
-  "castleMushrooms": [6, 10],
-  "wallBanners": [3, 6],
-  "shopGoods": [3, 5],
+  "rubble": [
+    3,
+    6
+  ],
+  "pressurePlates": [
+    2,
+    4
+  ],
+  "wallBanners": [
+    5,
+    9
+  ],
+  "shopGoods": [
+    3,
+    5
+  ],
   "variants": {
     "castle with a moat": {
-      "about": "The keep, ringed by a narrow moat with one drawbridge.",
-      "big": "keep",
-      "rooms": ["shop", "barracks", "barracks", "armoury", "mess", "cellar", "tavern", "guardroom", "house"]
+      "about": "The castle: a courtyard with a well inside the gate, and the great hall.",
+      "yard": "courtyard",
+      "hall": "hall",
+      "rooms": [
+        "barracks",
+        "barracks",
+        "armoury",
+        "guardroom",
+        "kitchen",
+        "chapel",
+        "shop",
+        "store",
+        "guardroom"
+      ]
     },
     "fort with barracks": {
-      "about": "Barracks round a parade ground.",
-      "big": "parade",
-      "rooms": ["barracks", "barracks", "barracks", "shop", "armoury", "mess", "guardroom", "guardroom", "barracks"]
+      "about": "A garrison: a parade ground inside the gate instead of a courtyard, the great hall, and barracks.",
+      "yard": "parade",
+      "hall": "hall",
+      "rooms": [
+        "barracks",
+        "barracks",
+        "barracks",
+        "armoury",
+        "armoury",
+        "guardroom",
+        "guardroom",
+        "kitchen",
+        "shop"
+      ]
     },
     "pillar hall": {
-      "about": "A pillared hall where the dwarf king's statue stands.",
-      "big": "pillar hall",
-      "rooms": ["shop", "barracks", "barracks", "armoury", "mess", "cellar", "tavern", "guardroom"]
+      "about": "The great hall has two rows of pillars and the dwarf king's statue.",
+      "yard": "courtyard",
+      "hall": "pillar hall",
+      "rooms": [
+        "barracks",
+        "armoury",
+        "guardroom",
+        "chapel",
+        "shop",
+        "kitchen",
+        "barracks",
+        "store"
+      ]
     },
     "mushroom cellars": {
-      "about": "The dwarves' cellars: many small rooms full of mushroom trays, round a tavern and a market.",
-      "big": "",
-      "rooms": ["cellar", "cellar", "cellar", "tavern", "market", "shop", "cellar", "house", "house", "barracks", "cellar"]
+      "about": "The dwarves have turned much of the castle to growing mushrooms: cellars, a tavern and a market.",
+      "yard": "courtyard",
+      "hall": "hall",
+      "rooms": [
+        "cellar",
+        "cellar",
+        "cellar",
+        "tavern",
+        "market",
+        "shop",
+        "barracks",
+        "armoury",
+        "cellar"
+      ]
     }
-  }
+  },
+  "roomGap": 2
 }

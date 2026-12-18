@@ -44,6 +44,8 @@ export const section: CatalogueSection = {
     { id: 'mooring-post', name: 'mooring post', note: 'River Argand: rope coiled round a timber', build: () => s.mooringPostModel() },
 
     { id: 'giant-mushroom', name: 'giant mushroom', note: 'Mushroom Forest (11): 1.2 tall', build: s.giantMushroomModel },
+    { id: 'giant-mushroom-tall', name: 'tall giant mushroom', note: 'Mushroom Forest: thin and tawny, 1.6 tall, for the hedges', build: s.tallMushroomModel },
+    { id: 'giant-mushroom-squat', name: 'squat giant mushroom', note: 'Mushroom Forest: low with a wide violet cap, for the hedges', build: s.squatMushroomModel },
     { id: 'mushroom-cluster', name: 'mushroom cluster', note: 'Mushroom Forest: medium mushrooms', build: s.mushroomClusterModel },
     { id: 'glowing-mushroom-patch', name: 'glowing mushroom patch', note: 'Mushroom Forest and Darkness; glows', build: s.glowingMushroomsModel },
     { id: 'spore-puff', name: 'spore puff', note: 'Mushroom Forest: a bursting puffball', build: s.sporePuffModel },

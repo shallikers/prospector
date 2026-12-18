@@ -1,8 +1,9 @@
+import biomePalettes from '../data/biomePalettes.json';
 import looks from '../data/levelLooks.json';
 import type { FinishArea } from '../render/finish';
 import type { GeneratedLevel, Ground, Square } from '../rules/levels/level';
 import { TileMap } from '../rules/tileMap';
-import type { LookSettings } from './lookSettings';
+import { paletteFor, type LookSettings, type Palette } from './lookSettings';
 
 /**
  * Turns a generated level into what the look lab's renderer draws: a tile
@@ -28,17 +29,45 @@ interface BiomeLook {
   readonly rounding: number;
   readonly roughness: number;
   readonly bumps: number;
+  readonly palettes?: readonly string[];
+  readonly wear?: Partial<LookSettings['wear']>;
+  readonly light?: Partial<LookSettings['light']>;
 }
+
+/** A biome palette: the look lab's surfaces, and colours for the biome's water and lava if it has its own. */
+export interface BiomePalette extends Palette {
+  readonly water?: Partial<Record<'shallow' | 'deep' | 'lava', { readonly shore?: string; readonly colour?: string; readonly hot?: string }>>;
+}
+
+const BIOME_PALETTES = biomePalettes.palettes as Readonly<Record<string, BiomePalette>>;
 
 export function biomeLook(biome: string): BiomeLook {
   const own = (looks.biomes as Readonly<Record<string, Partial<BiomeLook>>>)[biome] ?? {};
   return { ...looks.default, ...own };
 }
 
-/** The look lab's settings, with the biome's own dug rock in place of the lab's. */
+/** The look lab's settings, with the biome's own dug rock, wear and darkness in place of the lab's. */
 export function settingsFor(biome: string, settings: LookSettings): LookSettings {
   const look = biomeLook(biome);
-  return { ...settings, dug: { rounding: look.rounding, roughness: look.roughness, bumps: look.bumps } };
+  return {
+    ...settings,
+    dug: { rounding: look.rounding, roughness: look.roughness, bumps: look.bumps },
+    wear: { ...settings.wear, ...look.wear },
+    light: { ...settings.light, ...look.light },
+  };
+}
+
+/** The palettes suggested for a biome, by id, in order. */
+export function palettesOf(biome: string): readonly { readonly id: string; readonly name: string }[] {
+  return (biomeLook(biome).palettes ?? []).flatMap((id) => {
+    const palette = BIOME_PALETTES[id];
+    return palette ? [{ id, name: palette.name }] : [];
+  });
+}
+
+/** A biome palette by id, or the look lab's own palette when the id is not one. */
+export function biomePalette(id: string, settings: LookSettings): BiomePalette {
+  return BIOME_PALETTES[id] ?? paletteFor(settings);
 }
 
 const OVERLAID: Partial<Record<Ground, Overlay>> = {
@@ -76,8 +105,8 @@ export function lookOf(level: GeneratedLevel): LevelLook {
   // The finish, one run of like squares at a time along each row.
   const finish: FinishArea[] = [];
   const conditionOf = (square: Square): { made: string; condition: string } | null => {
-    // Solid ground has no floor finish, and nor does a drop: a dug floor laid there would cover the chasm, the deep water or the lava.
-    const bare: readonly Ground[] = ['rock', 'wall', 'secretDoor', 'chasm', 'deepWater', 'lava'];
+    // Solid ground has no floor finish, and nor does a chasm: a dug floor laid there would cover the drop.
+    const bare: readonly Ground[] = ['rock', 'wall', 'secretDoor', 'chasm'];
     if (bare.includes(square.ground)) return null;
     if (square.made === 'built') return { made: 'built', condition: look.built };
     return { made: 'dug', condition: square.made === 'dug' ? look.dug : look.natural };
@@ -112,9 +141,11 @@ function letterFor(square: Square, floor: (square: Square) => string, solid: (sq
     case 'stairsDown':
       return '>';
     case 'chasm':
+      return ':';
+    // Deep water and lava lie on rock floor, under their own surface, so their shores can be round.
     case 'deepWater':
     case 'lava':
-      return ':';
+      return floor(square);
     case 'pillar':
       return 'I';
     case 'bridge':

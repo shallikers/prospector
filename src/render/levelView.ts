@@ -12,6 +12,7 @@ import {
   Matrix4,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  PlaneGeometry,
   Quaternion,
   Vector2,
   Vector3,
@@ -58,6 +59,9 @@ const WEAR = lookLab.wear;
 
 /** How far walls reach below the floor's top, past the slabs and mortar. */
 const FOOTING = SHAPE.footing;
+
+/** How far below the wall tops the lid over deep rock lies, in squares. */
+const LID_DROP = 0.004;
 
 
 /** Squares that have a floor slab under them. */
@@ -153,6 +157,11 @@ export class LevelView {
   readonly #dug: DugView;
   #palette: Palette;
   #featureKey = '';
+  /**
+   * A dark lid over rock that lies deeper than the walls' tops reach, so that from a low angle the rock reads as
+   * solid, and nobody can see down into the passage behind it.
+   */
+  readonly #lid: InstancedMesh;
 
   constructor(map: TileMap, palette: Palette, settings: LookSettings, finish: FinishMap) {
     this.#map = map;
@@ -256,6 +265,16 @@ export class LevelView {
       mesh.frustumCulled = false;
       this.object.add(mesh);
     }
+    const deep: Point[] = [];
+    for (const [point, tile] of map.each()) {
+      if (tile.kind === 'rock' && !finish.isDugRock(point) && !finish.isBuiltRock(point)) deep.push(point);
+    }
+    this.#lid = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0x000000 }), Math.max(1, deep.length));
+    this.#lid.count = deep.length;
+    const lidAt = new Matrix4();
+    deep.forEach((point, i) => this.#lid.setMatrixAt(i, lidAt.makeTranslation(point.x, 0, point.y)));
+    this.#lid.frustumCulled = false;
+    this.object.add(this.#lid);
     this.setPalette(palette, settings);
   }
 
@@ -291,6 +310,8 @@ export class LevelView {
     this.#gridMaterial.opacity = settings.grid.lineStrength;
     this.#gridMesh.visible = settings.grid.lineStrength > 0;
     this.#wallField.uFadeTops.value = settings.walls.tops === 'fade' ? 1 : 0;
+    // The lid sits just under the tops, so where a top runs over it, the top shows.
+    this.#lid.position.y = WALL_HEIGHTS[settings.walls.height] - LID_DROP;
     this.#wear.uDirt.value = settings.wear.dirt;
     this.#wear.uGrain.value = settings.wear.grain;
     this.#layWallStones(WALL_HEIGHTS[settings.walls.height], settings.wear);

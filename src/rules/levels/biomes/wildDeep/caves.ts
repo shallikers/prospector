@@ -147,6 +147,14 @@ export interface RouteOptions {
   readonly avoid?: ReadonlySet<number>;
   /** The cost of a square within two of the level's edge, and half that one further in, so tunnels do not run round the rim. */
   readonly rim?: number;
+  /**
+   * Make the way wider than one square in places. A smooth random field
+   * sets the width along it: `one` is the share that stays one wide,
+   * `three` the share that opens to three, and the rest is two wide.
+   * `scale` is how many squares a stretch of one width runs. Without it the
+   * way is one wide all along.
+   */
+  readonly widen?: { readonly one: number; readonly three: number; readonly scale: number };
 }
 
 /**
@@ -162,29 +170,53 @@ export function route(b: LevelBuilder, from: readonly Point[], to: readonly Poin
   const fromSet = new Set(from.map(key));
   const toSet = new Set(to.map(key));
   if (fromSet.size === 0 || toSet.size === 0) return null;
+  const h = b.height;
+  // A snapshot of the level: which squares are open, and which belong to either end.
+  const grounds: Ground[] = new Array<Ground>(size);
+  const open = new Uint8Array(size);
+  const mark = new Uint8Array(size);
+  for (let k = 0; k < size; k++) {
+    const g = b.ground(k % w, Math.floor(k / w));
+    grounds[k] = g;
+    if (isOpen(g)) open[k] = 1;
+  }
+  for (const k of fromSet) mark[k] = 1;
+  for (const k of toSet) if (!fromSet.has(k)) mark[k] = 2;
+  const avoid = o.avoid;
   // Squares beside open ground that belongs to neither end are out of bounds.
   const near = new Uint8Array(size);
   const ends = new Uint8Array(size);
-  for (let k = 0; k < size; k++) {
-    const x = k % w;
-    const y = Math.floor(k / w);
-    for (const n of AROUND) {
-      const nx = x + n.x;
-      const ny = y + n.y;
-      if (!b.inside(nx, ny)) continue;
-      const nk = ny * w + nx;
-      if (fromSet.has(nk) || toSet.has(nk)) ends[k] = 1;
-      else if (isOpen(b.ground(nx, ny))) near[k] = 1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const k = y * w + x;
+      for (let dy = -1; dy <= 1; dy++) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= h) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx;
+          if ((dx === 0 && dy === 0) || nx < 0 || nx >= w) continue;
+          const nk = ny * w + nx;
+          if (mark[nk]) ends[k] = 1;
+          else if (open[nk]) near[k] = 1;
+        }
+      }
     }
   }
   // Squares two away from other open ground cost more, so passages keep a thick wall of rock between them.
   const second = new Uint8Array(size);
   if (o.apart) {
-    for (let k = 0; k < size; k++) {
-      if (!near[k]) continue;
-      const x = k % w;
-      const y = Math.floor(k / w);
-      for (const n of AROUND) if (b.inside(x + n.x, y + n.y)) second[(y + n.y) * w + x + n.x] = 1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (!near[y * w + x]) continue;
+        for (let dy = -1; dy <= 1; dy++) {
+          const ny = y + dy;
+          if (ny < 0 || ny >= h) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = x + dx;
+            if (nx >= 0 && nx < w) second[ny * w + nx] = 1;
+          }
+        }
+      }
     }
   }
   const field = smoothField(b, o.scale ?? 4);
@@ -193,45 +225,49 @@ export function route(b: LevelBuilder, from: readonly Point[], to: readonly Poin
   const turn = o.turn ?? 0;
   const hug = o.hug ?? 0;
   const crossCost = o.crossCost ?? 0;
+  const apart = o.apart ?? 0;
+  const rim = o.rim ?? 0;
   const stepCost = new Float64Array(size).fill(Infinity);
   const becomes: (Ground | null)[] = new Array<Ground | null>(size).fill(null);
   for (let k = 0; k < size; k++) {
     const x = k % w;
     const y = Math.floor(k / w);
-    if (toSet.has(k)) {
+    if (mark[k] === 2) {
       stepCost[k] = 1;
       continue;
     }
-    if (!b.interior(x, y) || fromSet.has(k) || o.avoid?.has(k)) continue;
+    if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1 || mark[k] === 1 || avoid?.has(k)) continue;
     if (!o.loose && near[k]) continue;
-    const g = b.ground(x, y);
-    const fromRim = Math.min(x, y, b.width - 1 - x, b.height - 1 - y);
-    const rimCost = fromRim <= 2 ? (o.rim ?? 0) : fromRim === 3 ? (o.rim ?? 0) / 2 : 0;
-    let cost = 1 + bend * (field[k] ?? 0) + jitter * b.random.next() + (ends[k] ? hug : 0) + (second[k] && !near[k] ? (o.apart ?? 0) : 0) + rimCost + (o.extra ? o.extra(x, y) : 0);
+    const g = grounds[k] ?? 'rock';
+    const fromRim = Math.min(x, y, w - 1 - x, h - 1 - y);
+    const rimCost = fromRim <= 2 ? rim : fromRim === 3 ? rim / 2 : 0;
+    let cost = 1 + bend * (field[k] ?? 0) + jitter * b.random.next() + (ends[k] ? hug : 0) + (second[k] && !near[k] ? apart : 0) + rimCost + (o.extra ? o.extra(x, y) : 0);
     if (g !== 'rock') {
       const crossed = o.cross ? o.cross(x, y) : null;
-      if (!crossed && !(o.loose && isOpen(g))) continue;
+      if (!crossed && !(o.loose && open[k])) continue;
       becomes[k] = crossed;
       if (crossed) cost += crossCost;
       else cost = 0.3;
     }
     stepCost[k] = cost;
   }
-  // Each state is a square and the way it was entered, so turning can cost.
-  const cost = new Float64Array(size * 5).fill(Infinity);
-  const back = new Int32Array(size * 5).fill(-1);
+  // Each state is a square and the way it was entered, so turning can cost. Without a turning cost, the square alone will do.
+  const ways = turn ? 5 : 1;
+  const cost = new Float64Array(size * ways).fill(Infinity);
+  const back = new Int32Array(size * ways).fill(-1);
   const heap = new MinHeap();
   for (const k of fromSet) {
-    cost[k * 5 + 4] = 0;
-    heap.push(k * 5 + 4, 0);
+    cost[k * ways + ways - 1] = 0;
+    heap.push(k * ways + ways - 1, 0);
   }
   let end = -1;
   while (heap.size > 0) {
     const state = heap.pop();
-    const k = Math.floor(state / 5);
-    const dir = state % 5;
+    const k = Math.floor(state / ways);
+    const dir = turn ? state % 5 : 4;
     const here = cost[state] ?? Infinity;
-    if (toSet.has(k) && !fromSet.has(k)) {
+    if (here === Infinity) continue;
+    if (mark[k] === 2) {
       end = state;
       break;
     }
@@ -241,12 +277,12 @@ export function route(b: LevelBuilder, from: readonly Point[], to: readonly Poin
       const s = SIDES[d] ?? { x: 0, y: 0 };
       const nx = x + s.x;
       const ny = y + s.y;
-      if (!b.inside(nx, ny)) continue;
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
       const nk = ny * w + nx;
       const step = stepCost[nk] ?? Infinity;
       if (step === Infinity) continue;
       const next = here + step + (dir !== 4 && dir !== d ? turn : 0);
-      const ns = nk * 5 + d;
+      const ns = turn ? nk * 5 + d : nk;
       if (next < (cost[ns] ?? Infinity)) {
         cost[ns] = next;
         back[ns] = state;
@@ -256,13 +292,13 @@ export function route(b: LevelBuilder, from: readonly Point[], to: readonly Poin
   }
   if (end < 0) return null;
   let length = 0;
-  for (let s = back[end] ?? -1; s >= 0 && !fromSet.has(Math.floor(s / 5)); s = back[s] ?? -1) length++;
+  for (let s = back[end] ?? -1; s >= 0 && mark[Math.floor(s / ways)] !== 1; s = back[s] ?? -1) length++;
   if (length > limit) return null;
   const cut: Point[] = [];
   const ground = o.ground ?? 'corridor';
   for (let s = back[end] ?? -1; s >= 0; s = back[s] ?? -1) {
-    const k = Math.floor(s / 5);
-    if (fromSet.has(k)) break;
+    const k = Math.floor(s / ways);
+    if (mark[k] === 1) break;
     const x = k % w;
     const y = Math.floor(k / w);
     const g = b.ground(x, y);
@@ -272,7 +308,102 @@ export function route(b: LevelBuilder, from: readonly Point[], to: readonly Poin
     else if (g === 'rock') b.set(x, y, ground, o.made, false);
     cut.push({ x, y });
   }
-  return cut.reverse();
+  cut.reverse();
+  return o.widen ? widenWay(b, cut, o, becomes, new Set([...fromSet, ...toSet]), log) : cut;
+}
+
+/**
+ * Open rock beside a one-wide way so it is one, two or three squares wide
+ * by stretches. A square is only opened where everything open round it is
+ * part of this way or its two mouths, so the way never runs into another.
+ * Returns the way's squares with the new ones next to the square they widen.
+ */
+function widenWay(
+  b: LevelBuilder,
+  path: readonly Point[],
+  o: RouteOptions,
+  becomes: readonly (Ground | null)[],
+  ends: ReadonlySet<number>,
+  log?: { p: Point; was: Square }[],
+): Point[] {
+  const widen = o.widen;
+  if (!widen || path.length === 0) return [...path];
+  const w = b.width;
+  const key = (p: Point): number => p.y * w + p.x;
+  const width = sharedField(b, widen.scale);
+  const side = sharedField(b, widen.scale * 2);
+  const local = new Set<number>();
+  const mark = (p: Point, r: number, only?: ReadonlySet<number>): void => {
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        const k = (p.y + dy) * w + p.x + dx;
+        if (b.inside(p.x + dx, p.y + dy) && (!only || only.has(k))) local.add(k);
+      }
+    }
+  };
+  for (const p of path) mark(p, 1);
+  for (const p of path) mark(p, 2, ends);
+  // At each mouth the way may widen up to the ground it leaves or reaches, but no other.
+  const first = path[0];
+  const last = path[path.length - 1];
+  if (first) mark(first, 2, ends);
+  if (last) mark(last, 2, ends);
+  // Squares by a ford or bridge stay one wide, so a crossing stays a crossing.
+  const wet = new Set<number>();
+  path.forEach((p, i) => {
+    if (becomes[key(p)]) for (let j = i - 1; j <= i + 1; j++) wet.add(j);
+  });
+  const ground = o.ground ?? 'corridor';
+  const out: Point[] = [];
+  const open = (q: Point): boolean => {
+    if (!b.interior(q.x, q.y) || b.ground(q.x, q.y) !== 'rock' || o.avoid?.has(key(q))) return false;
+    // Keep two squares of rock between the widened way and any other open ground.
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        if (b.ground(q.x + dx, q.y + dy) !== 'rock' && !local.has((q.y + dy) * w + q.x + dx)) return false;
+      }
+    }
+    if (log) log.push({ p: q, was: b.at(q.x, q.y) });
+    b.set(q.x, q.y, ground, o.made, false);
+    return true;
+  };
+  path.forEach((p, i) => {
+    out.push(p);
+    if (wet.has(i)) return;
+    const v = width[key(p)] ?? 0.5;
+    const span = v < widen.one ? 1 : v > 1 - widen.three ? 3 : 2;
+    if (span === 1) return;
+    const steps: Point[] = [];
+    const prev = path[i - 1];
+    const next = path[i + 1];
+    if (prev) steps.push({ x: p.x - prev.x, y: p.y - prev.y });
+    if (next) steps.push({ x: next.x - p.x, y: next.y - p.y });
+    const sign = (side[key(p)] ?? 0.5) < 0.5 ? 1 : -1;
+    for (const d of steps) {
+      const signs = span === 3 ? [1, -1] : [sign];
+      for (const s of signs) {
+        const q = { x: p.x - d.y * s, y: p.y + d.x * s };
+        if (open(q)) out.push(q);
+      }
+    }
+  });
+  return out;
+}
+
+/** One smooth field per level and scale, made once and shared by every way widened on that level. */
+const SHARED_FIELDS = new WeakMap<LevelBuilder, Map<number, Float64Array>>();
+function sharedField(b: LevelBuilder, scale: number): Float64Array {
+  let fields = SHARED_FIELDS.get(b);
+  if (!fields) {
+    fields = new Map();
+    SHARED_FIELDS.set(b, fields);
+  }
+  let field = fields.get(scale);
+  if (!field) {
+    field = smoothField(b, scale);
+    fields.set(scale, field);
+  }
+  return field;
 }
 
 /** A smooth random field from 0 to 1: random values on a coarse grid, blended between. */
@@ -440,6 +571,49 @@ function swing(b: LevelBuilder, from: readonly Point[], to: readonly Point[], o:
     for (const { p, was } of log.reverse()) b.set(p.x, p.y, was.ground, was.made, was.lit);
   }
   return null;
+}
+
+/** The size of the small caves at the ends of dead-end tunnels. */
+export interface DeadEndCaveOptions {
+  readonly width: readonly number[];
+  readonly height: readonly number[];
+  /** The least rock round each cave before it is joined. */
+  readonly gap: number;
+  /** The longest tunnel that may join it. */
+  readonly reach: number;
+  readonly rough: number;
+  /** Where the caves may go: the whole level when not given. */
+  readonly area?: Rect;
+}
+
+/**
+ * Small caves in pockets of rock between the others, each joined by one
+ * tunnel to the nearest of the given ways, so each is a dead end. Returns
+ * the caves made.
+ */
+export function deadEndCaves(b: LevelBuilder, ways: readonly Point[], count: number, o: DeadEndCaveOptions, tunnel: RouteOptions): Chamber[] {
+  const caves: Chamber[] = [];
+  const reached = [...ways];
+  const area = o.area ?? { x: 1, y: 1, width: b.width - 2, height: b.height - 2 };
+  for (let tries = 0; tries < 300 && caves.length < count && reached.length > 0; tries++) {
+    const width = b.random.int(o.width[0] ?? 3, o.width[1] ?? 5);
+    const height = b.random.int(o.height[0] ?? 3, o.height[1] ?? 4);
+    const x = b.random.int(Math.max(2, area.x), Math.min(b.width - width - 3, area.x + area.width - width));
+    const y = b.random.int(Math.max(2, area.y), Math.min(b.height - height - 3, area.y + area.height - height));
+    const rect = { x, y, width, height };
+    if (!clearOf(b, rect, o.gap)) continue;
+    const cave = blob(b, rect, { rough: o.rough, kind: 'dead end' });
+    if (!cave) continue;
+    const near = reached.filter((p) => dist(p, cave.centre) <= o.reach + 3);
+    const link = near.length > 0 ? route(b, near, cave.squares, tunnel, o.reach) : null;
+    if (!link) {
+      for (const p of cave.squares) b.set(p.x, p.y, 'rock', 'natural', false);
+      continue;
+    }
+    caves.push(cave);
+    reached.push(...link);
+  }
+  return caves;
 }
 
 /** A chamber's squares that are still open ground. */

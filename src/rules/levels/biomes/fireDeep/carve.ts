@@ -20,7 +20,7 @@ const NEIGHBOURS: readonly Point[] = [
 export const SIDES: readonly Point[] = NEIGHBOURS.slice(0, 4);
 
 /** What sort of space a chamber is, which sets how passages to it are cut. */
-export type SpaceKind = 'natural' | 'dug' | 'built' | 'set-piece' | 'shop';
+export type SpaceKind = 'natural' | 'dug' | 'built' | 'set-piece' | 'shop' | 'landing';
 
 export interface Space {
   readonly id: number;
@@ -130,10 +130,11 @@ export interface BurrowOptions {
  * Cut a one-wide passage from one square to another through the rock.
  * It never runs beside a chamber other than the two it joins, and it does
  * not like running beside other passages, so each passage keeps rock on
- * both sides. It may join an existing passage. Returns false, and cuts
- * nothing, when there is no such way.
+ * both sides. It may join an existing passage, and it never crosses lava.
+ * Returns the squares it cut, in order, or null, cutting nothing, when
+ * there is no such way.
  */
-export function burrow(b: LevelBuilder, spaces: Spaces, from: Point, to: Point, ends: readonly number[], options: BurrowOptions): boolean {
+export function burrow(b: LevelBuilder, spaces: Spaces, from: Point, to: Point, ends: readonly number[], options: BurrowOptions): Point[] | null {
   const w = b.width;
   const size = w * b.height;
   const goal = to.y * w + to.x;
@@ -165,6 +166,7 @@ export function burrow(b: LevelBuilder, spaces: Spaces, from: Point, to: Point, 
           // Hugging the chamber it joins: allowed only at the mouth.
           cost += 3;
         } else if (ng === 'corridor') cost += 1.2;
+        else if (ng === 'lava' || ng === 'bridge') cost += 1.5;
       }
       if (ok) price[k] = cost;
     }
@@ -210,14 +212,57 @@ export function burrow(b: LevelBuilder, spaces: Spaces, from: Point, to: Point, 
       }
     }
   }
-  if (reached < 0) return false;
+  if (reached < 0) return null;
+  const route: Point[] = [];
   for (let s = reached; s !== -1; s = back[s] ?? -1) {
     const k = Math.floor(s / 5);
-    const x = k % w;
-    const y = Math.floor(k / w);
-    if (b.ground(x, y) === 'rock') b.set(x, y, 'corridor', options.made, false);
+    route.push({ x: k % w, y: Math.floor(k / w) });
   }
-  return true;
+  route.reverse();
+  const cut: Point[] = [];
+  for (const p of route) {
+    if (b.ground(p.x, p.y) !== 'rock') continue;
+    b.set(p.x, p.y, 'corridor', options.made, false);
+    cut.push(p);
+  }
+  return cut;
+}
+
+/**
+ * Widen a passage just cut: `widthAt` gives the width wanted at each square
+ * of the run, 1 to 3. A second square goes on one side, a third on the
+ * other. It only cuts rock, and never beside a chamber other than the ends.
+ */
+export function widen(b: LevelBuilder, spaces: Spaces, run: readonly Point[], ends: readonly number[], widthAt: (i: number) => number, made: Made): void {
+  const side = b.random.chance(0.5) ? 1 : -1;
+  const cuts: Point[] = [];
+  for (let i = 0; i < run.length; i++) {
+    const p = run[i] as Point;
+    const q = run[i + 1] ?? p;
+    const o = run[i - 1] ?? p;
+    let dx = q.x - o.x;
+    let dy = q.y - o.y;
+    if (Math.abs(dx) + Math.abs(dy) === 0) continue;
+    // Along a bend the heading is diagonal; widen along the main axis.
+    if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
+    else dx = 0;
+    const px = -Math.sign(dy) * side;
+    const py = Math.sign(dx) * side;
+    const width = widthAt(i);
+    if (width >= 2) cuts.push({ x: p.x + px, y: p.y + py });
+    if (width >= 3) cuts.push({ x: p.x - px, y: p.y - py });
+  }
+  for (const c of cuts) {
+    if (c.x < 2 || c.y < 2 || c.x > b.width - 3 || c.y > b.height - 3) continue;
+    if (b.ground(c.x, c.y) !== 'rock' || spaces.owner(c.x, c.y) >= 0) continue;
+    const ok = NEIGHBOURS.every((n) => {
+      const owner = spaces.owner(c.x + n.x, c.y + n.y);
+      if (owner >= 0 && !ends.includes(owner)) return false;
+      const g = b.ground(c.x + n.x, c.y + n.y);
+      return g !== 'door' && g !== 'wall';
+    });
+    if (ok) b.set(c.x, c.y, 'corridor', made, false);
+  }
 }
 
 /**

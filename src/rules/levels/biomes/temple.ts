@@ -6,14 +6,17 @@ import { LETTERS } from '../text';
 /**
  * The Temple of Yoblled, level 20: fixed for all time. The map is drawn by
  * hand in data/levels/temple.json and is the same in every game, whatever
- * the seed. The stairs up arrive in a small shrine; a walled passage leads
- * north to the narthex, and on to the temple door, with Yoblled's motto
- * over it. Beyond is the inner sanctum, the one large hall, where the
- * golden statue stands over the altar and the Amulet. Small shrines, the
- * treasury, a chapel and a fountain court are joined by built passages one
- * square wide. Tomb robbers' tunnels and old workings are dug through the
- * rock beside them. The three guardians wait behind locked iron doors, and
- * so does the portal home. Every locked door opens when the Amulet is taken.
+ * the seed. Yoblled loved gold. The stairs up arrive in a shrine at the foot
+ * of a long processional way, three squares wide and lined with golden
+ * statues and braziers. It runs north through the narthex to the temple
+ * door, with Yoblled's motto over it. Beyond is the inner sanctum, the one
+ * great hall, heaped with gold, where the golden statue stands over the
+ * altar and the Amulet. Main ways two squares wide lead off the narthex to
+ * the chapel and the east shrine; narrower passages reach the treasury,
+ * two small shrines and the fountain court. Tomb robbers' tunnels and old
+ * workings are dug through the rock beside them. The three guardians wait
+ * behind locked iron doors, and so does the portal home. Every locked door
+ * opens when the Amulet is taken.
  */
 export const generator: BiomeGenerator = {
   biome: 'temple',
@@ -22,12 +25,14 @@ export const generator: BiomeGenerator = {
   build(_level: LevelId, _variant: string, seed: number): LevelBuilder {
     const b = buildHandMap(MAP, seed);
     b.notes.push(
-      'The Temple of Yoblled: the same in every game. The Amulet lies on the altar before the golden statue.',
+      'The Temple of Yoblled: the same in every game. Yoblled loved gold, and it shows.',
+      'From the stairs, a processional way three squares wide runs north past golden statues and braziers, through the narthex, to the temple door.',
       `Carved over the temple door, Yoblled's motto: "${MAP.motto}"`,
-      'The iron doors are locked. Taking the Amulet opens every one: it wakes the portal home and lets out the three guardians, the gem golem, the elder dragon and the Collector.',
+      'The inner sanctum is the one great hall: gold heaped along its walls, two rows of carved pillars, and the golden statue over the altar. The Amulet lies on the altar.',
+      'The iron doors are locked. Taking the Amulet opens every one: it wakes the portal home and lets out the three guardians, the gem golem, the elder dragon on its hoard, and the Collector.',
       'The portal home is a teleport trap for now, standing in for the real thing. Two ways lead to its chamber.',
-      'Small shrines are joined by narrow stone passages. The inner sanctum is the one large hall.',
-      "Tomb robbers have dug into the treasury and the chapel. Their camp is in the south-west. Old mine workings run down the east side.",
+      'Main ways two squares wide lead west to the chapel and east to the east shrine. Narrow passages reach the treasury, two small dead-end shrines and the fountain court.',
+      'Tomb robbers have dug into the treasury and the chapel. Their camp is in the south-west. Old mine workings run down the east side.',
     );
     return b;
   },

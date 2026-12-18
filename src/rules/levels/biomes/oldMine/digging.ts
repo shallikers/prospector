@@ -43,6 +43,8 @@ export interface CutOptions {
   readonly crossable?: ReadonlySet<Ground>;
   /** The longest passage worth cutting; a longer way is left uncut. */
   readonly longest?: number;
+  /** How many squares from the map's edge the passage keeps; 1, the default, lets it run beside the outer rock. */
+  readonly margin?: number;
 }
 
 const OPEN_FOR_SIDE = (g: Ground): boolean => g !== 'rock' && g !== 'wall';
@@ -59,6 +61,7 @@ export function cut(b: LevelBuilder, from: readonly Point[], to: readonly Point[
   const doorways = options.doorways ?? new Set<number>();
   const crossable = options.crossable ?? new Set<Ground>();
   const cross = options.cross ?? Infinity;
+  const margin = options.margin ?? 1;
   const noise = new Float64Array(size);
   for (let i = 0; i < size; i++) noise[i] = b.random.next() * options.wander;
   // States are a square and the way the passage was heading into it.
@@ -96,6 +99,7 @@ export function cut(b: LevelBuilder, from: readonly Point[], to: readonly Point[
       if (!b.interior(x, y)) continue;
       const nk = y * w + x;
       if (starts.has(nk)) continue;
+      if ((x < margin || y < margin || x >= w - margin || y >= b.height - margin) && !goals.has(nk)) continue;
       const g = b.ground(x, y);
       let step: number;
       if (goals.has(nk)) step = 1;

@@ -4,18 +4,20 @@ import type { Point } from '../../grid';
 import type { BiomeGenerator } from '../generate';
 import { LevelBuilder, along, between, centreOf, type LevelId, type Rect } from '../level';
 import { cut, doorwaysOf, drift, squaresOf, walkDistance, type CutOptions } from './oldMine/digging';
+import { layRails, runOn } from './oldMine/rails';
 
 /**
- * The Old Mine, levels 1 to 4: the gnomes' shoddy workings. Small square-cut
- * chambers spread through the rock, with a small built mine office and a
- * store or two, joined by a network of straight dug passages: the main
- * ways, extra loops, crosscuts between passages, and dead-end drifts.
- * More of the workings are dark on each level down.
+ * The Old Mine, levels 1 to 4: the gnomes' shoddy workings, laid out like
+ * Hack. A few small chambers lie far apart in a big block of rock, with a
+ * small built mine office and perhaps a store. Long single-width passages
+ * wind between them, with dead-end side passages, dead-end drifts and a
+ * dead-end chamber or two. A rail line with a mine cart runs through part
+ * of the mine. More of the workings are dark on each level down.
  *
- * Variants: plain workings; a cave-in, with rubble to dig through; a shaft
- * level, with old shafts as extra chasms; flooded workings, with shallow
- * water. Any of them may have a straight double-wide haulage way with
- * rails, and an odd sealed vault, reached only by digging.
+ * Variants: plain workings; a cave-in, with rubble to dig through and a
+ * wrecked cart on the line; a shaft level, with old shafts as extra
+ * chasms; flooded workings, with shallow water. Any of them may have an
+ * odd sealed vault, reached only by digging.
  */
 export const generator: BiomeGenerator = {
   biome: 'old-mine',
@@ -29,33 +31,38 @@ export const generator: BiomeGenerator = {
     const dark = along(TUNING.darkChamberChance, depth, levels);
 
     const workings: Working[] = [];
-    const haulage = b.random.chance(TUNING.haulageChance) ? haulageWay(b, workings, dark) : null;
     layWorkings(b, workings, dark);
-    const tree = joinAll(b, workings, haulage);
+    const tree = new Map<Working, Set<Working>>(workings.map((w) => [w, new Set<Working>()]));
+    const rail = railLine(b, workings, tree);
+    joinAll(b, workings, tree);
     const loops = addLoops(b, workings, tree);
+    const sideRooms = addDeadEndRooms(b, workings, dark);
+    const blind = addBlindPassages(b);
     const crosscuts = addCrosscuts(b);
     const drifts = addDrifts(b, workings);
     b.connect({ wander: 0.2 });
     b.placeStairs();
 
-    if (variant === 'cave-in') caveIn(b, workings);
-    if (variant === 'shaft level') shafts(b, workings);
+    const railKeys = rail ? layTrack(b, rail, variant === 'cave-in') : new Set<number>();
+    if (variant === 'cave-in') caveIn(b, workings, railKeys);
+    if (variant === 'shaft level') shafts(b, workings, railKeys);
     if (variant === 'flooded workings') flood(b, workings);
-    dress(b, workings);
+    dress(b, workings, railKeys);
     if (b.random.chance(TUNING.vaultChance)) sealedVault(b);
 
-    const chambers = workings.filter((w) => !w.built && w.kind !== 'junction').length;
+    const chambers = workings.filter((w) => !w.built).length;
     const built = workings.filter((w) => w.built).length;
     b.notes.push(
-      `The Old Mine, ${variant}: ${chambers} dug chambers and ${built} small built room${built === 1 ? '' : 's'}, about ${Math.round(dark * 100)}% of them dark.`,
-      `Straight dug passages join them, with ${loops} extra loop${loops === 1 ? '' : 's'}, ${crosscuts} crosscut${crosscuts === 1 ? '' : 's'} and ${drifts} dead-end drift${drifts === 1 ? '' : 's'}.`,
+      `The Old Mine, ${variant}: ${chambers} small dug chambers and ${built} small built room${built === 1 ? '' : 's'}, far apart in the rock. About ${Math.round(dark * 100)}% of them are dark.`,
+      `Long, narrow passages wind between them. There ${loops === 1 ? 'is 1 way' : `are ${loops} ways`} round, ${sideRooms} dead-end chamber${sideRooms === 1 ? '' : 's'}, ${blind} dead-end passage${blind === 1 ? '' : 's'} and ${drifts} short drift${drifts === 1 ? '' : 's'}.`,
     );
+    if (crosscuts > 0) b.notes.push(`${crosscuts === 1 ? 'A short crosscut joins' : `${crosscuts} short crosscuts join`} two passages.`);
     if (workings.some((w) => w.kind === 'pocket')) b.notes.push('The miners broke into a small natural cave.');
     return b;
   },
 };
 
-type Kind = 'chamber' | 'office' | 'store' | 'bay' | 'pocket' | 'junction';
+type Kind = 'chamber' | 'office' | 'store' | 'pocket' | 'side';
 
 interface Working {
   /** The floor's bounding rectangle. */
@@ -67,52 +74,26 @@ interface Working {
   readonly squares: Point[];
 }
 
+/** A rail line: the squares it runs along, in order, from one end chamber to the other. */
+interface Rail {
+  readonly line: Point[];
+}
+
 const cutting = (extra: Partial<CutOptions> = {}): CutOptions => ({
   bend: TUNING.bendCost,
   beside: TUNING.besideCost,
   near: TUNING.nearCost,
   wander: TUNING.wander,
   cross: 4,
+  margin: TUNING.edgeMargin,
   crossable: new Set(['corridor']),
   ...extra,
 });
 
 /**
- * The haulage way: a straight double-wide gallery with rails, running
- * across the middle of the level between two loading bays. Returns the
- * two bays.
- */
-function haulageWay(b: LevelBuilder, workings: Working[], dark: number): [Working, Working] | null {
-  const length = Math.round(b.width * b.random.range(TUNING.haulageLength[0] ?? 0.55, TUNING.haulageLength[1] ?? 0.75));
-  const y = b.random.int(Math.round(b.height * 0.35), Math.round(b.height * 0.6) - 1);
-  const bay = 3;
-  const startX = b.random.int(bay + 3, Math.max(bay + 3, b.width - bay - 4 - length));
-  const endX = Math.min(b.width - bay - 4, startX + length - 1);
-  for (let x = startX; x <= endX; x++) for (const row of [y, y + 1]) b.set(x, row, 'corridor', 'dug', false);
-  const bays = [
-    { x: startX - bay, y: y - 1, width: bay, height: 4 },
-    { x: endX + 1, y: y - 1, width: bay, height: 4 },
-  ].map((rect) => {
-    const lit = !b.random.chance(dark);
-    b.fill(rect, 'floor', 'dug', lit);
-    const working: Working = { rect, kind: 'bay', lit, built: false, squares: squaresOf(rect) };
-    workings.push(working);
-    return working;
-  });
-  let cart = false;
-  for (let x = startX + 1; x < endX; x += 2) {
-    if (!cart && b.random.chance(0.12)) {
-      b.feature('mine-cart', x, y, false, 1);
-      cart = true;
-    } else b.feature('rail-section', x, y, false, 1);
-  }
-  b.notes.push('A straight double-wide haulage way with rails runs between two loading bays.');
-  return [bays[0]!, bays[1]!];
-}
-
-/**
- * The workings, spread out by a rough grid of cells, one to a cell: the
- * mine office and stores first, perhaps a natural cave, then dug chambers.
+ * The workings, spread out by a rough grid of cells, one to a cell, as Hack
+ * spreads its rooms: the mine office and store first, perhaps a natural
+ * cave, then dug chambers. Some cells stay empty rock.
  */
 function layWorkings(b: LevelBuilder, workings: Working[], dark: number): void {
   const columns = Math.max(3, Math.floor((b.width - 2) / TUNING.cellWidth));
@@ -124,43 +105,17 @@ function layWorkings(b: LevelBuilder, workings: Working[], dark: number): void {
   const built = between(b.random, TUNING.builtRooms);
   for (let i = 0; i < built; i++) kinds.push(i === 0 ? 'office' : 'store');
   if (b.random.chance(TUNING.naturalPocketChance)) kinds.push('pocket');
-  for (let i = between(b.random, TUNING.chambers); i > 0; i--) kinds.push('chamber');
-  for (let i = between(b.random, TUNING.junctions); i > 0; i--) kinds.push('junction');
+  const total = between(b.random, TUNING.chambers);
+  while (kinds.length < total) kinds.push('chamber');
   let cell = 0;
   for (const kind of kinds) {
-    if (kind === 'junction') {
-      placeJunction(b, workings);
-      continue;
-    }
-    // Try the next free cells in turn; past the last cell, anywhere will do.
     for (let attempt = 0; attempt < 4; attempt++) {
       const c = cells[cell++];
-      const area =
-        c === undefined
-          ? { x: 1, y: 1, width: b.width - 2, height: b.height - 2 }
-          : { x: 1 + (c % columns) * cellWidth, y: 1 + Math.floor(c / columns) * cellHeight, width: cellWidth, height: cellHeight };
+      if (c === undefined) break;
+      const area = { x: 1 + (c % columns) * cellWidth, y: 1 + Math.floor(c / columns) * cellHeight, width: cellWidth, height: cellHeight };
       if (placeWorking(b, workings, kind, area, dark)) break;
     }
   }
-}
-
-/** A crossing point in the rock, away from everything, for passages to branch from. */
-function placeJunction(b: LevelBuilder, workings: Working[]): void {
-  // The clear spot farthest from the workings, so the passages reach into empty rock.
-  let best: Point | null = null;
-  let most = -1;
-  for (let tries = 0; tries < 40; tries++) {
-    const p = { x: b.random.int(4, b.width - 5), y: b.random.int(3, b.height - 4) };
-    if (!b.isClear({ x: p.x, y: p.y, width: 1, height: 1 }, 3)) continue;
-    const near = Math.min(...workings.map((w) => Math.abs(centreOf(w.rect).x - p.x) + Math.abs(centreOf(w.rect).y - p.y)));
-    if (near > most) {
-      most = near;
-      best = p;
-    }
-  }
-  if (!best) return;
-  b.set(best.x, best.y, 'corridor', 'dug', false);
-  workings.push({ rect: { x: best.x, y: best.y, width: 1, height: 1 }, kind: 'junction', lit: false, built: false, squares: [best] });
 }
 
 /**
@@ -188,15 +143,18 @@ function spreadOrder(b: LevelBuilder, columns: number, rows: number): number[] {
   return order;
 }
 
-function placeWorking(b: LevelBuilder, workings: Working[], kind: Kind, area: Rect, dark: number): boolean {
+function sizeFor(b: LevelBuilder, kind: Kind): { width: number; height: number } {
+  if (kind === 'pocket') return { width: TUNING.naturalPocketSize[0] ?? 7, height: TUNING.naturalPocketSize[1] ?? 5 };
+  if (kind === 'office' || kind === 'store') return { width: between(b.random, TUNING.builtRoomWidth), height: between(b.random, TUNING.builtRoomHeight) };
+  if (kind === 'side') return { width: between(b.random, TUNING.deadEndRoomWidth), height: between(b.random, TUNING.deadEndRoomHeight) };
+  return { width: between(b.random, TUNING.chamberWidth), height: between(b.random, TUNING.chamberHeight) };
+}
+
+/** Cut one working at a free spot in an area. Returns it, or null when there was no room. */
+function placeWorking(b: LevelBuilder, workings: Working[], kind: Kind, area: Rect, dark: number, margin = 2): Working | null {
   const built = kind === 'office' || kind === 'store';
   for (let tries = 0; tries < 25; tries++) {
-    const size =
-      kind === 'pocket'
-        ? { width: TUNING.naturalPocketSize[0] ?? 7, height: TUNING.naturalPocketSize[1] ?? 5 }
-        : built
-          ? { width: between(b.random, TUNING.builtRoomWidth), height: between(b.random, TUNING.builtRoomHeight) }
-          : { width: between(b.random, TUNING.chamberWidth), height: between(b.random, TUNING.chamberHeight) };
+    const size = sizeFor(b, kind);
     const left = Math.max(2, Math.floor(area.x));
     const top = Math.max(2, Math.floor(area.y));
     const right = Math.min(b.width - 3 - size.width, Math.floor(area.x + area.width) - size.width);
@@ -204,25 +162,25 @@ function placeWorking(b: LevelBuilder, workings: Working[], kind: Kind, area: Re
     if (right < left || bottom < top) continue;
     const rect = { x: b.random.int(left, right), y: b.random.int(top, bottom), ...size };
     const outer = built ? { x: rect.x - 1, y: rect.y - 1, width: rect.width + 2, height: rect.height + 2 } : rect;
-    if (!b.isClear(outer, 2)) continue;
-    // The office and the stores are kept lit; the miners work by lamplight.
+    if (!b.isClear(outer, margin)) continue;
+    // The office and the store are kept lit; the miners work by lamplight.
     const lit = built || !b.random.chance(dark);
+    let working: Working;
     if (built) {
       b.room(rect, lit);
-      workings.push({ rect, kind, lit, built, squares: squaresOf(rect) });
-      return true;
-    }
-    if (kind === 'pocket') {
+      working = { rect, kind, lit, built, squares: squaresOf(rect) };
+    } else if (kind === 'pocket') {
       const squares = cavePocket(b, rect, lit);
       if (squares.length === 0) continue;
-      workings.push({ rect, kind, lit, built, squares });
-      return true;
+      working = { rect, kind, lit, built, squares };
+    } else {
+      b.fill(rect, 'floor', 'dug', lit);
+      working = { rect, kind, lit, built, squares: squaresOf(rect) };
     }
-    b.fill(rect, 'floor', 'dug', lit);
-    workings.push({ rect, kind, lit, built, squares: squaresOf(rect) });
-    return true;
+    workings.push(working);
+    return working;
   }
-  return false;
+  return null;
 }
 
 /** A small natural cave grown in a rectangle: only its largest part is kept. */
@@ -260,29 +218,164 @@ function distance(a: Working, c: Working): number {
   return Math.abs(p.x - q.x) + Math.abs(p.y - q.y);
 }
 
+/**
+ * Turning points for a winding passage between two points: spaced along the
+ * straight line between them, each pushed off to one side by a random
+ * swing, so the passage zigzags. Only points in solid rock are kept.
+ */
+function bendsBetween(b: LevelBuilder, p: Point, q: Point): Point[] {
+  const dx = q.x - p.x;
+  const dy = q.y - p.y;
+  const length = Math.abs(dx) + Math.abs(dy);
+  const count = Math.min(TUNING.mostBends, Math.floor(length / TUNING.bendEvery));
+  const out: Point[] = [];
+  // The swing goes across the main way of travel.
+  const across = Math.abs(dx) >= Math.abs(dy) ? { x: 0, y: 1 } : { x: 1, y: 0 };
+  let side = b.random.chance(0.5) ? 1 : -1;
+  for (let i = 1; i <= count; i++) {
+    const t = i / (count + 1);
+    const swing = between(b.random, TUNING.bendSwing) * side;
+    side = b.random.chance(0.75) ? -side : side;
+    const x = Math.round(p.x + dx * t + across.x * swing);
+    const y = Math.round(p.y + dy * t + across.y * swing);
+    const bend = { x: Math.min(b.width - 3, Math.max(2, x)), y: Math.min(b.height - 3, Math.max(2, y)) };
+    if (b.isClear({ x: bend.x, y: bend.y, width: 1, height: 1 }, 2)) out.push(bend);
+  }
+  return out;
+}
+
+/**
+ * Dig a winding passage between two sets of squares, through the turning
+ * points between them. Falls back to a plain cut if a leg cannot be dug.
+ * Returns the squares it opened, or null when it found no way.
+ */
+function windingCut(b: LevelBuilder, from: readonly Point[], to: readonly Point[], options: CutOptions): Point[] | null {
+  const p = from[Math.floor(from.length / 2)] ?? from[0];
+  const q = to[Math.floor(to.length / 2)] ?? to[0];
+  if (!p || !q) return null;
+  const opened: Point[] = [];
+  let start: readonly Point[] = from;
+  for (const bend of bendsBetween(b, p, q)) {
+    if (b.ground(bend.x, bend.y) !== 'rock') continue;
+    const leg = cut(b, start, [bend], options);
+    if (!leg) break;
+    b.set(bend.x, bend.y, 'corridor', 'dug', false);
+    opened.push(...leg, bend);
+    start = [bend];
+  }
+  const last = cut(b, start, to, options) ?? (start !== from ? cut(b, from, to, options) : null);
+  return last ? [...opened, ...last] : null;
+}
+
+/** Whether any of these squares is part of a two-by-two block of open ground: a passage that has run against another. */
+function widens(b: LevelBuilder, squares: readonly Point[]): boolean {
+  const open = (x: number, y: number): boolean => b.ground(x, y) !== 'rock' && b.ground(x, y) !== 'wall';
+  return squares.some((p) =>
+    [
+      [0, 0],
+      [-1, 0],
+      [0, -1],
+      [-1, -1],
+    ].some(([dx = 0, dy = 0]) => open(p.x + dx, p.y + dy) && open(p.x + dx + 1, p.y + dy) && open(p.x + dx, p.y + dy + 1) && open(p.x + dx + 1, p.y + dy + 1)),
+  );
+}
+
+/**
+ * An optional passage, such as a dead end: dug only if it keeps rock on
+ * both sides all along. Returns its squares, or null, leaving the rock as
+ * it was, when it found no way or ran against open ground.
+ */
+function optionalCut(b: LevelBuilder, from: readonly Point[], to: readonly Point[], keep: readonly Point[] = []): Point[] | null {
+  const dug = windingCut(b, from, to, cutting({ cross: Infinity }));
+  if (!dug) return null;
+  for (const p of keep) b.set(p.x, p.y, 'corridor', 'dug', false);
+  if (!widens(b, [...dug, ...keep])) return dug;
+  for (const p of [...dug, ...keep]) b.set(p.x, p.y, 'rock', 'natural', false);
+  return null;
+}
+
 /** Dig a passage between two workings, through doors where they are built. */
 function join(b: LevelBuilder, a: Working, c: Working): boolean {
   const doorways = new Set<number>();
   for (const w of [a, c]) if (w.built) for (const k of doorwaysOf(b, w.rect)) doorways.add(k);
-  if (cut(b, a.squares, c.squares, cutting({ doorways }))) return true;
-  return false;
+  return windingCut(b, a.squares, c.squares, cutting({ doorways })) !== null;
 }
 
-/** The main ways: each working joined to its nearest neighbour in the network, as a tree. Returns the tree's links. */
-function joinAll(b: LevelBuilder, workings: readonly Working[], haulage: [Working, Working] | null): Map<Working, Set<Working>> {
-  const tree = new Map<Working, Set<Working>>(workings.map((w) => [w, new Set<Working>()]));
-  const link = (p: Working, q: Working): void => {
-    tree.get(p)?.add(q);
-    tree.get(q)?.add(p);
-  };
-  const joined = new Set<Working>();
-  const first = haulage?.[0] ?? workings[0];
-  if (!first) return tree;
-  joined.add(first);
-  if (haulage) {
-    joined.add(haulage[1]);
-    link(haulage[0], haulage[1]);
+function link(tree: Map<Working, Set<Working>>, p: Working, q: Working): void {
+  tree.get(p)?.add(q);
+  tree.get(q)?.add(p);
+}
+
+/**
+ * The rail line: a haulage drift with few bends between two dug chambers
+ * far apart across the mine. Returns the line, from one chamber's far end
+ * to the other's, or null when no two chambers suit.
+ */
+function railLine(b: LevelBuilder, workings: Working[], tree: Map<Working, Set<Working>>): Rail | null {
+  if (!b.random.chance(TUNING.railChance)) return null;
+  const dug = workings.filter((w) => w.kind === 'chamber');
+  const reach = b.width * (TUNING.railLength[1] ?? 0.7);
+  const least = b.width * (TUNING.railLength[0] ?? 0.4);
+  const pairs: [Working, Working, number][] = [];
+  for (let i = 0; i < dug.length; i++) {
+    for (let j = i + 1; j < dug.length; j++) {
+      const d = Math.abs(centreOf(dug[i]!.rect).x - centreOf(dug[j]!.rect).x);
+      if (d <= reach) pairs.push([dug[i]!, dug[j]!, d]);
+    }
   }
+  // Pairs far enough apart first, in a random order; then the rest, farthest first.
+  const order = b.random.shuffle(pairs).sort((p, q) => (p[2] >= least ? least : p[2]) - (q[2] >= least ? least : q[2])).reverse();
+  for (const [p, q] of order) {
+    const path = cut(b, p.squares, q.squares, cutting({ bend: TUNING.railBendCost, wander: 0.3, cross: Infinity }));
+    if (!path || path.length < 4) continue;
+    link(tree, p, q);
+    // The cut runs from q back to p; turn it round and carry it on into both chambers.
+    const line = path.reverse();
+    const intoQ = runOn(b, line, 4);
+    const intoP = runOn(b, [...line].reverse(), 4).reverse();
+    return { line: [...intoP, ...line, ...intoQ] };
+  }
+  return null;
+}
+
+/**
+ * Lay the track along the rail line, then put a cart at one end; on a
+ * cave-in the cart is wrecked part way along, under a fall of rubble.
+ * Returns the squares with track.
+ */
+function layTrack(b: LevelBuilder, rail: Rail, wrecked: boolean): Set<number> {
+  const laid = layRails(b, rail.line);
+  const free = (p: Point): boolean => {
+    const g = b.ground(p.x, p.y);
+    return g === 'corridor' || g === 'floor';
+  };
+  const line = rail.line.filter(free);
+  const end = b.random.chance(0.5) ? line[0] : line[line.length - 1];
+  if (wrecked) {
+    const at = line[Math.floor(line.length * b.random.range(0.35, 0.65))];
+    if (at) {
+      b.feature('broken-cart', at.x, at.y, false);
+      const i = rail.line.indexOf(at);
+      for (const n of [rail.line[i + 1], rail.line[i + 2]]) if (n && free(n)) b.setIfSafe(n.x, n.y, 'rubble');
+      b.notes.push('A rail line runs through part of the mine. A cart lies wrecked on it under a fall of rock.');
+    }
+    if (end) b.feature('mine-cart', end.x, end.y, false);
+  } else {
+    if (end) b.feature('mine-cart', end.x, end.y, false);
+    const second = b.random.chance(TUNING.secondCartChance) ? line[Math.floor(line.length * b.random.range(0.3, 0.7))] : undefined;
+    if (second && second !== end) b.feature('mine-cart', second.x, second.y, false);
+    b.notes.push(`A rail line runs through part of the mine, with ${second ? 'two carts' : 'a cart'} on the track.`);
+  }
+  return laid;
+}
+
+/** The main ways: each working joined to its nearest neighbour in the network, as a tree. */
+function joinAll(b: LevelBuilder, workings: readonly Working[], tree: Map<Working, Set<Working>>): void {
+  const joined = new Set<Working>();
+  const first = workings.find((w) => (tree.get(w)?.size ?? 0) > 0) ?? workings[0];
+  if (!first) return;
+  joined.add(first);
+  for (const q of tree.get(first) ?? []) joined.add(q);
   while (joined.size < workings.length) {
     let best: [Working, Working] | null = null;
     let bestDistance = Infinity;
@@ -298,9 +391,8 @@ function joinAll(b: LevelBuilder, workings: readonly Working[], haulage: [Workin
     }
     if (!best) break;
     joined.add(best[1]);
-    if (join(b, best[0], best[1])) link(best[0], best[1]);
+    if (join(b, best[0], best[1])) link(tree, best[0], best[1]);
   }
-  return tree;
 }
 
 /** Hops between two workings along the tree. */
@@ -338,8 +430,7 @@ function addLoops(b: LevelBuilder, workings: readonly Working[], tree: Map<Worki
     if (made >= wanted) break;
     if (join(b, p, q)) {
       made++;
-      tree.get(p)?.add(q);
-      tree.get(q)?.add(p);
+      link(tree, p, q);
     }
   }
   return made;
@@ -349,6 +440,57 @@ function corridors(b: LevelBuilder): Point[] {
   const out: Point[] = [];
   for (let y = 1; y < b.height - 1; y++) for (let x = 1; x < b.width - 1; x++) if (b.ground(x, y) === 'corridor') out.push({ x, y });
   return out;
+}
+
+/**
+ * Dead-end chambers: small workings in empty rock, each reached by one
+ * winding passage off the nearest passage, and no other way.
+ */
+function addDeadEndRooms(b: LevelBuilder, workings: Working[], dark: number): number {
+  const wanted = between(b.random, TUNING.deadEndRooms);
+  let made = 0;
+  for (let tries = 0; tries < 30 && made < wanted; tries++) {
+    const area = { x: 2, y: 2, width: b.width - 4, height: b.height - 4 };
+    const before = workings.length;
+    const room = placeWorking(b, workings, 'side', area, dark, 3);
+    if (!room) continue;
+    const c = centreOf(room.rect);
+    const near = corridors(b).filter((p) => {
+      const d = Math.abs(p.x - c.x) + Math.abs(p.y - c.y);
+      return d >= TUNING.deadEndRoomReach[0]! && d <= TUNING.deadEndRoomReach[1]!;
+    });
+    if (near.length > 0 && optionalCut(b, room.squares, near)) {
+      made++;
+      continue;
+    }
+    // No way to it: fill it back in.
+    for (const p of room.squares) b.set(p.x, p.y, 'rock', 'natural', false);
+    workings.length = before;
+  }
+  return made;
+}
+
+/**
+ * Dead-end passages: long winding passages off the network that lead into
+ * the rock and stop. A good place for a find.
+ */
+function addBlindPassages(b: LevelBuilder): number {
+  const wanted = between(b.random, TUNING.blindPassages);
+  let made = 0;
+  for (let tries = 0; tries < 80 && made < wanted; tries++) {
+    const list = corridors(b);
+    if (list.length === 0) break;
+    const start = b.random.pick(list);
+    const length = between(b.random, TUNING.blindLength);
+    const angle = b.random.next() * Math.PI * 2;
+    const end = { x: Math.round(start.x + Math.cos(angle) * length), y: Math.round(start.y + Math.sin(angle) * length * 0.6) };
+    if (!b.isClear({ x: end.x, y: end.y, width: 1, height: 1 }, 2)) continue;
+    if (!optionalCut(b, [start], [end], [end])) continue;
+    made++;
+    if (b.random.chance(TUNING.driftFindChance)) b.items.push({ id: b.random.pick(TUNING.driftFinds), x: end.x, y: end.y });
+    else if (b.random.chance(0.5)) b.feature('ore-seam', end.x, end.y, false);
+  }
+  return made;
 }
 
 /** Short crosscuts between two passages that are close in the rock but a long walk apart. */
@@ -384,8 +526,7 @@ function addDrifts(b: LevelBuilder, workings: readonly Working[]): number {
   ];
   for (let tries = 0; tries < 200 && made < wanted; tries++) {
     let start: Point;
-    const fromChamber = b.random.chance(0.35);
-    if (fromChamber) {
+    if (b.random.chance(0.35)) {
       const dug = workings.filter((w) => !w.built && w.kind !== 'pocket');
       if (dug.length === 0) continue;
       start = b.random.pick(b.random.pick(dug).squares);
@@ -394,8 +535,7 @@ function addDrifts(b: LevelBuilder, workings: readonly Working[]): number {
       if (list.length === 0) break;
       start = b.random.pick(list);
     }
-    const heading = b.random.pick(ways);
-    const end = drift(b, start, heading, between(b.random, TUNING.driftLength), 3);
+    const end = drift(b, start, b.random.pick(ways), between(b.random, TUNING.driftLength), 3);
     if (!end) continue;
     made++;
     if (b.random.chance(TUNING.driftFindChance)) b.items.push({ id: b.random.pick(TUNING.driftFinds), x: end.x, y: end.y });
@@ -405,19 +545,19 @@ function addDrifts(b: LevelBuilder, workings: readonly Working[]): number {
 }
 
 /** Part of the mine has fallen in: rubble in some workings and passages, never blocking the only way. */
-function caveIn(b: LevelBuilder, workings: readonly Working[]): void {
-  const dug = workings.filter((w) => !w.built && w.kind !== 'junction');
+function caveIn(b: LevelBuilder, workings: readonly Working[], rails: ReadonlySet<number>): void {
+  const dug = workings.filter((w) => !w.built);
   const targets = b.random.shuffle(dug).slice(0, Math.max(1, Math.floor(dug.length / 2)));
   for (const w of targets) {
     const centre = b.random.pick(w.squares);
     for (let n = between(b.random, TUNING.rubblePerRoom); n > 0; n--) {
       const x = centre.x + b.random.int(-2, 2);
       const y = centre.y + b.random.int(-1, 1);
-      if (b.ground(x, y) === 'floor') b.setIfSafe(x, y, 'rubble');
+      if (b.ground(x, y) === 'floor' && !rails.has(y * b.width + x)) b.setIfSafe(x, y, 'rubble');
     }
   }
   // Falls in the passages too: a short run of rubble here and there.
-  const list = corridors(b);
+  const list = corridors(b).filter((p) => !rails.has(p.y * b.width + p.x));
   for (let n = Math.max(2, Math.floor(list.length / 40)); n > 0 && list.length > 0; n--) {
     const p = b.random.pick(list);
     b.setIfSafe(p.x, p.y, 'rubble');
@@ -426,7 +566,7 @@ function caveIn(b: LevelBuilder, workings: readonly Working[]): void {
 }
 
 /** Old shafts: chasms in some chambers, an extra way down, with a ladder by one. */
-function shafts(b: LevelBuilder, workings: readonly Working[]): void {
+function shafts(b: LevelBuilder, workings: readonly Working[], rails: ReadonlySet<number>): void {
   const count = between(b.random, TUNING.shafts);
   const big = workings.filter((w) => !w.built && w.kind !== 'pocket' && w.rect.width >= 4 && w.rect.height >= 3);
   let ladder = false;
@@ -434,29 +574,56 @@ function shafts(b: LevelBuilder, workings: readonly Working[]): void {
     const x = w.rect.x + b.random.int(1, w.rect.width - 3);
     const y = w.rect.y + b.random.int(0, w.rect.height - 2);
     for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
-      if (b.ground(x + dx, y + dy) === 'floor') b.setIfSafe(x + dx, y + dy, 'chasm');
+      if (b.ground(x + dx, y + dy) === 'floor' && !rails.has((y + dy) * b.width + x + dx)) b.setIfSafe(x + dx, y + dy, 'chasm');
     }
     if (!ladder && b.ground(x - 1, y) === 'floor' && b.feature('mine-ladder', x - 1, y, false)) ladder = true;
   }
   b.notes.push('A shaft level: old shafts drop to the level below.');
 }
 
-/** Flooded workings: shallow water over the floor of some chambers and the low passages. */
+/**
+ * Flooded workings: water has gathered in the low places. A few pools of
+ * shallow water, each spreading from one low square along the floor and
+ * passages, so the water lies in whole runs rather than odd squares. You can
+ * wade through it.
+ */
 function flood(b: LevelBuilder, workings: readonly Working[]): void {
-  for (const w of workings) {
-    if (w.built || !b.random.chance(TUNING.floodedShare * 1.6)) continue;
-    for (const p of w.squares) if (b.ground(p.x, p.y) === 'floor' && b.random.chance(0.85)) b.set(p.x, p.y, 'shallowWater');
+  const wet = (x: number, y: number): boolean => {
+    const g = b.ground(x, y);
+    return g === 'floor' || g === 'corridor';
+  };
+  const lows = [...corridors(b), ...workings.filter((w) => !w.built).flatMap((w) => w.squares)].filter((p) => wet(p.x, p.y));
+  const pools = between(b.random, TUNING.floodPools);
+  for (let n = 0; n < pools && lows.length > 0; n++) {
+    const start = b.random.pick(lows);
+    const size = between(b.random, TUNING.floodPoolSize);
+    const queue = [start];
+    const seen = new Set<number>([start.y * b.width + start.x]);
+    let filled = 0;
+    while (queue.length > 0 && filled < size) {
+      const p = queue.shift()!;
+      if (!wet(p.x, p.y)) continue;
+      b.set(p.x, p.y, 'shallowWater');
+      filled++;
+      for (const [dx, dy] of b.random.shuffle([[1, 0], [-1, 0], [0, 1], [0, -1]] as const)) {
+        const q = { x: p.x + dx, y: p.y + dy };
+        const k = q.y * b.width + q.x;
+        if (!seen.has(k) && wet(q.x, q.y)) {
+          seen.add(k);
+          queue.push(q);
+        }
+      }
+    }
   }
-  for (const p of corridors(b)) if (b.random.chance(TUNING.floodedShare)) b.set(p.x, p.y, 'shallowWater');
-  b.notes.push('Flooded workings: shallow water slows you down.');
+  b.notes.push('Flooded workings: shallow water lies in pools along some passages and chambers. You can wade through it, but it slows you down.');
 }
 
-/** Scenery: lamps in lit workings, the office's ledger, stores' crates and barrels, props in the passages. */
-function dress(b: LevelBuilder, workings: readonly Working[]): void {
+/** Scenery: lamps in lit workings, the office's ledger, the store's crates and barrels, props in the passages. */
+function dress(b: LevelBuilder, workings: readonly Working[], rails: ReadonlySet<number>): void {
+  const clear = (p: Point): boolean => !rails.has(p.y * b.width + p.x);
   for (const w of workings) {
-    if (w.kind === 'junction') continue;
     const { rect } = w;
-    const edge = w.squares.filter((p) => p.y === rect.y || p.y === rect.y + rect.height - 1);
+    const edge = w.squares.filter((p) => (p.y === rect.y || p.y === rect.y + rect.height - 1) && clear(p));
     if (w.lit && edge.length > 0) {
       const p = b.random.pick(edge);
       b.feature('hanging-lamp', p.x, p.y, false);
@@ -471,15 +638,15 @@ function dress(b: LevelBuilder, workings: readonly Working[]): void {
       b.notes.push('The mine office stands in the workings, with the ledger on its table.');
     } else if (w.kind === 'store') put(['crate', 'barrel', 'leaning-tools'], b.random.int(2, 4));
     else if (w.kind !== 'pocket') {
-      put(['barrel', 'crate', 'spoil-heap', 'leaning-tools', 'broken-cart'], b.random.int(0, 2));
+      put(['barrel', 'crate', 'spoil-heap', 'leaning-tools'], b.random.int(0, 2));
       if (b.random.chance(0.35) && edge.length > 0) {
         const p = b.random.pick(edge);
         b.feature('ore-seam', p.x, p.y, false);
       }
     }
   }
-  // Pit props along some passages.
-  for (const p of corridors(b)) if (b.random.chance(0.04)) b.feature('pit-props', p.x, p.y, false);
+  // Pit props along some passages, but not on the track.
+  for (const p of corridors(b)) if (clear(p) && b.random.chance(0.04)) b.feature('pit-props', p.x, p.y, false);
 }
 
 /** A small sealed room with no door, holding a gem heap: reached only by digging. */

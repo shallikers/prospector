@@ -1,58 +1,171 @@
 {
-  "about": "The Darkness, level 16, the spiders' lair. Sizes are in squares. A pair is a least and a most. Shares and chances are from 0 to 1.",
-  "width": [58, 62],
-  "height": [26, 28],
+  "about": "The Darkness, level 16, the spiders' lair: no rooms, only natural caves, and totally dark. Sizes are in squares. A pair is a least and a most. Shares and chances are from 0 to 1. webShare is the share of tunnel squares under web, chamberWebShare the share of cave floor, and webSquareShare the share of webbed squares that also get a web model. webCorners are webs strung across corners. eggSacs and cocoons lie out in the caves; cocoonLootChance is the chance a cocoon has loot from cocoonLoot. lairLoot is what lies in the lair's cocoons.",
+  "width": [
+    74,
+    78
+  ],
+  "height": [
+    32,
+    34
+  ],
   "lair": {
-    "about": "The great spider's lair: the one larger chamber, near the middle of the level. width and height are its size. ways are the tunnels that leave it at the start, before the rest are bored. webShare is the share of its floor under web.",
-    "width": [9, 12],
-    "height": [5, 7],
-    "ways": [2, 3],
+    "about": "The great spider's lair: the one bigger cave, near the middle of the level. width and height are its size. webShare is the share of its floor under web. eggSacs, cocoons and boneHeaps are how many of each lie in it.",
+    "width": [
+      11,
+      13
+    ],
+    "height": [
+      7,
+      8
+    ],
+    "ways": [
+      2,
+      3
+    ],
     "webShare": 0.7,
-    "eggSacs": [4, 7],
-    "cocoons": [3, 5],
-    "boneHeaps": [1, 2]
+    "eggSacs": [
+      4,
+      7
+    ],
+    "cocoons": [
+      3,
+      5
+    ],
+    "boneHeaps": [
+      1,
+      2
+    ]
   },
-  "chambers": {
-    "about": "Small chambers round the lair: how many, their size, and the least rock between a chamber and any other open ground.",
-    "count": [6, 8],
-    "width": [4, 6],
-    "height": [3, 4],
-    "gap": 3
-  },
-  "tunnels": {
-    "about": "The tunnels, bored like worms from the chambers and off one another until openShare of the level is open or worms tunnels have been tried. Each runs up to wormLength steps, its heading swinging by up to turn of a circle a step. joinChance is the chance a tunnel that meets another breaks through into it, closing a loop. forkShare is the share of tunnels that fork off a tunnel. spacing is the rock kept between a tunnel and any other open ground.",
-    "spacing": 2,
-    "openShare": 0.22,
-    "worms": 70,
-    "forkShare": 0.45,
-    "wormLength": [10, 26],
-    "turn": 0.07,
-    "joinChance": 0.6
+  "caves": {
+    "about": "The cave system round the lair, as in the Twisting Caves. caves is how many caves, each roughly caveWidth by caveHeight, with at least gap squares of rock between two caves. reach is the longest tunnel planned between two caves. Every cave is joined in a tree, then loops more tunnels close circuits. deadEnds are blind tunnels deadEndLength long; endPocketChance is the chance one ends in a small pocket. Each tunnel runs in stretches stretch squares long, each as wide as a width picked from tunnelWidths. bend is how far a tunnel swings out to one side, as a share of its length. wander and wanderScale shape the odd tunnel that has to be found the slow way. pillars are the stalagmite pillars in each cave with room for them.",
+    "caves": [
+      10,
+      13
+    ],
+    "caveWidth": [
+      6,
+      10
+    ],
+    "caveHeight": [
+      5,
+      7
+    ],
+    "gap": 3,
+    "reach": 30,
+    "loops": [
+      3,
+      5
+    ],
+    "deadEnds": [
+      6,
+      9
+    ],
+    "deadEndLength": [
+      5,
+      10
+    ],
+    "endPocketChance": 0.5,
+    "tunnelWidths": [
+      1,
+      1,
+      2,
+      2,
+      2,
+      3
+    ],
+    "stretch": [
+      3,
+      7
+    ],
+    "bend": 0.35,
+    "wander": 6,
+    "wanderScale": 5,
+    "pillars": [
+      1,
+      3
+    ]
   },
   "warren": {
-    "about": "The tunnel warren: old dug galleries, straight with square bends, between square-cut chambers. turnCost is how strongly a gallery keeps straight. loops are extra galleries beyond those that join every chamber. drifts are blind galleries, each driftLength long. reach is the longest gallery planned between two chambers. junctions are bare crossings in the rock that galleries also run to. Side drifts then wander off the galleries until openShare of the level is open.",
-    "turnCost": 4,
-    "loops": [6, 9],
-    "drifts": [7, 10],
-    "driftLength": [5, 10],
-    "reach": 24,
-    "junctions": [14, 18],
-    "openShare": 0.27
+    "about": "The tunnel warren: more and smaller caves, in a tangle of narrower tunnels with more loops and blind ends.",
+    "caves": [
+      13,
+      16
+    ],
+    "caveWidth": [
+      5,
+      7
+    ],
+    "caveHeight": [
+      4,
+      6
+    ],
+    "loops": [
+      5,
+      7
+    ],
+    "deadEnds": [
+      8,
+      11
+    ],
+    "tunnelWidths": [
+      1,
+      1,
+      1,
+      2,
+      2
+    ],
+    "bend": 0.5,
+    "pillars": [
+      0,
+      1
+    ]
   },
   "chasm": {
     "about": "A winding chasm down the level beside the lair, crossed by narrow bridges of web-covered rock. width is how wide the chasm is; bridges is how many cross it.",
-    "width": [1, 2],
-    "bridges": [2, 3]
+    "width": [
+      1,
+      2
+    ],
+    "bridges": [
+      2,
+      3
+    ]
   },
   "webShare": 0.3,
   "chamberWebShare": 0.35,
   "webSquareShare": 0.15,
-  "webCorners": [8, 14],
-  "eggSacs": [4, 8],
-  "cocoons": [4, 7],
+  "webCorners": [
+    8,
+    14
+  ],
+  "eggSacs": [
+    4,
+    8
+  ],
+  "cocoons": [
+    4,
+    7
+  ],
   "cocoonLootChance": 0.6,
-  "cocoonLoot": ["gem", "garnet", "amethyst", "topaz", "opal", "potion", "scroll", "dagger", "helmet", "gold-ring", "rope-coil"],
-  "lairLoot": ["gem-heap", "diamond", "ruby", "sapphire", "emerald", "opal"],
-  "mushroomGlows": [1, 3],
-  "mushroomLight": 2
+  "cocoonLoot": [
+    "gem",
+    "garnet",
+    "amethyst",
+    "topaz",
+    "opal",
+    "potion",
+    "scroll",
+    "dagger",
+    "helmet",
+    "gold-ring",
+    "rope-coil"
+  ],
+  "lairLoot": [
+    "gem-heap",
+    "diamond",
+    "ruby",
+    "sapphire",
+    "emerald",
+    "opal"
+  ]
 }

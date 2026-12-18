@@ -8,7 +8,6 @@ import {
   IcosahedronGeometry,
   InstancedMesh,
   Matrix4,
-  MeshBasicMaterial,
   MeshLambertMaterial,
   PerspectiveCamera,
   PlaneGeometry,
@@ -32,8 +31,9 @@ import type { Knowledge } from '../rules/sight';
 import { FinishMap } from '../render/finish';
 import { LevelView } from '../render/levelView';
 import { disposeObject, makeShadeUniform, setShade, shadeObject } from '../render/shadeMaterial';
-import { lookOf, settingsFor, type Overlay } from './levelLook';
-import { LookLab, browserStore, paletteFor, type LookSettings } from './lookSettings';
+import { WaterView, type Liquid, type LiquidSquare } from '../render/waterView';
+import { biomePalette, lookOf, palettesOf, settingsFor, type Overlay } from './levelLook';
+import { LookLab, browserStore, type LookSettings } from './lookSettings';
 import { shadeFor } from './shading';
 
 /**
@@ -55,6 +55,8 @@ interface View {
   scenery: boolean;
   dark: boolean;
   text: boolean;
+  /** Which of the biome's suggested palettes to draw with, by id, or 'lab' for the look lab's own. */
+  colours: string;
 }
 
 const MODEL_SIZE = 1.3;
@@ -77,6 +79,7 @@ export function runLevelLab(root: HTMLElement): void {
     scenery: true,
     dark: true,
     text: false,
+    colours: params.get('colours') ?? '',
   };
 
   const page = document.createElement('div');
@@ -87,6 +90,7 @@ export function runLevelLab(root: HTMLElement): void {
       <div class="row">
         <button class="regenerate" title="A new dungeon: every level made again from a new seed">Regenerate</button>
         <label>Variant <select name="variant"></select></label>
+        <label>Colours <select name="colours"></select></label>
         <label>Seed <input name="seed" size="11"></label>
         <label><input type="checkbox" name="monsters"> Monsters</label>
         <label><input type="checkbox" name="items"> Items</label>
@@ -103,6 +107,7 @@ export function runLevelLab(root: HTMLElement): void {
   const notes = need<HTMLElement>(page, '.notes');
   const map = need<HTMLPreElement>(page, '.map');
   const variantSelect = need<HTMLSelectElement>(page, '[name=variant]');
+  const colourSelect = need<HTMLSelectElement>(page, '[name=colours]');
   const seedInput = need<HTMLInputElement>(page, '[name=seed]');
 
   // One button per level, grouped and coloured by biome, then the two extra places.
@@ -130,6 +135,10 @@ export function runLevelLab(root: HTMLElement): void {
   need<HTMLButtonElement>(page, '.regenerate').addEventListener('click', () => {
     view.seed = randomSeed();
     show();
+  });
+  colourSelect.addEventListener('change', () => {
+    view.colours = colourSelect.value;
+    show(false);
   });
   variantSelect.addEventListener('change', () => {
     view.variant = variantSelect.value;
@@ -182,8 +191,13 @@ export function runLevelLab(root: HTMLElement): void {
     for (const [id, button] of levelButtons) button.classList.toggle('chosen', id === view.level);
     variantSelect.innerHTML = `<option value="">Any variant</option>${(generator?.variants ?? []).map((v) => `<option>${v}</option>`).join('')}`;
     variantSelect.value = view.variant;
+    // The biome's suggested palettes, first one chosen unless another is asked for, and the look lab's own.
+    const suggested = palettesOf(level.biome);
+    if (view.colours !== 'lab' && !suggested.some((p) => p.id === view.colours)) view.colours = suggested[0]?.id ?? 'lab';
+    colourSelect.innerHTML = [...suggested.map((p, i) => `<option value="${p.id}">${String.fromCharCode(65 + i)}: ${p.name}</option>`), '<option value="lab">The look lab\'s colours</option>'].join('');
+    colourSelect.value = view.colours;
     seedInput.value = String(view.seed);
-    history.replaceState(null, '', `#levels=${new URLSearchParams({ level: String(view.level), seed: String(view.seed), ...(view.variant ? { variant: view.variant } : {}) }).toString()}`);
+    history.replaceState(null, '', `#levels=${new URLSearchParams({ level: String(view.level), seed: String(view.seed), ...(view.variant ? { variant: view.variant } : {}), colours: view.colours }).toString()}`);
 
     if (drawn) {
       scene.remove(drawn);
@@ -210,6 +224,7 @@ export function runLevelLab(root: HTMLElement): void {
       camera.updateProjectionMatrix();
     }
     orbit.update();
+    (drawn?.userData.water as WaterView | undefined)?.tick(performance.now() / 1000);
     renderer.render(scene, camera);
   });
 
@@ -224,6 +239,12 @@ export function runLevelLab(root: HTMLElement): void {
       show();
     },
     regenerate: () => need<HTMLButtonElement>(page, '.regenerate').click(),
+    /** Put the camera at a point, looking at another, for close-up checks. */
+    look: (from: [number, number, number], at: [number, number, number]) => {
+      camera.position.set(...from);
+      orbit.target.set(...at);
+      orbit.update();
+    },
     current: () => (current ? { id: current.id, seed: current.seed, variant: current.variant, width: current.width, height: current.height, monsters: current.monsters.length } : null),
   };
 }
@@ -253,33 +274,62 @@ function drawLevel(level: GeneratedLevel, view: View, models: ReadonlyMap<string
   const shape = settingsFor(level.biome, labSettings);
   // Out of the dark, every square is lit as a lit room is.
   const settings: LookSettings = view.dark ? shape : { ...shape, light: { litRoom: shape.light.litRoom, corridor: shape.light.litRoom, darkRoom: shape.light.litRoom } };
-  const levelView = new LevelView(look.map, paletteFor(settings), settings, new FinishMap(look.map, look.finish));
+  const palette = biomePalette(view.colours, settings);
+  const levelView = new LevelView(look.map, palette, settings, new FinishMap(look.map, look.finish));
   levelView.applySettings(settings);
   levelView.refresh({ sight: ALL_SEEN, prospector: NOBODY, settings });
   group.add(levelView.object);
   const ground = (x: number, y: number): number => levelView.groundAt(x, y);
   const shadeAt = (x: number, y: number) => shadeFor(look.map.at({ x, y }), 'visible', 1000, settings);
 
+  // Water and lava as smooth surfaces with round shores; deep water's shore is shallow.
+  const liquid = (kinds: readonly Overlay[]): LiquidSquare[] =>
+    look.overlays.filter((o) => kinds.includes(o.kind)).map(({ x, y }) => ({ x, y, brightness: shadeAt(x, y).brightness }));
+  const water = new WaterView(level.width, level.height, new Map<Liquid, LiquidSquare[]>([
+    ['shallow', liquid(['shallowWater', 'deepWater'])],
+    ['deep', liquid(['deepWater'])],
+    ['lava', liquid(['lava'])],
+  ]), palette.water);
+  group.add(water.object);
+  group.userData.water = water;
+
   const batches = new Batches();
-  for (const { kind, x, y } of look.overlays) drawOverlay(batches, kind, x, y, ground(x, y), shadeAt(x, y).brightness);
+  const bridges = new Set(look.overlays.filter((o) => o.kind === 'bridge').map(({ x, y }) => `${x},${y}`));
+  const stone = level.biome === 'river-argand';
+  const wet = new Set(look.overlays.filter((o) => o.kind === 'shallowWater' || o.kind === 'deepWater').map(({ x, y }) => `${x},${y}`));
+  for (const { kind, x, y } of look.overlays) {
+    if (kind === 'bridge' && stone) drawStoneBridge(batches, x, y, ground(x, y), shadeAt(x, y).brightness, bridges, wet);
+    else drawOverlay(batches, kind, x, y, ground(x, y), shadeAt(x, y).brightness);
+  }
   const laid = batches.meshes();
   if (laid.length > 0) group.add(...laid);
 
+  // Each kind of model is built once for each light it stands in, then copied: a copy shares the original's shapes
+  // and materials, so a level with hundreds of mushrooms or rails draws quickly.
+  const built = new Map<string, Object3D | null>();
   const place = (id: string, x: number, y: number, turn: number, scale: number): void => {
-    const entry = models.get(id);
-    let model: Object3D | null = null;
-    try {
-      model = entry ? entry.build() : null;
-    } catch {
-      model = null;
+    const shade = shadeAt(x, y);
+    const key = `${id}|${shade.brightness.toFixed(2)}|${shade.saturation.toFixed(2)}`;
+    let original = built.get(key);
+    if (original === undefined) {
+      original = null;
+      try {
+        original = models.get(id)?.build() ?? null;
+      } catch {
+        original = null;
+      }
+      if (original) {
+        const uniform = makeShadeUniform();
+        shadeObject(original, uniform);
+        setShade(uniform, shade);
+      }
+      built.set(key, original);
     }
-    if (!model) return;
+    if (!original) return;
+    const model = original.clone();
     model.scale.multiplyScalar(scale);
     model.position.set(x, ground(x, y), y);
     model.rotation.y = turn * (Math.PI / 2);
-    const shade = makeShadeUniform();
-    shadeObject(model, shade);
-    setShade(shade, shadeAt(x, y));
     group.add(model);
   };
   // The stairs up stand where the ground says so; the vault, reached by magic, has none.
@@ -316,7 +366,8 @@ class Batches {
   }
 }
 
-const plane = (): BufferGeometry => new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+/** How high bridge planks lie above the floor, clear of the water under them. */
+const BRIDGE_LIFT = 0.12;
 const lambert = (): Material => new MeshLambertMaterial({ flatShading: true });
 const UP = new Vector3(0, 1, 0);
 const at = (x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, turn = 0): Matrix4 =>
@@ -327,13 +378,9 @@ function drawOverlay(batches: Batches, kind: Overlay, x: number, z: number, floo
   const wobble = (((x * 73856093) ^ (z * 19349663)) >>> 0) % 1000 / 1000;
   switch (kind) {
     case 'shallowWater':
-      batches.add('water', plane, () => new MeshLambertMaterial({ transparent: true, opacity: 0.6, side: DoubleSide }), at(x, floor + 0.05, z), 0x3f86b8, shade);
-      return;
     case 'deepWater':
-      batches.add('deep', plane, () => new MeshLambertMaterial({ transparent: true, opacity: 0.9 }), at(x, -0.3, z, 1.02, 1, 1.02), 0x1c4f86, shade);
-      return;
     case 'lava':
-      batches.add('lava', plane, () => new MeshBasicMaterial({ color: 0xffffff }), at(x, -0.25, z, 1.02, 1, 1.02), wobble > 0.5 ? 0xff6a1a : 0xff8c2a, 1);
+      // Drawn by the water view.
       return;
     case 'rubble':
       for (let i = 0; i < 4; i++) {
@@ -348,10 +395,27 @@ function drawOverlay(batches: Batches, kind: Overlay, x: number, z: number, floo
       }
       return;
     case 'bridge':
-      batches.add('planks', () => new BoxGeometry(0.98, 0.08, 0.98).translate(0, -0.04, 0), lambert, at(x, floor + 0.04, z), 0x7a6146, shade);
+      batches.add('planks', () => new BoxGeometry(0.98, 0.08, 0.98).translate(0, -0.04, 0), lambert, at(x, floor + BRIDGE_LIFT, z), 0x7a6146, shade);
       return;
     case 'stairsUp':
       return;
+  }
+}
+
+/** A square of the dwarves' stone bridge: a stone deck, with a parapet on each side that faces water. */
+function drawStoneBridge(batches: Batches, x: number, z: number, floor: number, shade: number, bridges: ReadonlySet<string>, wet: ReadonlySet<string>): void {
+  batches.add('bridge-deck', () => new BoxGeometry(1, 0.16, 1).translate(0, -0.08, 0), lambert, at(x, floor + BRIDGE_LIFT, z), 0x8d8a84, shade);
+  for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const) {
+    const key = `${x + dx},${z + dz}`;
+    if (bridges.has(key) || !wet.has(key)) continue;
+    const along = dx === 0;
+    batches.add('bridge-parapet', () => new BoxGeometry(1, 0.42, 0.18).translate(0, 0.21, 0), lambert,
+      at(x + dx * 0.41, floor + BRIDGE_LIFT, z + dz * 0.41, 1, 1, 1, along ? 0 : Math.PI / 2), 0xa19d95, shade);
+    // A post with a cap on every other square, so the parapet reads as dressed stone.
+    if ((along ? x : z) % 2 === 0) {
+      batches.add('bridge-post', () => new BoxGeometry(0.3, 0.6, 0.3).translate(0, 0.3, 0), lambert,
+        at(x + dx * 0.41, floor + BRIDGE_LIFT, z + dz * 0.41), 0xb3ada3, shade);
+    }
   }
 }
 
@@ -375,6 +439,7 @@ function dispose(group: Group): void {
   group.traverse((object) => {
     if (object instanceof InstancedMesh) object.dispose();
   });
+  (group.userData.water as WaterView | undefined)?.dispose();
   disposeObject(group);
 }
 

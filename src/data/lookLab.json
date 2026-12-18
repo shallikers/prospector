@@ -321,5 +321,36 @@
     "rubbleLargest": 0.17,
     "rubbleReach": 0.5,
     "about": "How the level wears. dirtColour: the colour dirt multiplies into a surface. blotchScale and speckleScale: how many dirt blotches and specks to a square. blotchFrom and blotchTo: how much of the floor the blotches cover, and how soft their edges are. blotchStrength: how dark a blotch is at full dirt. footHeight and footStrength: how far up a wall the grime at its foot reaches, in squares, and how dark it is. layerScale: how many rock layers to a square up a dug wall; layerStretch and layerWander: how long and how wavy they are. layerStrength and grainStrength: how dark the layers and the fine grain are at full grain. grainScale: specks of grain to a square. The rest set how a damaged built place looks, at full damage in a ruined room. blockTilt and blockTwist: how far a wall block or kerb tips and turns, in radians. blockChip: the most a block shrinks, as a share, where its edges have broken off. blockPush: how far it sits out of or into its wall. blockDarken: how much darker a broken block gets. blockMissing: the share of blocks that have fallen out. tileTilt, tileSink, tileTwist and tileShrink: how far a floor tile tips, sinks, turns and shrinks, opening its joints. rubblePerSquare: chunks of fallen stone to a square of wall; rubbleSmallest and rubbleLargest: their sizes; rubbleReach: how far from the wall they lie."
+  },
+  "water": {
+    "perSquare": 6,
+    "rounding": 0.45,
+    "shallow": {
+      "height": 0.05,
+      "shore": "#9fd3e0",
+      "colour": "#2f86a8",
+      "opacity": 0.55,
+      "deepOpacity": 0.75
+    },
+    "deep": {
+      "height": 0.07,
+      "shore": "#3a8db0",
+      "colour": "#0d2f57",
+      "opacity": 0.92,
+      "deepOpacity": 0.98
+    },
+    "lava": {
+      "height": 0.07,
+      "shore": "#3a1608",
+      "colour": "#ff6a14",
+      "hot": "#ffd25a",
+      "opacity": 1,
+      "deepOpacity": 1
+    },
+    "rippleScale": 2.2,
+    "rippleSpeed": 0.35,
+    "flowSpeed": 0.18,
+    "glint": 0.5,
+    "about": "Water and lava surfaces. perSquare: how finely the outline is traced. rounding: how round the edges are, as the width of the blur over the squares, in squares. For each kind: height above the floor, the colour at the shore and out in the middle, and how see-through it is at the shore (opacity) and in the middle (deepOpacity); lava's hot colour shows in its brightest streaks. rippleScale: ripples to a square. rippleSpeed: how fast they move. flowSpeed: how fast lava creeps. glint: how bright the light catches on ripples."
   }
 }
