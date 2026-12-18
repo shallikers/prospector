@@ -1,6 +1,7 @@
 import levelGen from '../../data/levelGen.json';
 import { SeededRandom } from '../../core/random';
 import { biomeFor } from '../biomes';
+import { cutArtifactRoom } from './artifactRoom';
 import { LevelBuilder, type GeneratedLevel, type LevelId } from './level';
 import { populate } from './populate';
 
@@ -8,7 +9,7 @@ import { populate } from './populate';
  * The level generators. Each biome has one, in its own file under
  * ./biomes, which makes the shape of the level: its rooms, caves, water and
  * scenery. This file picks the right one for a level, then adds what every
- * level shares: the landmarks, the monsters and the loose items.
+ * level shares: the landmarks, the artifact rooms, the monsters and the loose items.
  *
  * A dungeon has one seed. Each level's seed comes from it, so the same
  * dungeon always has the same levels, and a new seed gives a new dungeon.
@@ -17,8 +18,11 @@ import { populate } from './populate';
 /** What a generator is told about the dungeon it is building a level of. */
 export interface DungeonContext {
   readonly dungeonSeed: number;
-  /** The levels the XYZZY boulder and the two PLOVER monoliths stand on. */
-  readonly landmarks: { readonly xyzzy: number; readonly ploverFirst: number; readonly ploverSecond: number };
+  /**
+   * Where the landmarks are: the level the XYZZY boulder stands on, the level whose artifact room holds the
+   * scroll of PLOVER, and the level whose artifact room holds a scroll of XYZZY, or null when there is none.
+   */
+  readonly landmarks: { readonly xyzzy: number; readonly ploverScroll: number; readonly xyzzyScroll: number | null };
 }
 
 /** One biome's generator. */
@@ -57,13 +61,12 @@ export function dungeonContext(dungeonSeed: number): DungeonContext {
   const random = new SeededRandom(dungeonSeed ^ 0x51a7e5);
   const between = ([first, last]: readonly number[]): number => random.int(first ?? 1, last ?? first ?? 1);
   const marks = levelGen.landmarks;
-  let ploverSecond = between(marks.ploverSecondLevels);
-  // The Darkness has no room for a monolith among its webs; the Maze level is the minotaur's alone.
-  if (ploverSecond === 16) ploverSecond = 15;
-  return {
-    dungeonSeed,
-    landmarks: { xyzzy: between(marks.xyzzyLevels), ploverFirst: between(marks.ploverFirstLevels), ploverSecond },
-  };
+  const xyzzy = between(marks.xyzzyLevels);
+  const ploverScroll = between(marks.ploverScrollLevels);
+  // The scroll of XYZZY is never on the boulder's own level, nor in the same room as the scroll of PLOVER.
+  const xyzzyChoices = marks.xyzzyScrollLevels.filter((l) => l !== xyzzy && l !== ploverScroll);
+  const xyzzyScroll = random.chance(marks.xyzzyScrollChance) && xyzzyChoices.length > 0 ? random.pick(xyzzyChoices) : null;
+  return { dungeonSeed, landmarks: { xyzzy, ploverScroll, xyzzyScroll } };
 }
 
 /** Make one level of a dungeon. Ask for a variant by name, or leave it to the seed. */
@@ -95,15 +98,41 @@ export function generateLevel(level: LevelId, dungeonSeed: number, variant?: str
   };
 }
 
-/** The XYZZY boulder, the PLOVER monoliths and the odd plain monolith, on their levels. */
+/**
+ * The XYZZY boulder on its level, and the artifact room: a small walled shrine with an obelisk that teaches a
+ * skill. One level's room holds the scroll of PLOVER, and one may hold a scroll of XYZZY. Other levels have a
+ * room by chance. A level with no block of rock big enough has none; the scroll of PLOVER then lies loose.
+ */
 function placeLandmarks(builder: LevelBuilder, level: number, dungeon: DungeonContext): void {
+  const marks = levelGen.landmarks;
   const away = [builder.start, ...(builder.exit ? [builder.exit] : [])];
-  const put = (id: string, note: string): void => {
+  if (level === dungeon.landmarks.xyzzy) {
     const spot = builder.freeSquare(away, 4);
-    if (spot && builder.feature(id, spot.x, spot.y, true)) builder.notes.push(note);
-  };
-  if (level === dungeon.landmarks.xyzzy) put('xyzzy-boulder', 'The XYZZY boulder stands on this level.');
-  if (level === dungeon.landmarks.ploverFirst) put('plover-monolith', 'The first PLOVER monolith stands here: it gives the scroll.');
-  if (level === dungeon.landmarks.ploverSecond) put('plover-monolith', 'The second PLOVER monolith stands here: read the scroll beside it to reach the vault.');
-  if (level < 19 && builder.random.chance(levelGen.landmarks.monolithChance)) put('monolith', 'A monolith with an engraving stands here.');
+    if (spot && builder.feature('xyzzy-boulder', spot.x, spot.y, true)) {
+      builder.notes.push('The XYZZY boulder stands on this level. Reading a scroll of XYZZY anywhere brings you back to it.');
+    }
+  }
+  if (marks.noArtifactRooms.includes(level)) return;
+  const scroll = level === dungeon.landmarks.ploverScroll ? 'plover-scroll' : level === dungeon.landmarks.xyzzyScroll ? 'xyzzy-scroll' : undefined;
+  if (!scroll && !builder.random.chance(marks.artifactRoomChance)) return;
+  const large = builder.random.chance(marks.largeRoomChance);
+  const room = cutArtifactRoom(builder, { large, scroll });
+  if (room) {
+    builder.notes.push(
+      large
+        ? 'An artifact room: an obelisk in a walled shrine, 5 by 5 inside, with a brazier at each corner. Reading the obelisk teaches a skill.'
+        : 'An artifact room: an obelisk in a walled shrine, 3 by 3 inside. Reading the obelisk teaches a skill.',
+    );
+  }
+  if (scroll === 'plover-scroll') {
+    // The way to the vault is never lost: with no room for the shrine, the scroll lies loose on the floor.
+    if (!room) {
+      const spot = builder.freeSquare(away, 4, ['floor', 'corridor']);
+      if (spot) builder.items.push({ id: scroll, x: spot.x, y: spot.y });
+    }
+    builder.notes.push(
+      `A scroll of PLOVER lies ${room ? 'by the obelisk' : 'on the floor'}. It is always named, never unidentified. Reading it takes you to the treasure vault, which holds another scroll of PLOVER that brings you back to where you read this one.`,
+    );
+  }
+  if (scroll === 'xyzzy-scroll' && room) builder.notes.push('A scroll of XYZZY lies by the obelisk. Reading it takes you back to the XYZZY boulder in the Old Mine.');
 }

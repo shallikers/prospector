@@ -1,27 +1,28 @@
 {
-  "about": "The Defences, levels 12 and 13: a castle of grey stone. A moat rings the curtain wall, with a tower at each corner; a drawbridge and a gatehouse on the west let you in. Inside are a courtyard, the great hall and small rooms, joined by two-wide main corridors and one-wide side passages. Dug approach tunnels wind through the rock outside. Sizes are in squares. A pair given for width and height grows from level 12 to level 13; any other pair is a least and a most. Light radii are in squares. maxRooms is the most small rooms inside the walls: once the variant's own rooms are in, fillers from fillers are added wherever they still fit. moatWidth is how wide the moat is. towerRadius is the size of a corner tower; roundTowerChance the chance a tower is round rather than square. gatePassage is the length of the gate passage between its two portcullises. pillarPitch is the gap between pillars in the pillar hall. torchSpacing is how far apart torches are along the corridors. rubble, pressurePlates and wallBanners are how many of each. shopGoods are the goods out in the dealer's shop. roomGap is the least number of squares from a room's walls to another room's, so a two-wide corridor can run between them.",
+  "about": "The Defences, levels 12 and 13: a castle of grey stone. A moat rings the curtain wall, with a tower at each corner; a drawbridge and a gatehouse on the west let you in. Inside are a courtyard, the great hall and small rooms, joined by two-wide main corridors and one-wide side passages. Dug approach tunnels wind through the rock west and south of the moat. Below the castle, behind a portcullis, are the dungeons: a prison block of cells either side of a short corridor, the gaoler's room and the torture chamber. Sizes are in squares. A pair given for width and height grows from level 12 to level 13; any other pair is a least and a most. Light radii are in squares. maxRooms is the most small rooms inside the walls; roomSamples is how many of the places a room fits are weighed up to find a snug one: once the variant's own rooms are in, fillers from fillers are added wherever they still fit. moatWidth is how wide the moat is. towerRadius is the size of a corner tower; roundTowerChance the chance a tower is round rather than square. gatePassage is the length of the gate passage between its two portcullises. pillarPitch is the gap between pillars in the pillar hall. torchSpacing is how far apart torches are along the corridors. rubble, pressurePlates and wallBanners are how many of each. shopGoods are the goods out in the dealer's shop. roomGap is the least number of squares from a room's walls to another room's, so a two-wide corridor can run between them; fillerGap is the same for the filler rooms, which may squeeze in closer.",
   "width": [
-    74,
-    78
+    62,
+    64
   ],
   "height": [
-    32,
-    34
+    60,
+    62
   ],
   "moatWidth": 2,
   "towerRadius": 2.5,
   "roundTowerChance": 0.5,
   "gatePassage": 3,
   "outside": {
-    "about": "The rock west of the moat where the approach tunnels run. width is how many columns it takes. chambers are small dug chambers on the tunnels; chamberWidth and chamberHeight their size. worms is how many tunnels are bored from the drawbridge road and the chambers; wormLength, turn and joinChance shape each tunnel as in the Twisting Caves. spacing is the rock kept between two tunnels. sallyPortChance is the chance a tunnel also reaches a secret sally port in a west tower, with a causeway across the moat.",
+    "about": "The rock west and south of the moat where the approach tunnels run. width is how many columns it takes on the west; south how many rows it takes below the moat. chambers are small dug chambers on the tunnels: firstChambers of them are dug before the tunnels, far from the drawbridge road (one south of the moat if there is room there), for the tunnels to make for, and the rest open off blind tunnel ends; chamberWidth and chamberHeight their size. worms is how many tunnels are bored from the drawbridge road and the chambers; wormLength, turn and joinChance shape each tunnel as in the Twisting Caves. spacing is the rock kept between two tunnels. sallyPortChance is the chance a tunnel also reaches a secret sally port in a west tower, with a causeway across the moat. pockets is how many 5 by 5 blocks of plain rock are kept clear of the tunnels, next to one, for an artifact room; pocketSize is their size.",
     "width": [
-      12,
-      14
+      15,
+      17
     ],
     "chambers": [
-      2,
-      3
+      4,
+      6
     ],
+    "firstChambers": 2,
     "chamberWidth": [
       3,
       4
@@ -30,7 +31,7 @@
       3,
       3
     ],
-    "worms": 14,
+    "worms": 22,
     "wormLength": [
       8,
       18
@@ -38,24 +39,31 @@
     "turn": 0.05,
     "joinChance": 0.5,
     "spacing": 2,
-    "sallyPortChance": 0.6
+    "sallyPortChance": 0.6,
+    "south": [
+      0,
+      0
+    ],
+    "pockets": 2,
+    "pocketSize": 5
   },
   "corridors": {
-    "about": "The corridors inside the castle. The main ways, which join every room to the rest, are two wide. turnCost is how strongly a corridor keeps straight. loops are one-wide side passages beyond the main ways, so there is more than one way round. deadEnds are blind one-wide passages, each deadEndLength long. secretDoorChance is the chance a side passage ends in a secret door.",
+    "about": "The corridors inside the castle. The main ways, which join every room to the rest, are two wide. turnCost is how strongly a corridor keeps straight. loops are one-wide side passages beyond the main ways, so there is more than one way round. deadEnds are blind one-wide passages, each deadEndLength long. secretDoorChance is the chance a side passage ends in a secret door. searchMargin is how far beyond the box round two rooms a corridor between them first looks for a way, before it looks anywhere in the castle.",
     "turnCost": 3,
     "loops": [
-      4,
-      6
+      6,
+      8
     ],
     "deadEnds": [
-      4,
-      6
+      6,
+      9
     ],
     "deadEndLength": [
       3,
       6
     ],
-    "secretDoorChance": 0.2
+    "secretDoorChance": 0.2,
+    "searchMargin": 6
   },
   "roomSizes": {
     "about": "The floor of each kind of room, inside its walls: width then height, each a least and a most.",
@@ -224,7 +232,8 @@
     ]
   },
   "pillarPitch": 3,
-  "maxRooms": 11,
+  "maxRooms": 18,
+  "roomSamples": 60,
   "fillers": [
     "guardroom",
     "store",
@@ -319,5 +328,29 @@
       ]
     }
   },
-  "roomGap": 2
+  "roomGap": 2,
+  "prison": {
+    "about": "The dungeons. A short corridor behind a portcullis, with a row of cells either side: cells is how many on the north side (the south side has one more), each cellWidth wide and cellDepth deep. At the far end of the corridor the gaoler's room takes the place of a cell, and a door leads on to the torture chamber, tortureWidth wide. stub is the length of the narrow walled passage from the castle to the portcullis. skeletonChance and bonesChance are the chances a cell holds a skeleton in shackles or loose bones; windowChance the chance a cell's front has a barred window beside its door.",
+    "cells": [
+      2,
+      3
+    ],
+    "cellWidth": 2,
+    "cellDepth": [
+      2,
+      3
+    ],
+    "tortureWidth": [
+      5,
+      6
+    ],
+    "stub": [
+      2,
+      3
+    ],
+    "skeletonChance": 0.35,
+    "bonesChance": 0.3,
+    "windowChance": 0.8
+  },
+  "fillerGap": 1
 }

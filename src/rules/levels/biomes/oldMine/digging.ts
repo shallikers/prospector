@@ -1,5 +1,5 @@
 import type { Point } from '../../../grid';
-import { type Ground, type LevelBuilder, type Made, type Rect } from '../../level';
+import { isWalkable, type Ground, type LevelBuilder, type Made, type Rect } from '../../level';
 
 /**
  * Digging tools for the Old Mine and the Mine Town. Miners cut straight
@@ -45,6 +45,8 @@ export interface CutOptions {
   readonly longest?: number;
   /** How many squares from the map's edge the passage keeps; 1, the default, lets it run beside the outer rock. */
   readonly margin?: number;
+  /** Only search inside this rectangle: quick for short passages on a big map. */
+  readonly within?: Rect;
 }
 
 const OPEN_FOR_SIDE = (g: Ground): boolean => g !== 'rock' && g !== 'wall';
@@ -62,8 +64,17 @@ export function cut(b: LevelBuilder, from: readonly Point[], to: readonly Point[
   const crossable = options.crossable ?? new Set<Ground>();
   const cross = options.cross ?? Infinity;
   const margin = options.margin ?? 1;
-  const noise = new Float64Array(size);
-  for (let i = 0; i < size; i++) noise[i] = b.random.next() * options.wander;
+  const within = options.within;
+  // Each square's random cost is drawn the first time the search reaches it.
+  const noise = new Float64Array(size).fill(-1);
+  const noiseAt = (k: number): number => {
+    let n = noise[k] ?? 0;
+    if (n < 0) {
+      n = b.random.next() * options.wander;
+      noise[k] = n;
+    }
+    return n;
+  };
   // States are a square and the way the passage was heading into it.
   const cost = new Float64Array(size * 4).fill(Infinity);
   const back = new Int32Array(size * 4).fill(-1);
@@ -97,13 +108,14 @@ export function cut(b: LevelBuilder, from: readonly Point[], to: readonly Point[
       const x = hx + s.x;
       const y = hy + s.y;
       if (!b.interior(x, y)) continue;
+      if (within && (x < within.x || y < within.y || x >= within.x + within.width || y >= within.y + within.height)) continue;
       const nk = y * w + x;
       if (starts.has(nk)) continue;
       if ((x < margin || y < margin || x >= w - margin || y >= b.height - margin) && !goals.has(nk)) continue;
       const g = b.ground(x, y);
       let step: number;
       if (goals.has(nk)) step = 1;
-      else if (g === 'rock') step = 1 + (noise[nk] ?? 0) + besideCost(b, x, y, hx, hy, goals, options.beside, options.near ?? 0);
+      else if (g === 'rock') step = 1 + noiseAt(nk) + besideCost(b, x, y, hx, hy, goals, options.beside, options.near ?? 0);
       else if (g === 'wall' && doorways.has(nk)) step = 3;
       else if (crossable.has(g) && Number.isFinite(cross)) step = cross;
       else continue;
@@ -233,9 +245,29 @@ function solidAhead(b: LevelBuilder, x: number, y: number, dir: Point): boolean 
   return checks.every((p) => b.interior(p.x, p.y) && b.ground(p.x, p.y) === 'rock');
 }
 
-/** Steps along walkable ground between two squares, or Infinity. */
-export function walkDistance(b: LevelBuilder, from: Point, to: Point): number {
-  return b.distances(from).get(to.y * b.width + to.x) ?? Infinity;
+/** Steps along walkable ground between two squares, or Infinity; the search gives up past `most` steps. */
+export function walkDistance(b: LevelBuilder, from: Point, to: Point, most = Infinity): number {
+  const w = b.width;
+  const goal = to.y * w + to.x;
+  const seen = new Map<number, number>([[from.y * w + from.x, 0]]);
+  const queue = [from.y * w + from.x];
+  for (let i = 0; i < queue.length; i++) {
+    const here = queue[i]!;
+    const d = seen.get(here) ?? 0;
+    if (here === goal) return d;
+    if (d >= most) continue;
+    const x = here % w;
+    const y = Math.floor(here / w);
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const k = (y + dy) * w + x + dx;
+        if (seen.has(k) || !b.inside(x + dx, y + dy) || !isWalkable(b.ground(x + dx, y + dy))) continue;
+        seen.set(k, d + 1);
+        queue.push(k);
+      }
+    }
+  }
+  return Infinity;
 }
 
 /** A small priority queue, cheapest first. */

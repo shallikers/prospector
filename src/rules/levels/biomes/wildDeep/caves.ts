@@ -171,55 +171,73 @@ export function route(b: LevelBuilder, from: readonly Point[], to: readonly Poin
   const toSet = new Set(to.map(key));
   if (fromSet.size === 0 || toSet.size === 0) return null;
   const h = b.height;
-  // A snapshot of the level: which squares are open, and which belong to either end.
-  const grounds: Ground[] = new Array<Ground>(size);
-  const open = new Uint8Array(size);
+  // Everything about a square is worked out only when the search first reaches it, so a short tunnel looks at only a little of the level.
+  // Nothing changes the level until the search is done, so the answers hold.
+  const grounds: (Ground | undefined)[] = new Array<Ground | undefined>(size);
+  const groundAt = (k: number): Ground => {
+    let g = grounds[k];
+    if (g === undefined) {
+      g = b.ground(k % w, Math.floor(k / w));
+      grounds[k] = g;
+    }
+    return g;
+  };
   const mark = new Uint8Array(size);
-  for (let k = 0; k < size; k++) {
-    const g = b.ground(k % w, Math.floor(k / w));
-    grounds[k] = g;
-    if (isOpen(g)) open[k] = 1;
-  }
   for (const k of fromSet) mark[k] = 1;
   for (const k of toSet) if (!fromSet.has(k)) mark[k] = 2;
   const avoid = o.avoid;
-  // Squares beside open ground that belongs to neither end are out of bounds.
-  const near = new Uint8Array(size);
-  const ends = new Uint8Array(size);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const k = y * w + x;
-      for (let dy = -1; dy <= 1; dy++) {
-        const ny = y + dy;
-        if (ny < 0 || ny >= h) continue;
-        for (let dx = -1; dx <= 1; dx++) {
-          const nx = x + dx;
-          if ((dx === 0 && dy === 0) || nx < 0 || nx >= w) continue;
-          const nk = ny * w + nx;
-          if (mark[nk]) ends[k] = 1;
-          else if (open[nk]) near[k] = 1;
-        }
+  // Squares beside open ground that belongs to neither end are out of bounds; squares beside either end are where hug costs.
+  // 0 not yet known, 1 beside other open ground, 2 beside an end only, 3 neither, 4 beside both.
+  const besideMemo = new Uint8Array(size);
+  const beside = (k: number): number => {
+    let v = besideMemo[k] ?? 0;
+    if (v) return v;
+    const x = k % w;
+    const y = Math.floor(k / w);
+    let near = false;
+    let end = false;
+    for (let dy = -1; dy <= 1; dy++) {
+      const ny = y + dy;
+      if (ny < 0 || ny >= h) continue;
+      for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx;
+        if ((dx === 0 && dy === 0) || nx < 0 || nx >= w) continue;
+        const nk = ny * w + nx;
+        if (mark[nk]) end = true;
+        else if (isOpen(groundAt(nk))) near = true;
       }
     }
-  }
+    v = near ? (end ? 4 : 1) : end ? 2 : 3;
+    besideMemo[k] = v;
+    return v;
+  };
+  const isNear = (k: number): boolean => {
+    const v = beside(k);
+    return v === 1 || v === 4;
+  };
   // Squares two away from other open ground cost more, so passages keep a thick wall of rock between them.
-  const second = new Uint8Array(size);
-  if (o.apart) {
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        if (!near[y * w + x]) continue;
-        for (let dy = -1; dy <= 1; dy++) {
-          const ny = y + dy;
-          if (ny < 0 || ny >= h) continue;
-          for (let dx = -1; dx <= 1; dx++) {
-            const nx = x + dx;
-            if (nx >= 0 && nx < w) second[ny * w + nx] = 1;
-          }
-        }
+  const secondMemo = new Uint8Array(size);
+  const isSecond = (k: number): boolean => {
+    const known = secondMemo[k] ?? 0;
+    if (known) return known === 1;
+    const yes = workOutSecond(k);
+    secondMemo[k] = yes ? 1 : 2;
+    return yes;
+  };
+  const workOutSecond = (k: number): boolean => {
+    const x = k % w;
+    const y = Math.floor(k / w);
+    for (let dy = -1; dy <= 1; dy++) {
+      const ny = y + dy;
+      if (ny < 0 || ny >= h) continue;
+      for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx;
+        if (nx >= 0 && nx < w && isNear(ny * w + nx)) return true;
       }
     }
-  }
-  const field = smoothField(b, o.scale ?? 4);
+    return false;
+  };
+  const field = lazyField(b, o.scale ?? 4);
   const bend = o.bend ?? 0;
   const jitter = o.jitter ?? 0;
   const turn = o.turn ?? 0;
@@ -227,30 +245,37 @@ export function route(b: LevelBuilder, from: readonly Point[], to: readonly Poin
   const crossCost = o.crossCost ?? 0;
   const apart = o.apart ?? 0;
   const rim = o.rim ?? 0;
-  const stepCost = new Float64Array(size).fill(Infinity);
+  const stepMemo = new Float64Array(size).fill(NaN);
   const becomes: (Ground | null)[] = new Array<Ground | null>(size).fill(null);
-  for (let k = 0; k < size; k++) {
+  const stepCost = (k: number): number => {
+    const known = stepMemo[k] ?? NaN;
+    if (!Number.isNaN(known)) return known;
+    const cost = workOut(k);
+    stepMemo[k] = cost;
+    return cost;
+  };
+  const workOut = (k: number): number => {
     const x = k % w;
     const y = Math.floor(k / w);
-    if (mark[k] === 2) {
-      stepCost[k] = 1;
-      continue;
-    }
-    if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1 || mark[k] === 1 || avoid?.has(k)) continue;
-    if (!o.loose && near[k]) continue;
-    const g = grounds[k] ?? 'rock';
+    if (mark[k] === 2) return 1;
+    if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1 || mark[k] === 1 || avoid?.has(k)) return Infinity;
+    const near = isNear(k);
+    if (!o.loose && near) return Infinity;
+    const g = groundAt(k);
     const fromRim = Math.min(x, y, w - 1 - x, h - 1 - y);
     const rimCost = fromRim <= 2 ? rim : fromRim === 3 ? rim / 2 : 0;
-    let cost = 1 + bend * (field[k] ?? 0) + jitter * b.random.next() + (ends[k] ? hug : 0) + (second[k] && !near[k] ? apart : 0) + rimCost + (o.extra ? o.extra(x, y) : 0);
+    const by = beside(k);
+    let cost =
+      1 + bend * field(x, y) + jitter * b.random.next() + (by === 2 || by === 4 ? hug : 0) + (apart && !near && isSecond(k) ? apart : 0) + rimCost + (o.extra ? o.extra(x, y) : 0);
     if (g !== 'rock') {
       const crossed = o.cross ? o.cross(x, y) : null;
-      if (!crossed && !(o.loose && open[k])) continue;
+      if (!crossed && !(o.loose && isOpen(g))) return Infinity;
       becomes[k] = crossed;
       if (crossed) cost += crossCost;
       else cost = 0.3;
     }
-    stepCost[k] = cost;
-  }
+    return cost;
+  };
   // Each state is a square and the way it was entered, so turning can cost. Without a turning cost, the square alone will do.
   const ways = turn ? 5 : 1;
   const cost = new Float64Array(size * ways).fill(Infinity);
@@ -279,7 +304,7 @@ export function route(b: LevelBuilder, from: readonly Point[], to: readonly Poin
       const ny = y + s.y;
       if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
       const nk = ny * w + nx;
-      const step = stepCost[nk] ?? Infinity;
+      const step = stepCost(nk);
       if (step === Infinity) continue;
       const next = here + step + (dir !== 4 && dir !== d ? turn : 0);
       const ns = turn ? nk * 5 + d : nk;
@@ -404,6 +429,26 @@ function sharedField(b: LevelBuilder, scale: number): Float64Array {
     fields.set(scale, field);
   }
   return field;
+}
+
+/** The same kind of smooth field as smoothField, but each square is worked out only when asked for. */
+function lazyField(b: LevelBuilder, scale: number): (x: number, y: number) => number {
+  const cols = Math.ceil(b.width / scale) + 2;
+  const rows = Math.ceil(b.height / scale) + 2;
+  const coarse = Array.from({ length: cols * rows }, () => b.random.next());
+  const at = (i: number, j: number): number => coarse[j * cols + i] ?? 0;
+  const ease = (t: number): number => t * t * (3 - 2 * t);
+  return (x, y) => {
+    const fx = x / scale;
+    const fy = y / scale;
+    const i = Math.floor(fx);
+    const j = Math.floor(fy);
+    const tx = ease(fx - i);
+    const ty = ease(fy - j);
+    const top = at(i, j) * (1 - tx) + at(i + 1, j) * tx;
+    const bottom = at(i, j + 1) * (1 - tx) + at(i + 1, j + 1) * tx;
+    return top * (1 - ty) + bottom * ty;
+  };
 }
 
 /** A smooth random field from 0 to 1: random values on a coarse grid, blended between. */
@@ -633,6 +678,7 @@ export function solidAround(b: LevelBuilder, p: Point, r: number): boolean {
 
 /** A dead end: from somewhere along `from`, a short tunnel to a spot deep in the rock. */
 export function spur(b: LevelBuilder, from: readonly Point[], length: readonly number[], o: RouteOptions): Point[] | null {
+  if (from.length === 0) return null;
   for (let tries = 0; tries < 12; tries++) {
     const start = b.random.pick(from);
     const reach = b.random.int(length[0] ?? 3, length[1] ?? 6);

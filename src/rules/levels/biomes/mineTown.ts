@@ -3,6 +3,7 @@ import type { Point } from '../../grid';
 import type { BiomeGenerator } from '../generate';
 import { LevelBuilder, between, centreOf, isWalkable, type LevelId, type Made, type Rect } from '../level';
 import { cut, doorwaysOf, drift, squaresOf, type CutOptions } from './oldMine/digging';
+import { Mine, link, type Kind as WorkingKind, type Tree, type Working } from './oldMine/workings';
 
 /**
  * The Mine Town, level 5: where the gnome miners still live. Two 2-wide
@@ -11,7 +12,8 @@ import { cut, doorwaysOf, drift, squaresOf, type CutOptions } from './oldMine/di
  * the streets, each with its door on the street. One market square holds
  * the town well. Narrow lanes cut between the blocks of houses, and dug
  * passages lead out of each end of the town to the chambers that hold the
- * stairs. It is the last well-lit place.
+ * stairs. Old mine workings fill the rock above, below and beside the town,
+ * laid out as in the Old Mine. The town is the last well-lit place.
  *
  * Variants: a market town, with several shops; a chapel town, with an altar
  * in a chapel; an overrun town, barricaded and half wrecked by the hostiles
@@ -27,9 +29,12 @@ export const generator: BiomeGenerator = {
     backLane(b, town);
     const chambers = outerChambers(b, town);
     cutLanes(b, town);
+    for (let y = 0; y < b.height; y++) for (let x = 0; x < b.width; x++) if (b.ground(x, y) !== 'rock') b.light(x, y, true);
+    const mine = new Mine(b, TUNING.workings, townBox(houses, town));
+    const workings = oldWorkings(b, mine, town, chambers);
     b.connect({ wander: 0.2, made: 'dug' });
     placeStairs(b, chambers);
-    for (let y = 0; y < b.height; y++) for (let x = 0; x < b.width; x++) if (b.ground(x, y) !== 'rock') b.light(x, y, true);
+    const rails = workings.rail ? mine.layTrack(workings.rail, variant !== 'market town' && variant !== 'chapel town') : new Set<number>();
 
     // Who lives where: shops first, then the chapel, then homes.
     const byRoom = [...houses].sort((p, q) => area(q.inside) - area(p.inside));
@@ -41,11 +46,19 @@ export const generator: BiomeGenerator = {
     for (const house of homes.slice(0, shopCount)) house.kind = 'shop';
 
     const lampChance = variant === 'burnt town' ? 0.3 : 1;
+    // Every blocking piece below is checked by leavesAllJoined, which keeps every walkable square,
+    // the stairs down among them, reachable from the stairs up. That is stricter than the builder's
+    // own check that the stairs stay joined, which walks the whole map again for each piece, so the
+    // builder's check is set aside until the town is furnished.
+    const exit = b.exit;
+    b.exit = null;
     if (variant === 'burnt town') burn(b, houses, town);
     if (variant === 'overrun town') overrun(b, houses, town);
     market(b, town.market);
     for (const house of houses) furnish(b, house, lampChance);
     dressChambers(b, chambers, lampChance);
+    dressWorkings(b, workings.list, rails, lampChance);
+    b.exit = exit;
     lightTheStreets(b, town, lampChance);
     if (variant === 'burnt town') relight(b);
 
@@ -59,6 +72,7 @@ export const generator: BiomeGenerator = {
     b.notes.push(
       `The Mine Town, ${variant}: ${what[variant] ?? variant}.`,
       `${houses.length} houses and ${shops} shop${shops === 1 ? '' : 's'} stand off ${town.streets.length} streets. Narrow lanes run between them. The town well is in the market square.`,
+      `Old workings lie all round the town: ${workings.chambers} small dug chamber${workings.chambers === 1 ? '' : 's'}, joined by long narrow passages, with ${workings.loops === 1 ? '1 way' : `${workings.loops} ways`} round and ${workings.deadEnds} dead end${workings.deadEnds === 1 ? '' : 's'}. Some of them are dark.`,
     );
     return b;
   },
@@ -326,6 +340,85 @@ function cutLanes(b: LevelBuilder, town: Town): void {
   }
 }
 
+/** The rectangle the town covers: its streets and the houses on them, with a little rock round. */
+function townBox(houses: readonly House[], town: Town): Rect {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const p of town.paved) {
+    xs.push(p.x);
+    ys.push(p.y);
+  }
+  const paved = new Set(town.paved.map((p) => `${p.x},${p.y}`));
+  // Only the houses on the streets: one set back on its own lane is part of the rock round the town.
+  for (const h of houses) {
+    if (!SIDES.some((s) => paved.has(`${h.door.x + s.x},${h.door.y + s.y}`))) continue;
+    xs.push(h.inside.x - 1, h.inside.x + h.inside.width);
+    ys.push(h.inside.y - 1, h.inside.y + h.inside.height);
+  }
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, width: Math.max(...xs) - x + 1, height: Math.max(...ys) - y + 1 };
+}
+
+interface OldWorkings {
+  readonly list: Working[];
+  readonly rail: ReturnType<Mine['railLine']>;
+  readonly chambers: number;
+  readonly loops: number;
+  readonly deadEnds: number;
+}
+
+/**
+ * The old mine workings round the town, as in the Old Mine: small dug
+ * chambers spread one to a cell over the rock above, below and beside the
+ * town, joined to each other and to the town by long winding passages,
+ * with loops, dead-end chambers, dead-end passages and drifts.
+ */
+function oldWorkings(b: LevelBuilder, mine: Mine, town: Town, chambers: readonly Chamber[]): OldWorkings {
+  const t = TUNING.workings;
+  const box = mine.avoid ?? { x: 0, y: 0, width: 0, height: 0 };
+  const townWorking: Working = { rect: box, kind: 'town', lit: true, built: false, squares: town.paved };
+  const list: Working[] = [townWorking];
+  const tree: Tree = new Map([[townWorking, new Set<Working>()]]);
+  // The stair chambers and stores are already joined to the town.
+  for (const c of chambers) {
+    const w: Working = { rect: c, kind: 'chamber', lit: true, built: false, squares: squaresOf(c) };
+    list.push(w);
+    tree.set(w, new Set());
+    link(tree, townWorking, w);
+  }
+  const kinds: WorkingKind[] = [];
+  if (b.random.chance(t.naturalPocketChance)) kinds.push('pocket');
+  const total = between(b.random, t.chambers);
+  while (kinds.length < total) kinds.push('chamber');
+  const before = list.length;
+  mine.layWorkings(list, kinds, t.darkChamberChance);
+  for (const w of list.slice(before)) tree.set(w, new Set());
+  const rail = mine.railLine(list.slice(before), tree);
+  mine.joinAll(list, tree);
+  const loops = mine.addLoops(list, tree);
+  const dug = list.length - 1 - chambers.length;
+  const sides = mine.addDeadEndRooms(list, t.darkChamberChance);
+  const deadEnds = sides + mine.addBlindPassages() + mine.addDrifts(list);
+  mine.addCrosscuts();
+  return { list: list.slice(1 + chambers.length), rail, chambers: dug, loops, deadEnds };
+}
+
+/** Lamps in the lit workings, and a few props, kept off the track. */
+function dressWorkings(b: LevelBuilder, workings: readonly Working[], rails: ReadonlySet<number>, lampChance: number): void {
+  for (const w of workings) {
+    if (w.kind === 'pocket') continue;
+    const { rect } = w;
+    const edge = w.squares.filter((p) => (p.y === rect.y || p.y === rect.y + rect.height - 1) && !rails.has(p.y * b.width + p.x) && b.ground(p.x, p.y) === 'floor');
+    if (edge.length === 0) continue;
+    if (w.lit && b.random.chance(lampChance)) {
+      const p = b.random.pick(edge);
+      b.feature('hanging-lamp', p.x, p.y, false);
+    }
+    for (const p of b.random.shuffle(edge).slice(0, b.random.int(0, 2))) block(b, b.random.pick(['barrel', 'crate', 'spoil-heap', 'leaning-tools']), p.x, p.y);
+  }
+}
+
 function placeStairs(b: LevelBuilder, chambers: readonly Chamber[]): void {
   const spot = (role: Chamber['role']): Point | null => {
     const chamber = chambers.find((c) => c.role === role);
@@ -542,24 +635,40 @@ function rubble(b: LevelBuilder, p: Point): void {
 
 /** Whether blocking these squares leaves every other walkable square reachable from the stairs up. */
 function leavesAllJoined(b: LevelBuilder, squares: readonly Point[]): boolean {
-  const blocked = new Set([...b.features.filter((f) => f.blocks), ...squares].map((p) => p.y * b.width + p.x));
-  const walk = b.walkable().filter((p) => !blocked.has(p.y * b.width + p.x));
-  const seen = new Set<number>([b.start.y * b.width + b.start.x]);
-  const queue: Point[] = [b.start];
-  for (let i = 0; i < queue.length; i++) {
-    const here = queue[i]!;
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        const x = here.x + dx;
-        const y = here.y + dy;
-        const k = y * b.width + x;
-        if (seen.has(k) || blocked.has(k) || !isWalkable(b.ground(x, y))) continue;
-        seen.add(k);
-        queue.push({ x, y });
-      }
+  const w = b.width;
+  const size = w * b.height;
+  // 0: not walkable, 1: walkable and not yet reached, 2: reached.
+  const state = new Uint8Array(size);
+  let left = 0;
+  for (let y = 1; y < b.height - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      if (!isWalkable(b.ground(x, y))) continue;
+      state[y * w + x] = 1;
+      left++;
     }
   }
-  return walk.every((p) => seen.has(p.y * b.width + p.x));
+  for (const p of [...b.features.filter((f) => f.blocks), ...squares]) {
+    const k = p.y * w + p.x;
+    if (state[k] === 1) left--;
+    state[k] = 0;
+  }
+  const start = b.start.y * w + b.start.x;
+  const queue = new Int32Array(size);
+  let tail = 0;
+  queue[tail++] = start;
+  if (state[start] === 1) left--;
+  state[start] = 2;
+  for (let i = 0; i < tail; i++) {
+    const here = queue[i]!;
+    for (const step of [1, -1, w, -w, w + 1, w - 1, -w + 1, -w - 1]) {
+      const k = here + step;
+      if (state[k] !== 1) continue;
+      state[k] = 2;
+      left--;
+      queue[tail++] = k;
+    }
+  }
+  return left === 0;
 }
 
 /** The burnt town: most houses ruined, spoil and rubble in the streets. */

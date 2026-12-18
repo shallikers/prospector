@@ -3,7 +3,7 @@ import { biomeFor } from '../../biomes';
 import type { Point } from '../../grid';
 import type { BiomeGenerator } from '../generate';
 import { LevelBuilder, along, between, centreOf, isWalkable, type Ground, type LevelId, type Rect } from '../level';
-import { bore, cutsOff, deadEnd, edgeBuilt, passageShare, route, solid, type RouteOptions } from './twistingCaves/network';
+import { bore, cutsOff, edgeBuilt, passageShare, route, solid, type RouteOptions } from './twistingCaves/network';
 
 /**
  * The Defences, levels 12 and 13: a castle built by the temple builders and
@@ -17,7 +17,13 @@ import { bore, cutsOff, deadEnd, edgeBuilt, passageShare, route, solid, type Rou
  * the great hall, with its banners and the dais at its far end, and to the
  * barracks, the armoury full of weapon racks, guardrooms and the rest.
  * One-wide side passages loop round and end blind. Outside the moat, dug
- * approach tunnels wind through the rock to the drawbridge.
+ * approach tunnels wind through the rock to the drawbridge, with blocks of
+ * plain rock kept beside them for artifact rooms.
+ *
+ * The dungeons, sealed off behind a third portcullis at the end of a narrow
+ * walled passage: a short corridor between two rows of small cells, each
+ * shut by a cell door, the gaoler's room, and the torture chamber at the
+ * corridor's end. A lever on the wall beside each portcullis works it.
  *
  * Dark, except where the dwarves keep torches lit. Fine stonework, damaged
  * by age: rubble here and there.
@@ -43,6 +49,26 @@ interface Room {
   readonly inner: Rect;
   readonly squares?: readonly Point[];
   readonly round?: boolean;
+  /** For a sealed block such as the prison: the only squares a corridor may join it at. */
+  readonly entry?: readonly Point[];
+}
+
+/**
+ * The prison block, laid out in its own frame: u runs along the corridor from
+ * the portcullis, v across it. `at` turns a local square into the level's.
+ */
+interface Prison {
+  readonly at: (u: number, v: number) => Point;
+  /** A local direction in the level's frame. */
+  readonly way: (du: number, dv: number) => readonly [number, number];
+  readonly cells: number;
+  readonly depth: number;
+  /** The last square of the corridor; the torture chamber's door is one beyond. */
+  readonly length: number;
+  readonly tortureWidth: number;
+  /** Half the torture chamber's height, past the corridor's row. */
+  readonly tortureHalf: number;
+  readonly stub: number;
 }
 
 type Side = 'top' | 'bottom' | 'left' | 'right';
@@ -63,11 +89,14 @@ export const generator: BiomeGenerator = {
     fort.moatAndWalls();
     fort.towers();
     fort.gatehouse();
+    fort.approach();
     fort.placeYard(tuning.yard);
     fort.placeHall(tuning.hall);
+    fort.placePrison();
     fort.placeRooms(tuning.rooms);
     fort.joinRooms();
-    fort.approach();
+    fort.mendDoorRuns();
+    fort.joinUp();
     edgeBuilt(b);
     b.connect({ made: 'built' });
     const share = passageShare(b);
@@ -79,7 +108,7 @@ export const generator: BiomeGenerator = {
     fort.stairs();
     fort.lightUp();
 
-    const kinds = fort.rooms.filter((r) => !['tower', 'hall', 'courtyard', 'parade'].includes(r.kind)).map((r) => r.kind);
+    const kinds = fort.rooms.filter((r) => !['tower', 'hall', 'courtyard', 'parade', 'prison'].includes(r.kind)).map((r) => r.kind);
     const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
     const round = fort.rooms.filter((r) => r.kind === 'tower' && r.round).length;
     const towers = round === 4 ? 'four round towers' : round === 0 ? 'four square towers' : `${plural(round, 'round tower')} and ${plural(4 - round, 'square tower')}`;
@@ -87,8 +116,14 @@ export const generator: BiomeGenerator = {
     const hall = fort.hall ? (fort.hall.kind === 'pillar hall' ? "the great hall, pillared, with the dwarf king's statue and his high seat on a dais" : 'the great hall, hung with banners, with a high seat on a dais at its far end') : '';
     b.notes.push(
       `The Defences, ${variant}: a castle of grey stone. A moat of deep water rings its curtain wall, with ${towers} standing out in it at the corners. The moat cannot be waded: the drawbridge is the only way over.`,
-      `The drawbridge leads to the gatehouse: a portcullis at each end of a two-wide gate passage, with a guardroom either side behind arrow slits. The gate opens on ${yard}${hall ? `, and two-wide corridors lead on to ${hall}` : ''}.`,
+      `The drawbridge leads to the gatehouse: a portcullis at each end of a two-wide gate passage, with a guardroom either side behind arrow slits. A lever on the wall beside each portcullis works it. The gate opens on ${yard}${hall ? `, and two-wide corridors lead on to ${hall}` : ''}.`,
       `Rooms: ${roomList(kinds)}. One-wide side passages loop round and end blind. About ${Math.round(share * 100)}% of the ground is passage. Dug approach tunnels wind through the rock outside the moat.${fort.sallyPort ? ' A secret sally port in a tower leads back out to them.' : ''}`,
+      ...(fort.cellCount > 0
+        ? [
+            `The dungeons: a narrow passage leads to a third portcullis, with its lever beside it. Behind it a short corridor runs between ${fort.cellCount} small cells, each shut by a barred cell door, most with a barred window to look in first. Straw, a slop bucket, chains on the wall; some hold bones or a skeleton in shackles. The gaoler's room keeps the keys. At the corridor's end is the torture chamber: the rack, the stocks, a hanging cage, an iron chair, a table of tools and a brazier with irons in it.`,
+          ]
+        : []),
+      `Outside the castle, ${plural(fort.pockets, 'block')} of plain rock 5 squares across ${fort.pockets === 1 ? 'is' : 'are'} kept beside the tunnels for ${fort.pockets === 1 ? 'an artifact room' : 'artifact rooms'}.`,
       `Dark but for the dwarves' torches: about ${Math.round(fort.litShare() * 100)}% of the floor is lit.${fort.secretDoors > 0 ? ` ${plural(fort.secretDoors, 'secret door')}.` : ''}`,
     );
     return b;
@@ -132,7 +167,16 @@ const LIGHTS: Readonly<Record<string, number>> = {
   'wall-torch': TUNING.torchRadius,
   'torch-sconce': TUNING.torchRadius,
   brazier: TUNING.brazierRadius,
+  'brazier-irons': TUNING.brazierRadius,
 };
+
+/** The turn that sets a model's front (and a wall piece's face) towards a neighbouring square. */
+function turnFacing(dx: number, dy: number): number {
+  if (dy > 0) return 0;
+  if (dx > 0) return 1;
+  if (dy < 0) return 2;
+  return 3;
+}
 
 class Fort {
   readonly #b: LevelBuilder;
@@ -141,6 +185,8 @@ class Fort {
   #x1 = 0;
   #y0 = 0;
   #y1 = 0;
+  /** The dungeons, once placed. */
+  #prison: Prison | null = null;
   /** The upper of the gate's two rows. */
   #gy = 0;
   /** The rooms inside the walls: towers, the courtyard, the hall, then the rest. */
@@ -157,6 +203,8 @@ class Fort {
   readonly #gate: Point[] = [];
   secretDoors = 0;
   sallyPort = false;
+  /** How many blocks of rock are kept for artifact rooms outside the castle. */
+  pockets = 0;
 
   constructor(b: LevelBuilder) {
     this.#b = b;
@@ -164,6 +212,11 @@ class Fort {
 
   #key(x: number, y: number): number {
     return y * this.#b.width + x;
+  }
+
+  /** How many cells the prison holds, or 0 if it did not fit. */
+  get cellCount(): number {
+    return this.#prison ? 2 * this.#prison.cells + 1 : 0;
   }
 
   /** The road at the foot of the drawbridge. */
@@ -186,7 +239,7 @@ class Fort {
     this.#x0 = between(b.random, TUNING.outside.width) + m + 1;
     this.#x1 = b.width - m - 3;
     this.#y0 = m + 2;
-    this.#y1 = b.height - m - 3;
+    this.#y1 = b.height - m - 3 - between(b.random, TUNING.outside.south);
     for (let y = this.#y0 - m; y <= this.#y1 + m; y++) {
       for (let x = this.#x0 - m; x <= this.#x1 + m; x++) {
         const out = Math.max(this.#x0 - x, x - this.#x1, this.#y0 - y, y - this.#y1);
@@ -277,6 +330,9 @@ class Fort {
       if (b.ground(x, gy - 1) === 'rock') b.set(x, gy - 1, 'wall', 'built', false);
       if (b.ground(x, gy + 2) === 'rock') b.set(x, gy + 2, 'wall', 'built', false);
     }
+    // A lever on the wall beside each portcullis, in plain sight of the gate passage.
+    this.#put('wall-lever-up', x0 + 1, gy - 1, false, turnFacing(0, 1));
+    this.#put('wall-lever-up', x0 + depth, gy + 2, false, turnFacing(0, -1));
     // Put back the curtain wall the guardrooms' walls replaced.
     for (let y = this.#y0; y <= this.#y1; y++) if (b.ground(x0, y) === 'rock') b.set(x0, y, 'wall', 'built', false);
   }
@@ -301,6 +357,32 @@ class Fort {
       }
     }
     return true;
+  }
+
+  /**
+   * A quick first test of where a room may go, for searching many places:
+   * false if anything but rock lies strictly inside the curtain wall within
+   * the room's walls or its gap. What passes still needs #fits.
+   */
+  #quickFits(): (walls: Rect, gap: number) => boolean {
+    const b = this.#b;
+    const w = b.width + 1;
+    const sums = new Int32Array(w * (b.height + 1));
+    for (let y = 0; y < b.height; y++) {
+      let row = 0;
+      for (let x = 0; x < b.width; x++) {
+        if (b.ground(x, y) !== 'rock' && this.#inWard(x, y)) row++;
+        sums[(y + 1) * w + x + 1] = (sums[y * w + x + 1] ?? 0) + row;
+      }
+    }
+    const at = (x: number, y: number): number => sums[Math.max(0, Math.min(b.height, y)) * w + Math.max(0, Math.min(b.width, x))] ?? 0;
+    return (walls, gap) => {
+      const x0 = walls.x - gap;
+      const y0 = walls.y - gap;
+      const x1 = walls.x + walls.width + gap;
+      const y1 = walls.y + walls.height + gap;
+      return at(x1, y1) - at(x0, y1) - at(x1, y0) + at(x0, y0) === 0;
+    };
   }
 
   /** The courtyard (or the parade ground) just inside the gate, with the gate passage opening into it. */
@@ -367,6 +449,101 @@ class Fort {
   }
 
   /**
+   * The dungeons: a prison block sealed off from the rest of the castle. A
+   * narrow walled passage leads to a portcullis; behind it a short corridor
+   * runs between two rows of small cells, each shut by a cell door. The
+   * gaoler's room takes the place of the last cell on one side, and at the
+   * corridor's end a door opens on the torture chamber. Placed as far from
+   * the gate as it fits, turned whichever way suits.
+   */
+  placePrison(): void {
+    const b = this.#b;
+    const P = TUNING.prison;
+    const wanted = between(b.random, P.cells);
+    const deep = between(b.random, P.cellDepth);
+    const tw = between(b.random, P.tortureWidth);
+    const stub = between(b.random, P.stub);
+    const cw = P.cellWidth;
+    const gate = { x: this.#x0, y: this.#gy };
+    for (const [n, cd] of [
+      [wanted, deep],
+      [wanted, 2],
+      [2, 2],
+    ] as const) {
+      const length = (cw + 1) * n + 4;
+      const far = length + 2 + tw;
+      const half = cd + 2;
+      const tortureHalf = Math.min(cd + 1, 3);
+      let best: { at: (u: number, v: number) => Point; way: (du: number, dv: number) => readonly [number, number]; rect: Rect; score: number } | null = null;
+      const quick = this.#quickFits();
+      for (let o = 0; o < 4; o++) {
+        const way = (du: number, dv: number): readonly [number, number] => (o === 0 ? [du, dv] : o === 1 ? [-dv, du] : o === 2 ? [-du, -dv] : [dv, -du]);
+        for (let oy = this.#y0 + 1; oy < this.#y1; oy++) {
+          for (let ox = this.#x0 + 1; ox < this.#x1; ox++) {
+            const at = (u: number, v: number): Point => {
+              const [dx, dy] = way(u, v);
+              return { x: ox + dx, y: oy + dy };
+            };
+            const a = at(-stub, -half);
+            const c = at(far, half);
+            const rect = { x: Math.min(a.x, c.x), y: Math.min(a.y, c.y), width: Math.abs(a.x - c.x) + 1, height: Math.abs(a.y - c.y) + 1 };
+            if (rect.x <= this.#x0 || rect.y <= this.#y0 || rect.x + rect.width > this.#x1 || rect.y + rect.height > this.#y1) continue;
+            // The way in must open on rock inside the ward, clear of the curtain wall.
+            const out = [at(-stub - 1, 0), at(-stub - 2, 0)];
+            if (!out.every((q) => this.#inWard(q.x, q.y) && b.ground(q.x, q.y) === 'rock')) continue;
+            if (!quick(rect, TUNING.roomGap) || !this.#fits(rect)) continue;
+            const centre = at(far / 2, 0);
+            const score = Math.abs(centre.x - gate.x) + Math.abs(centre.y - gate.y) + b.random.next() * 8;
+            if (!best || score > best.score) best = { at, way, rect, score };
+          }
+        }
+      }
+      if (!best) continue;
+      const { at, way, rect } = best;
+      const put = (u: number, v: number, ground: Ground): void => {
+        const q = at(u, v);
+        b.set(q.x, q.y, ground, 'built', false);
+      };
+      // Solid masonry first, then the spaces cut out of it.
+      for (let u = 0; u <= far; u++) for (let v = -half; v <= half; v++) put(u, v, 'wall');
+      for (let u = -stub; u < 0; u++) {
+        put(u, -1, 'wall');
+        put(u, 1, 'wall');
+        put(u, 0, 'corridor');
+      }
+      put(0, 0, 'portcullis');
+      for (let u = 1; u <= length; u++) put(u, 0, 'corridor');
+      for (const side of [-1, 1]) {
+        const count = side < 0 ? n : n + 1;
+        for (let i = 0; i < count; i++) {
+          const u0 = 1 + (cw + 1) * i;
+          for (let du = 0; du < cw; du++) for (let dv = 2; dv <= cd + 1; dv++) put(u0 + du, side * dv, 'floor');
+          put(u0 + this.#cellDoor(i, side), side, 'door');
+        }
+      }
+      // The gaoler's room, in place of the last cell on the north side.
+      const g0 = 1 + (cw + 1) * n;
+      for (let u = g0; u <= length; u++) for (let dv = 2; dv <= cd + 1; dv++) put(u, -dv, 'floor');
+      put(g0 + 1, -1, 'door');
+      // The torture chamber across the corridor's end.
+      for (let u = length + 2; u <= length + 1 + tw; u++) for (let v = -tortureHalf; v <= tortureHalf; v++) put(u, v, 'floor');
+      put(length + 1, 0, 'door');
+      for (let u = -stub; u <= length + 2; u++) {
+        const q = at(u, 0);
+        this.#reserve(q.x, q.y);
+      }
+      this.#prison = { at, way, cells: n, depth: cd, length, tortureWidth: tw, tortureHalf, stub };
+      this.rooms.push({ kind: 'prison', inner: { x: rect.x + 1, y: rect.y + 1, width: rect.width - 2, height: rect.height - 2 }, entry: [at(-stub, 0)] });
+      return;
+    }
+  }
+
+  /** Which of a cell's two front squares holds its door: they alternate along the row. */
+  #cellDoor(i: number, side: number): number {
+    return (i + (side > 0 ? 1 : 0)) % 2;
+  }
+
+  /**
    * Each room of the variant's list, packed in where it fits: of all the
    * places it fits, one of those snuggest against the walls and rooms
    * already there, a square of rock apart, so a passage can run between.
@@ -376,19 +553,26 @@ class Fort {
     const b = this.#b;
     const fillers = Array.from({ length: Math.max(0, TUNING.maxRooms - kinds.length) }, () => b.random.pick(TUNING.fillers));
     let placed = 0;
-    for (const kind of [...kinds, ...fillers]) {
+    for (const [index, kind] of [...kinds, ...fillers].entries()) {
+      // Fillers squeeze in closer, with room for a one-wide side passage between.
+      const gap = index < kinds.length ? TUNING.roomGap : TUNING.fillerGap;
       if (placed >= TUNING.maxRooms) break;
       const [ws = [4, 5], hs = [3, 3]] = SIZES[kind] ?? [];
       for (let shrink = 0; shrink < 3; shrink++) {
         const w = Math.max(3, between(b.random, ws) - shrink);
         const h = Math.max(3, between(b.random, hs) - (shrink > 1 ? 1 : 0));
         const fits: { walls: Rect; score: number }[] = [];
+        const quick = this.#quickFits();
+        const open: Rect[] = [];
         for (let y = this.#y0; y <= this.#y1 - h - 1; y++) {
           for (let x = this.#x0; x <= this.#x1 - w - 1; x++) {
             const walls = { x, y, width: w + 2, height: h + 2 };
-            if (!this.#fits(walls)) continue;
-            fits.push({ walls, score: this.#snug(walls) + b.random.next() * 4 });
+            if (quick(walls, gap)) open.push(walls);
           }
+        }
+        // Weigh up a sample of the places, for speed.
+        for (const walls of b.random.shuffle(open).slice(0, TUNING.roomSamples)) {
+          if (this.#fits(walls, gap)) fits.push({ walls, score: this.#snug(walls) + b.random.next() * 4 });
         }
         if (fits.length === 0) continue;
         fits.sort((p, q) => q.score - p.score);
@@ -420,6 +604,7 @@ class Fort {
   /** A room's floor and the doors already in its walls: where a corridor to it may start or end. */
   #region(room: Room): Point[] {
     const b = this.#b;
+    if (room.entry) return [...room.entry];
     const squares: Point[] = [...(room.squares ?? [])];
     const { inner } = room;
     if (!room.squares) {
@@ -437,6 +622,7 @@ class Fort {
   #doorable(room: Room): number[] {
     const b = this.#b;
     const keys: number[] = [];
+    if (room.entry) return keys;
     const { inner } = room;
     const near = room.squares ? 4 : 1;
     for (let y = inner.y - near; y < inner.y + inner.height + near; y++) {
@@ -496,28 +682,121 @@ class Fort {
     for (const [i, j] of tree) {
       const doorable = new Set([...doorableOf(i), ...doorableOf(j)]);
       const options = { ...base, doorable };
-      const cut = route(b, regionOf(i), regionOf(j), { ...options, spacing: 2, crowdCost: Infinity }) ?? route(b, regionOf(i), regionOf(j), { ...options, crowdCost: Infinity }) ?? route(b, regionOf(i), regionOf(j), options);
-      if (cut) this.#widen(cut, doorable);
+      // The strict tries search only the ground round the two rooms, so a try that fails gives up quickly.
+      const strict = { ...options, crowdCost: Infinity, allowed: this.#around(rooms[i], rooms[j]) };
+      const cut = route(b, regionOf(i), regionOf(j), { ...strict, spacing: 2 }) ?? route(b, regionOf(i), regionOf(j), strict) ?? route(b, regionOf(i), regionOf(j), options);
+      if (cut) this.#widen(cut, doorable); else ((globalThis as any).FAIL ??= []).push([rooms[i]?.kind, rooms[i]?.inner, rooms[j]?.kind, rooms[j]?.inner, doorableOf(i).length, doorableOf(j).length]);
     }
     // Side passages: one wide, closing loops between rooms that are not yet joined directly.
     const shop = rooms.findIndex((r) => r.kind === 'shop');
     const loops = b.random.shuffle(spare.filter(([i, j]) => i !== shop && j !== shop).slice(0, 14)).slice(0, between(b.random, c.loops));
     for (const [i, j] of loops) {
       const secret = b.random.chance(c.secretDoorChance);
-      const cut = route(b, regionOf(i), regionOf(j), { ...base, crowdCost: Infinity, doorable: new Set([...doorableOf(i), ...doorableOf(j)]), door: secret ? 'secretDoor' : 'door' });
+      const cut = route(b, regionOf(i), regionOf(j), { ...base, crowdCost: Infinity, allowed: this.#around(rooms[i], rooms[j]), doorable: new Set([...doorableOf(i), ...doorableOf(j)]), door: secret ? 'secretDoor' : 'door' });
       if (cut && secret) this.secretDoors += cut.filter((p) => b.ground(p.x, p.y) === 'secretDoor').length;
     }
     // Blind passages off the corridors: a good place for something left behind.
-    for (let n = between(b.random, c.deadEnds), tries = 0; n > 0 && tries < 30; tries++) {
-      const corridors = b.walkable().filter((p) => b.ground(p.x, p.y) === 'corridor' && inside(p.x, p.y) && !this.#reserved.has(this.#key(p.x, p.y)));
-      if (corridors.length === 0) break;
-      const from = b.random.pick(corridors);
-      const cut = deadEnd(b, [from], between(b.random, c.deadEndLength), { ...base, turnCost: 2, margin: 2, spacing: 1 });
+    const corridors = b.walkable().filter((p) => b.ground(p.x, p.y) === 'corridor' && inside(p.x, p.y) && !this.#reserved.has(this.#key(p.x, p.y)));
+    for (let n = between(b.random, c.deadEnds), tries = 0; n > 0 && tries < 60 && corridors.length > 0; tries++) {
+      const cut = this.#blind(b.random.pick(corridors), between(b.random, c.deadEndLength));
       if (!cut) continue;
       n--;
       const end = cut[cut.length - 1];
       if (end && b.random.chance(0.6)) b.items.push({ id: b.random.pick(['spear', 'shield', 'helmet', 'short-sword', 'potion', 'scroll']), x: end.x, y: end.y });
     }
+  }
+
+  /**
+   * A blind passage one wide from a corridor square out into the rock: it
+   * runs straight, perhaps turns once halfway, and stops. Every square it
+   * cuts has rock on both sides and ahead, so it joins nothing else.
+   * Returns its squares, or null if there is no room.
+   */
+  #blind(from: Point, length: number): Point[] | null {
+    const b = this.#b;
+    const rockAt = (x: number, y: number): boolean => b.ground(x, y) === 'rock' && this.#inWard(x, y);
+    // Rock ahead of a step, and on both sides of it, and beyond.
+    const clear = (x: number, y: number, dx: number, dy: number): boolean =>
+      rockAt(x, y) && rockAt(x + dy, y + dx) && rockAt(x - dy, y - dx) && rockAt(x + dx, y + dy) && rockAt(x + dx + dy, y + dy + dx) && rockAt(x + dx - dy, y + dy - dx);
+    for (const [dx, dy] of b.random.shuffle([...SIDES])) {
+      const cut: Point[] = [];
+      let x = from.x;
+      let y = from.y;
+      let hx = dx;
+      let hy = dy;
+      const bend = b.random.chance(0.5) ? Math.floor(length / 2) : -1;
+      for (let step = 0; step < length; step++) {
+        if (step === bend && step > 1) {
+          // Turn left or right, if the rock allows.
+          const turns: [number, number][] = b.random.shuffle([
+            [hy, hx],
+            [-hy, -hx],
+          ]);
+          const turn = turns.find(([tx, ty]) => clear(x + tx, y + ty, tx, ty));
+          if (turn) [hx, hy] = turn;
+        }
+        if (!clear(x + hx, y + hy, hx, hy)) break;
+        x += hx;
+        y += hy;
+        cut.push({ x, y });
+      }
+      if (cut.length < 3) continue;
+      for (const p of cut) b.set(p.x, p.y, 'corridor', 'built', false);
+      return cut;
+    }
+    return null;
+  }
+
+  /**
+   * Where a corridor ran along a room's wall it can leave a row of doors.
+   * Keep two side by side, a double door, and put the wall back over the
+   * rest. Anything this cuts off is joined up again afterwards.
+   */
+  mendDoorRuns(): void {
+    const b = this.#b;
+    for (const [dx, dy] of [
+      [1, 0],
+      [0, 1],
+    ] as const) {
+      for (let y = 1; y < b.height - 1; y++) {
+        for (let x = 1; x < b.width - 1; x++) {
+          if (b.ground(x, y) !== 'door' || b.ground(x - dx, y - dy) === 'door') continue;
+          let n = 0;
+          while (b.ground(x + n * dx, y + n * dy) === 'door') n++;
+          for (let i = 2; i < n; i++) b.set(x + i * dx, y + i * dy, 'wall', 'built');
+        }
+      }
+    }
+  }
+
+  /**
+   * Any part of the castle the corridors left cut off is joined to the rest
+   * by a corridor through the rock, entering rooms by their doors. Only if
+   * that fails does the level's own joining, which cuts through walls, have
+   * anything left to do.
+   */
+  joinUp(): void {
+    const b = this.#b;
+    const inside = (x: number, y: number): boolean => this.#inWard(x, y);
+    const doorable = new Set(this.rooms.flatMap((r) => this.#doorable(r)));
+    for (let guard = 0; guard < 10; guard++) {
+      const regions = b.regions();
+      const [main, other] = regions;
+      if (!main || !other) return;
+      const cut = route(b, other, main, { made: 'built', turnCost: 2, spacing: 1, crowdCost: 3, margin: 2, allowed: inside, doorable });
+      if (!cut) return;
+    }
+  }
+
+  /** Squares inside the ward and within a few squares of the box round two rooms: where a corridor between them may run. */
+  #around(p: Room | undefined, q: Room | undefined): (x: number, y: number) => boolean {
+    const reach = TUNING.corridors.searchMargin;
+    const rects = [p?.inner, q?.inner].filter((r): r is Rect => r !== undefined);
+    const x0 = Math.min(...rects.map((r) => r.x)) - reach;
+    const y0 = Math.min(...rects.map((r) => r.y)) - reach;
+    const x1 = Math.max(...rects.map((r) => r.x + r.width)) + reach;
+    const y1 = Math.max(...rects.map((r) => r.y + r.height)) + reach;
+    return (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && this.#inWard(x, y);
   }
 
   /**
@@ -545,16 +824,43 @@ class Fort {
     }
   }
 
+  /** The first rock row south of the moat that the approach tunnels may use. */
+  get #southRow(): number {
+    return this.#y1 + TUNING.moatWidth + 2;
+  }
+
+  /** Whether a square lies in the rock outside the moat, west or south, where the approach tunnels run. */
+  #outside(x: number, y: number): boolean {
+    return x <= this.#x0 - TUNING.moatWidth - 3 || y >= this.#southRow;
+  }
+
   /**
-   * Dug approach tunnels in the rock west of the moat: they leave the
-   * drawbridge road, wind and fork between a few small dug chambers, and
-   * some end blind. Perhaps one reaches a secret sally port in a tower.
+   * Dug approach tunnels in the rock west and south of the moat: they leave
+   * the drawbridge road, wind and fork between a few small dug chambers, and
+   * some end blind. Perhaps one reaches a secret sally port in a tower. A few
+   * blocks of plain rock are kept out of their way for artifact rooms.
    */
   approach(): void {
     const b = this.#b;
     const o = TUNING.outside;
     const limit = this.#x0 - TUNING.moatWidth - 3;
-    const allowed = (x: number): boolean => x <= limit;
+    // The blocks kept for artifact rooms, with a square of rock round each.
+    const keep: Rect[] = [];
+    const size = o.pocketSize;
+    for (let tries = 0; keep.length < o.pockets && tries < 200; tries++) {
+      const rect = { x: b.random.int(3, b.width - size - 4), y: b.random.int(3, b.height - size - 4), width: size, height: size };
+      const corners = [
+        [rect.x - 1, rect.y - 1],
+        [rect.x + size, rect.y + size],
+        [rect.x - 1, rect.y + size],
+        [rect.x + size, rect.y - 1],
+      ];
+      if (!corners.every(([x = 0, y = 0]) => this.#outside(x, y))) continue;
+      if (!solid(b, rect, 2) || keep.some((k) => Math.abs(k.x - rect.x) < size + 4 && Math.abs(k.y - rect.y) < size + 4)) continue;
+      keep.push(rect);
+    }
+    const kept = (x: number, y: number): boolean => keep.some((k) => x >= k.x - 1 && x <= k.x + k.width && y >= k.y - 1 && y <= k.y + k.height);
+    const allowed = (x: number, y: number): boolean => this.#outside(x, y) && !kept(x, y);
     const road: Point[] = [];
     for (const y of [this.#gy, this.#gy + 1]) {
       for (let x = limit + 1; x >= limit - 1; x--) {
@@ -564,11 +870,17 @@ class Fort {
     }
     const places: Point[][] = [road];
     const wanted = between(b.random, o.chambers);
-    for (let tries = 0; places.length <= wanted && tries < 200; tries++) {
+    // A chamber or two dug first, one of them south of the moat, for the tunnels to make for. The rest open off blind tunnel ends later.
+    for (let tries = 0; places.length <= o.firstChambers && tries < 300; tries++) {
       const w = between(b.random, o.chamberWidth);
       const h = between(b.random, o.chamberHeight);
-      const rect = { x: b.random.int(3, Math.max(3, limit - w - 1)), y: b.random.int(3, b.height - h - 3), width: w, height: h };
-      if (!solid(b, rect, o.spacing) || rect.x + rect.width > limit) continue;
+      // The first in the rock south of the moat, if there is a band of it wide enough; then one north of the road and one south of it, far from it.
+      const south = places.length === 1 && this.#southRow + h + 2 < b.height - 3;
+      const north = !south && places.length % 2 === 1;
+      const [top, bottom] = south ? [this.#southRow + 1, b.height - h - 3] : north ? [3, Math.max(3, this.#gy - 10)] : [Math.min(this.#gy + 10, b.height - h - 3), b.height - h - 3];
+      const rect = { x: b.random.int(3, b.width - w - 4), y: b.random.int(top, bottom), width: w, height: h };
+      if (!allowed(rect.x - 1, rect.y - 1) || !allowed(rect.x + w, rect.y + h) || !allowed(rect.x - 1, rect.y + h) || !allowed(rect.x + w, rect.y - 1)) continue;
+      if (!solid(b, rect, o.spacing)) continue;
       const squares: Point[] = [];
       for (let y = rect.y; y < rect.y + rect.height; y++) {
         for (let x = rect.x; x < rect.x + rect.width; x++) {
@@ -588,8 +900,22 @@ class Fort {
       worms: o.worms,
       openShare: 1,
       margin: 2,
-      allowed: (x) => allowed(x),
+      allowed,
     });
+    // The other chambers open off blind tunnel ends.
+    this.#endChambers(wanted - (places.length - 1), allowed);
+    // Anything out here the tunnels left apart is joined to the drawbridge road through the rock, never across the moat.
+    const home = new Set(b.distances(road[0] ?? this.front).keys());
+    for (const region of b.regions()) {
+      const first = region[0];
+      if (!first || home.has(first.y * b.width + first.x) || !region.every((q) => this.#outside(q.x, q.y))) continue;
+      const reach = [...home].map((k) => ({ x: k % b.width, y: Math.floor(k / b.width) })).filter((q) => this.#outside(q.x, q.y));
+      const cut = route(b, region, reach, { made: 'dug', jitter: 1.5, spacing: 1, crowdCost: 20, margin: 2, allowed });
+      if (cut) for (const k of b.distances(first).keys()) home.add(k);
+      else for (const q of region) b.set(q.x, q.y, 'rock', 'natural', false);
+    }
+    // A kept block counts once a tunnel passes within two squares of it and it is still whole rock.
+    this.pockets = keep.filter((k) => solid(b, k, 1) && this.#nearOpen(k, 3)).length;
     if (!b.random.chance(o.sallyPortChance)) return;
     // The sally port: a secret door in the west wall of a west tower, and a tunnel round the moat's end to the others.
     const outside = b.walkable().filter((p) => p.x <= limit);
@@ -606,7 +932,7 @@ class Fort {
       const out = { x: ox, y };
       if (b.ground(out.x, out.y) !== 'rock') continue;
       b.set(out.x, out.y, 'corridor', 'dug');
-      const cut = route(b, [out], outside, { made: 'dug', jitter: 1.5, spacing: o.spacing, crowdCost: 40, margin: 2, allowed: (cx) => cx <= limit + 1 });
+      const cut = route(b, [out], outside, { made: 'dug', jitter: 1.5, spacing: o.spacing, crowdCost: 40, margin: 2, allowed: (cx, cy) => cx <= limit + 1 && !kept(cx, cy) });
       if (!cut) {
         b.set(out.x, out.y, 'rock', 'natural');
         continue;
@@ -621,6 +947,51 @@ class Fort {
     }
   }
 
+  /** Small dug chambers at the blind ends of approach tunnels, where the rock allows. */
+  #endChambers(count: number, allowed: (x: number, y: number) => boolean): void {
+    const b = this.#b;
+    const o = TUNING.outside;
+    const ends: { x: number; y: number; dx: number; dy: number }[] = [];
+    for (let y = 1; y < b.height - 1; y++) {
+      for (let x = 1; x < b.width - 1; x++) {
+        if (b.ground(x, y) !== 'corridor' || !allowed(x, y)) continue;
+        const open = SIDES.filter(([dx, dy]) => isWalkable(b.ground(x + dx, y + dy)));
+        const [only] = open;
+        if (open.length === 1 && only) ends.push({ x, y, dx: -only[0], dy: -only[1] });
+      }
+    }
+    let made = 0;
+    for (const e of b.random.shuffle(ends)) {
+      if (made >= count) break;
+      const w = between(b.random, o.chamberWidth);
+      const h = between(b.random, o.chamberHeight);
+      // The chamber lies beyond the end, centred across the tunnel's line.
+      const along = e.dx !== 0;
+      const rect = along
+        ? { x: e.dx > 0 ? e.x + 1 : e.x - w, y: e.y - Math.floor(h / 2), width: w, height: h }
+        : { x: e.x - Math.floor(w / 2), y: e.dy > 0 ? e.y + 1 : e.y - h, width: w, height: h };
+      let ok = true;
+      for (let y = rect.y - 1; ok && y <= rect.y + rect.height; y++) {
+        for (let x = rect.x - 1; ok && x <= rect.x + rect.width; x++) {
+          if (x === e.x && y === e.y) continue;
+          if (b.ground(x, y) !== 'rock' || !allowed(x, y) || !b.interior(x, y)) ok = false;
+        }
+      }
+      if (!ok) continue;
+      b.fill(rect, 'floor', 'dug');
+      made++;
+    }
+  }
+
+  /** Whether an open square lies within some distance of a rectangle. */
+  #nearOpen(rect: Rect, distance: number): boolean {
+    const b = this.#b;
+    for (let y = rect.y - distance; y < rect.y + rect.height + distance; y++) {
+      for (let x = rect.x - distance; x < rect.x + rect.width + distance; x++) if (isWalkable(b.ground(x, y))) return true;
+    }
+    return false;
+  }
+
   /** The stairs up at the far end of the approach tunnels; the stairs down in the tower farthest in. */
   stairs(): void {
     const b = this.#b;
@@ -630,7 +1001,7 @@ class Fort {
     for (const [k, steps] of b.distances(front)) {
       const p = { x: k % b.width, y: Math.floor(k / b.width) };
       const g = b.ground(p.x, p.y);
-      if (p.x < this.#x0 - TUNING.moatWidth - 3 && (g === 'corridor' || g === 'floor') && !this.#busy(k) && steps > most) {
+      if (this.#outside(p.x, p.y) && (g === 'corridor' || g === 'floor') && !this.#busy(k) && steps > most) {
         most = steps;
         up = p;
       }
@@ -726,9 +1097,9 @@ class Fort {
     const b = this.#b;
     const ways: [number, number, number][] = [
       [0, 1, 0],
-      [-1, 0, 1],
+      [-1, 0, 3],
       [0, -1, 2],
-      [1, 0, 3],
+      [1, 0, 1],
     ];
     for (const [dx, dy, turn] of b.random.shuffle(ways)) {
       const g = b.ground(x + dx, y + dy);
@@ -752,7 +1123,7 @@ class Fort {
       const side = r.int(0, 3);
       const x = side < 2 ? inner.x + r.int(0, inner.width - 1) : side === 2 ? inner.x - 1 : inner.x + inner.width;
       const y = side >= 2 ? inner.y + r.int(0, inner.height - 1) : side === 0 ? inner.y - 1 : inner.y + inner.height;
-      const turn = [0, 2, 3, 1][side] ?? 0;
+      const turn = [0, 2, 1, 3][side] ?? 0;
       if (this.#b.ground(x, y) === 'wall' && this.#put(id, x, y, false, turn)) return true;
     }
     return false;
@@ -778,6 +1149,7 @@ class Fort {
 
   /** Dress every room. */
   furnish(): void {
+    this.#furnishPrison();
     for (const room of this.#guardrooms) this.#gateGuardroom(room.inner);
     for (const room of this.rooms) {
       const inner = room.inner;
@@ -805,6 +1177,76 @@ class Fort {
     }
   }
 
+  /**
+   * The dungeons. A lever by the portcullis. Each cell: a cell door, often a
+   * barred window beside it, straw, a slop bucket, chains on the back wall
+   * or a skeleton in shackles, sometimes bones. The gaoler's room: the key
+   * rack, a table, a weapon rack and a torch. The torture chamber: the rack,
+   * the stocks, a hanging cage, the iron chair, a table of tools, a brazier
+   * with irons in it and chains on the walls. Nothing on the devices.
+   */
+  #furnishPrison(): void {
+    const p = this.#prison;
+    if (!p) return;
+    const b = this.#b;
+    const P = TUNING.prison;
+    const cw = P.cellWidth;
+    const turn = (du: number, dv: number): number => {
+      const [dx, dy] = p.way(du, dv);
+      return turnFacing(dx, dy);
+    };
+    const put = (id: string, u: number, v: number, blocks: boolean, t: number): boolean => {
+      const q = p.at(u, v);
+      return this.#put(id, q.x, q.y, blocks, t);
+    };
+    put('wall-lever-up', -1, -1, false, turn(0, 1));
+    const cd = p.depth;
+    for (const side of [-1, 1]) {
+      const count = side < 0 ? p.cells : p.cells + 1;
+      const inward = turn(0, -side);
+      for (let i = 0; i < count; i++) {
+        const u0 = 1 + (cw + 1) * i;
+        const door = u0 + this.#cellDoor(i, side);
+        const other = door === u0 ? u0 + 1 : u0;
+        put('cell-door', door, side, false, inward);
+        if (b.random.chance(P.windowChance)) put('barred-window', other, side, false, inward);
+        // The back of the cell: a skeleton chained to the wall, or the chains alone.
+        const corner = b.random.chance(0.5) ? u0 : u0 + 1;
+        const back = side * (cd + 1);
+        if (b.random.chance(P.skeletonChance)) put('shackled-skeleton', corner, back, false, inward);
+        else put('wall-chains', corner, side * (cd + 2), false, inward);
+        put('straw-pile', corner === u0 ? u0 + 1 : u0, back, false, b.random.int(0, 3));
+        put('slop-bucket', other, side * 2, false, b.random.int(0, 3));
+        if (b.random.chance(P.bonesChance)) put('bone-pile', door, side * 2, false, b.random.int(0, 3));
+        if (b.random.chance(0.4)) put('wall-chains', u0 - 1, back, false, turn(1, 0));
+      }
+    }
+    // The gaoler's room.
+    const g0 = 1 + (cw + 1) * p.cells;
+    put('barred-window', g0 + 3, -1, false, turn(0, 1));
+    put('key-rack', g0 + 1, -(cd + 2), false, turn(0, 1));
+    put('torch-sconce', p.length + 1, -2, false, turn(-1, 0));
+    put('weapon-rack', g0 + 3, -(cd + 1), true, turn(0, 1));
+    put('table-and-stools', g0 + 2, -2 - (cd > 2 ? 1 : 0), true, 0);
+    put('barrel', g0, -(cd + 1), true, 0);
+    // The torture chamber.
+    const t0 = p.length + 2;
+    const t1 = p.length + 1 + p.tortureWidth;
+    const h = p.tortureHalf;
+    // The rack runs east to west as made: turn it a quarter if the corridor runs north to south.
+    const along = turn(1, 0) % 2 === 1 ? 0 : 1;
+    put('brazier-irons', t0 + 2, 0, true, 0);
+    put('iron-chair', t1, 0, true, turn(-1, 0));
+    put('torture-rack', t0 + 2, -h + 1, true, along) || put('torture-rack', t0 + 3, -h + 1, true, along);
+    put('tool-table', t1 - 1, h, true, turn(0, -1));
+    put('stocks', t0 + 1, h, true, turn(0, -1));
+    put('hanging-cage', t1, -h, true, turn(-1, 0));
+    put('wall-chains', t1 - 1, -h - 1, false, turn(0, 1));
+    put('wall-chains', t1 + 1, h - 1, false, turn(-1, 0));
+    put('wall-chains', t0 - 1, h - 1, false, turn(1, 0));
+    put('torch-sconce', t0 + 1, -h - 1, false, turn(0, 1));
+  }
+
   #barracks(inner: Rect): void {
     const top = inner.y;
     const bottom = inner.y + inner.height - 1;
@@ -813,9 +1255,9 @@ class Fort {
       this.#put('bunk-bed', x, bottom, true, 2);
     }
     const mid = inner.y + Math.floor(inner.height / 2);
-    this.#put('weapon-rack', inner.x, mid, true, 3);
-    this.#put('weapon-rack', inner.x + inner.width - 1, mid, true, 1);
-    this.#onRoomWall('wall-torch', inner);
+    this.#put('weapon-rack', inner.x, mid, true, 1);
+    this.#put('weapon-rack', inner.x + inner.width - 1, mid, true, 3);
+    this.#onRoomWall('torch-sconce', inner);
     if (this.#b.random.chance(0.5)) this.#onRoomWall('wall-banner', inner);
   }
 
@@ -832,7 +1274,7 @@ class Fort {
     }
     const c = centreOf(inner);
     if (inner.width >= 5 && inner.height >= 4) this.#put('anvil', c.x, c.y, true, b.random.int(0, 3));
-    this.#onRoomWall('wall-torch', inner);
+    this.#onRoomWall('torch-sconce', inner);
     this.#onRoomWall('wall-banner', inner);
     for (let n = b.random.int(1, 3); n > 0; n--) {
       const p = this.#spot(inner, false);
@@ -893,7 +1335,7 @@ class Fort {
         if ((x + y) % 2 === 0) this.#onWall('arrow-slit-wall', x, y);
       }
     }
-    this.#onRoomWall('wall-torch', room.inner);
+    this.#onRoomWall('torch-sconce', room.inner);
     if (b.random.chance(0.5)) this.#scatter('weapon-rack', room.inner, 1, true);
   }
 
@@ -903,7 +1345,7 @@ class Fort {
     }
     this.#put('barrel', inner.x, inner.y, true);
     this.#put('barrel', inner.x + inner.width - 1, inner.y, true);
-    this.#onRoomWall('wall-torch', inner);
+    this.#onRoomWall('torch-sconce', inner);
     this.#onRoomWall('torch-sconce', inner);
   }
 
@@ -926,7 +1368,7 @@ class Fort {
     for (const p of corners) this.#put('banner-pole', p.x, p.y, true);
     this.#onRoomWall('wall-banner', inner);
     this.#onRoomWall('wall-banner', inner);
-    this.#onRoomWall('wall-torch', inner);
+    this.#onRoomWall('torch-sconce', inner);
     this.#scatter('worn-flagstones', inner, b.random.int(3, 6), false);
     this.#scatter('drain-grate', inner, 1, false);
   }
@@ -1007,8 +1449,8 @@ class Fort {
     }
     this.#scatter('crate', inner, b.random.int(1, 2), true);
     this.#onRoomWall('notice-board', inner);
-    this.#onRoomWall('wall-torch', inner);
-    this.#onRoomWall('wall-torch', inner);
+    this.#onRoomWall('torch-sconce', inner);
+    this.#onRoomWall('torch-sconce', inner);
   }
 
   #tavern(inner: Rect): void {
@@ -1019,7 +1461,7 @@ class Fort {
     for (let y = inner.y + 1; y < inner.y + inner.height - 1; y += 2) {
       for (let x = from; x < from + inner.width - 3; x += 3) this.#put('table-and-stools', x, y, true, b.random.int(0, 3));
     }
-    this.#onRoomWall('wall-torch', inner);
+    this.#onRoomWall('torch-sconce', inner);
     this.#onRoomWall('torch-sconce', inner);
   }
 
@@ -1047,7 +1489,7 @@ class Fort {
     this.#put('weapon-rack', inner.x, inner.y, true, 0);
     this.#put('weapon-rack', inner.x + inner.width - 1, inner.y, true, 0);
     this.#scatter('table-and-stools', inner, 1, true);
-    this.#onRoomWall('wall-torch', inner);
+    this.#onRoomWall('torch-sconce', inner);
     // Arrow slits where the guardroom stands against the curtain wall.
     for (let y = inner.y - 1; y <= inner.y + inner.height; y++) {
       for (let x = inner.x - 1; x <= inner.x + inner.width; x++) {
@@ -1062,7 +1504,7 @@ class Fort {
     this.#put('weapon-rack', inner.x + inner.width - 1, inner.y + 1, true, 3);
     this.#scatter('gate-winch', inner, 1, true);
     this.#scatter('table-and-stools', inner, 1, true);
-    this.#onRoomWall('wall-torch', inner);
+    this.#onRoomWall('torch-sconce', inner);
   }
 
   /**
@@ -1115,7 +1557,7 @@ class Fort {
         if (--next > 0) continue;
         // The gatehouse stays dark: no torch near a portcullis.
         if (this.#near(x, y, 'portcullis', 4)) continue;
-        if (this.#onWallFacing('wall-torch', x, y, 'corridor')) next = between(b.random, TUNING.torchSpacing) * 2;
+        if (this.#onWallFacing('torch-sconce', x, y, 'corridor')) next = between(b.random, TUNING.torchSpacing) * 2;
       }
     }
     const walls: Point[] = [];
@@ -1141,9 +1583,9 @@ class Fort {
     const b = this.#b;
     for (const [dx, dy, turn] of [
       [0, 1, 0],
-      [-1, 0, 1],
+      [-1, 0, 3],
       [0, -1, 2],
-      [1, 0, 3],
+      [1, 0, 1],
     ] as const) {
       if (b.ground(x + dx, y + dy) === toward) return this.#put(id, x, y, false, turn);
     }
@@ -1157,6 +1599,7 @@ class Fort {
     for (let n = between(r, TUNING.rubble), tries = 0; n > 0 && tries < 400; tries++) {
       const room = r.pick(this.rooms);
       if (!room) break;
+      if (room.kind === 'prison') continue;
       const x = room.inner.x + r.int(0, room.inner.width - 1);
       const y = room.inner.y + r.int(0, room.inner.height - 1);
       if (b.ground(x, y) !== 'floor' || this.#taken.has(this.#key(x, y)) || this.#reserved.has(this.#key(x, y))) continue;
@@ -1177,7 +1620,7 @@ class Fort {
       if (radius === undefined) continue;
       // A light on a wall shines from the square it faces.
       const turn = f.turn ?? 0;
-      const from = b.ground(f.x, f.y) === 'wall' ? { x: f.x + ([0, -1, 0, 1][turn] ?? 0), y: f.y + ([1, 0, -1, 0][turn] ?? 0) } : { x: f.x, y: f.y };
+      const from = b.ground(f.x, f.y) === 'wall' ? { x: f.x + ([0, 1, 0, -1][turn] ?? 0), y: f.y + ([1, 0, -1, 0][turn] ?? 0) } : { x: f.x, y: f.y };
       b.light(f.x, f.y, true);
       const reach = Math.ceil(radius);
       for (let y = from.y - reach; y <= from.y + reach; y++) {

@@ -1,29 +1,59 @@
 {
   "about": "The River Argand, level 10. Sizes are in squares; a pair is a least and a most. width and height are the level's size. The river flows from the north edge to the south. riverBand keeps its middle inside that share of the level's width. deepWidth is its deep water, which cannot be crossed on foot; shallows is the strip of wadeable water along each bank. Each row the river may change width by a square, with the chance widthChange; otherwise a straight river shifts a square with the chance straightDrift, by no more than straightLimit in all, and a winding river shifts with the chance windMove and turns back with the chance windFlip. bridgeBand keeps the bridge inside that share of the level's height. bridge: width is how many squares wide the bridge is; still is how many rows the river holds straight each side of it; headDepth is how far each bridgehead reaches back from the water, a square wider than the bridge each side; wayLength is the built way from the bridgehead to the hall; hallWidth and hallHeight are each hall's size. chambers is how many side caves each bank has, of chamberWidth by chamberHeight, with chamberGap rock round each. shoreCaves is how many caves on each bank open onto the shallows, at least shoreGap rows from the bridge. roughness is how much a cave's edge waves. bend, bendScale and jitter make the tunnels wind; hug keeps them off a cave's edge; rim keeps them off the level's edge. apart is what it costs a tunnel to pass with only one square of rock between it and other open ground, so the rock between ways stays thick. tunnelWidth sets how wide the tunnels are: one is the share that stays one square wide, three the share that opens to three, the rest is two wide, in stretches of about scale squares. loops, forks and deadEnds are extra tunnels on each bank; deadEndLength is how far a dead end runs; a loop or fork longer than stretch times its straight gap is given up. A tunnel longer than detourOver bends through a point pushed aside by up to detour times its length, so it swings in an arc. deadEndCaves is how many small dead-end caves each bank has, of deadEndCave width and height, with gap rock round each, reached by a tunnel of no more than reach squares. sideChasms, on the split banks variant, are dry cracks of sideChasmLength running off the river into the banks; the tunnels go round them. gemSeams, stalagmites and bonePiles are scenery.",
-  "width": 78,
-  "height": 35,
-  "riverBand": [0.42, 0.58],
-  "deepWidth": [4, 6],
+  "width": 61,
+  "height": 60,
+  "riverBand": [
+    0.4,
+    0.6
+  ],
+  "deepWidth": [
+    4,
+    6
+  ],
   "shallows": 1,
   "widthChange": 0.12,
   "straightDrift": 0.12,
   "straightLimit": 3,
   "windMove": 0.6,
   "windFlip": 0.1,
-  "bridgeBand": [0.35, 0.65],
+  "bridgeBand": [
+    0.35,
+    0.65
+  ],
   "bridge": {
     "width": 3,
     "still": 3,
     "headDepth": 3,
-    "wayLength": [4, 7],
-    "hallWidth": [5, 6],
-    "hallHeight": [5, 6]
+    "wayLength": [
+      4,
+      7
+    ],
+    "hallWidth": [
+      5,
+      6
+    ],
+    "hallHeight": [
+      5,
+      6
+    ]
   },
-  "chambers": [5, 7],
-  "chamberWidth": [4, 7],
-  "chamberHeight": [3, 5],
+  "chambers": [
+    7,
+    9
+  ],
+  "chamberWidth": [
+    4,
+    7
+  ],
+  "chamberHeight": [
+    3,
+    5
+  ],
   "chamberGap": 3,
-  "shoreCaves": [1, 2],
+  "shoreCaves": [
+    2,
+    3
+  ],
   "shoreGap": 4,
   "roughness": 0.22,
   "bend": 6,
@@ -37,23 +67,59 @@
     "three": 0.15,
     "scale": 5
   },
-  "loops": [1, 2],
-  "forks": [1, 2],
-  "deadEnds": [2, 3],
-  "deadEndLength": [5, 9],
+  "loops": [
+    2,
+    4
+  ],
+  "forks": [
+    2,
+    4
+  ],
+  "deadEnds": [
+    3,
+    4
+  ],
+  "deadEndLength": [
+    5,
+    9
+  ],
   "stretch": 1.6,
   "detour": 0.35,
   "detourOver": 8,
-  "deadEndCaves": [1, 2],
+  "deadEndCaves": [
+    2,
+    3
+  ],
   "deadEndCave": {
-    "width": [3, 5],
-    "height": [3, 4],
+    "width": [
+      3,
+      5
+    ],
+    "height": [
+      3,
+      4
+    ],
     "gap": 2,
     "reach": 10
   },
-  "sideChasms": [2, 3],
-  "sideChasmLength": [5, 10],
-  "gemSeams": [4, 7],
-  "stalagmites": [3, 6],
-  "bonePiles": [3, 5]
+  "sideChasms": [
+    3,
+    4
+  ],
+  "sideChasmLength": [
+    5,
+    10
+  ],
+  "gemSeams": [
+    6,
+    9
+  ],
+  "stalagmites": [
+    4,
+    7
+  ],
+  "bonePiles": [
+    4,
+    6
+  ]
 }

@@ -10,11 +10,12 @@ import { paletteFor, type LookSettings, type Palette } from './lookSettings';
  * map of letters, and the finish of every open square. The generator's
  * grounds are richer than the look lab's tiles, so a few are drawn as the
  * nearest tile with something laid on top: water on floor, lava in a chasm,
- * rubble and webs on floor.
+ * rubble and webs on floor. A portcullis is a gap in the wall, and the
+ * gate's own model stands in it.
  */
 
 /** Something the tile map cannot show, drawn on top of a square. */
-export type Overlay = 'shallowWater' | 'deepWater' | 'lava' | 'rubble' | 'web' | 'stairsUp' | 'bridge';
+export type Overlay = 'shallowWater' | 'deepWater' | 'lava' | 'rubble' | 'web' | 'stairsUp' | 'bridge' | 'portcullis';
 
 export interface LevelLook {
   readonly map: TileMap;
@@ -78,7 +79,11 @@ const OVERLAID: Partial<Record<Ground, Overlay>> = {
   web: 'web',
   stairsUp: 'stairsUp',
   bridge: 'bridge',
+  portcullis: 'portcullis',
 };
+
+/** Door models that stand in a doorway in place of the plain door. */
+const DOOR_MODELS: ReadonlySet<string> = new Set(['cell-door', 'iron-door-closed', 'iron-door-open']);
 
 export function lookOf(level: GeneratedLevel): LevelLook {
   const look = biomeLook(level.biome);
@@ -88,6 +93,8 @@ export function lookOf(level: GeneratedLevel): LevelLook {
   /** A wall is masonry where it was built; anywhere else it is the rock itself. */
   const solid = (square: Square): string => (square.made === 'built' ? '-' : ' ');
 
+  // A square with its own door model (a cell door, an iron door) shows that model, not the plain wooden door.
+  const ownDoor = new Set(level.features.filter((f) => DOOR_MODELS.has(f.id)).map((f) => `${f.x},${f.y}`));
   const rows: string[] = [];
   const overlays: { kind: Overlay; x: number; y: number }[] = [];
   for (let y = 0; y < level.height; y++) {
@@ -96,7 +103,7 @@ export function lookOf(level: GeneratedLevel): LevelLook {
       const square = squareAt(x, y) ?? { ground: 'rock', lit: false, made: 'natural' };
       const overlay = OVERLAID[square.ground];
       if (overlay) overlays.push({ kind: overlay, x, y });
-      row += letterFor(square, floorLetter, solid);
+      row += square.ground === 'door' && ownDoor.has(`${x},${y}`) ? floorLetter(square) : letterFor(square, floorLetter, solid);
     }
     rows.push(row);
   }
@@ -136,7 +143,6 @@ function letterFor(square: Square, floor: (square: Square) => string, solid: (sq
     case 'corridor':
       return '#';
     case 'door':
-    case 'portcullis':
       return '+';
     case 'stairsDown':
       return '>';
@@ -154,6 +160,8 @@ function letterFor(square: Square, floor: (square: Square) => string, solid: (sq
     case 'shallowWater':
     case 'rubble':
     case 'web':
+    // A portcullis is a gap in the wall with the gate's own model standing in it, not a door.
+    case 'portcullis':
       return floor(square);
   }
 }

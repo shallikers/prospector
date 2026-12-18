@@ -1,143 +1,46 @@
 {
-  "about": "The Twisting Caves, levels 14 and 15: no rooms, only natural caves joined by winding tunnels. Sizes are in squares. A pair given for width, height and lightPools grows from level 14 to level 15; any other pair is a least and a most. Shares and chances are from 0 to 1.",
-  "width": [
-    74,
-    78
-  ],
-  "height": [
-    32,
-    34
-  ],
-  "lightPools": [
-    6,
-    4
-  ],
-  "lightRadius": [
-    2,
-    3
-  ],
-  "caves": {
-    "about": "The cave system. caves is how many caves, each roughly caveWidth by caveHeight, with at least gap squares of rock between two caves. reach is the longest tunnel planned between two caves. Every cave is joined in a tree, then loops more tunnels close circuits. deadEnds are blind tunnels deadEndLength long; endPocketChance is the chance one ends in a small pocket. Each tunnel runs in stretches stretch squares long, each as wide as a width picked from tunnelWidths. bend is how far a tunnel swings out to one side, as a share of its length. wander is how strongly a tunnel meanders and wanderScale the size of its bends. pillars are the stalagmite pillars standing in each cave with room for them.",
-    "caves": [
-      11,
-      14
-    ],
-    "caveWidth": [
-      6,
-      11
-    ],
-    "caveHeight": [
-      5,
-      8
-    ],
-    "gap": 3,
-    "reach": 30,
-    "loops": [
-      3,
-      5
-    ],
-    "deadEnds": [
-      6,
-      9
-    ],
-    "deadEndLength": [
-      5,
-      10
-    ],
-    "endPocketChance": 0.5,
-    "stretch": [
-      3,
-      7
-    ],
-    "wander": 6,
-    "wanderScale": 5,
-    "pillars": [
-      1,
-      3
-    ],
-    "tunnelWidths": [
-      1,
-      1,
-      2,
-      2,
-      2,
-      3
-    ],
-    "bend": 0.35
+  "about": "The Twisting Caves, levels 14 and 15: a maze of twisty little passages, one square wide, wiggling all over a square map. Sizes are in squares. A pair given for width, height and lightPools grows from level 14 to level 15; any other pair is a least and a most. Shares and chances are from 0 to 1.",
+  "width": [62, 63],
+  "height": [60, 62],
+  "lightPools": [7, 5],
+  "lightRadius": [2, 3],
+  "maze": {
+    "about": "The maze. pockets are small open places where tunnels meet, each pocketSize squares a side at most; pocketPillarChance is the chance one 3 or more across has a stalagmite pillar; pocketExits is how many tunnels leave each pocket. crossroads are pillar crossroads: a pillar with its eight squares open, and tunnels leaving on every side. artifactSpaces are 5 by 5 blocks of plain rock kept beside the tunnels for artifact rooms. knots are lumps of solid rock knotSize across left uncut, so the tangle is not even. gap is the squares of rock kept between two tunnels: 1 packs them tight, 2 makes each a narrow cut through thick rock. straight is the most squares a tunnel runs straight before it must turn. turnWeight is how much more a tunnel likes to turn than go on straight. settle is how much a tunnel likes a second step straight just after a turn, so it wiggles in short runs rather than zigzagging in a staircase. newest is the chance a tunnel carries on from its newest square rather than branching from an older one: higher makes longer, more winding tunnels and fewer short stubs. loops are the loops closed by knocking through rock between two tunnels; loopSpan is the least walk round each loop. Blind stubs shorter than shortestBlind squares are filled back in, so the blind ends are real tunnels.",
+    "pockets": [7, 9],
+    "pocketSize": [2, 4],
+    "pocketPillarChance": 0.4,
+    "pocketExits": [2, 4],
+    "crossroads": [0, 1],
+    "artifactSpaces": [3, 4],
+    "knots": [3, 5],
+    "knotSize": [3, 6],
+    "gap": 2,
+    "straight": 3,
+    "turnWeight": 2.5,
+    "settle": 8,
+    "newest": 0.8,
+    "loops": [12, 16],
+    "loopSpan": 12,
+    "shortestBlind": 3
   },
   "twisty": {
-    "about": "Twisty passages: more caves, smaller, more loops and blind tunnels, and narrower tunnels that twist hard.",
-    "caves": [
-      12,
-      15
-    ],
-    "caveWidth": [
-      5,
-      8
-    ],
-    "caveHeight": [
-      4,
-      6
-    ],
-    "loops": [
-      4,
-      6
-    ],
-    "deadEnds": [
-      7,
-      10
-    ],
-    "wander": 9,
-    "pillars": [
-      0,
-      2
-    ],
-    "tunnelWidths": [
-      1,
-      1,
-      1,
-      2,
-      2
-    ],
-    "bend": 0.5
+    "about": "Twisty passages: tunnels that turn even more often and branch more, and more loops.",
+    "turnWeight": 4,
+    "newest": 0.65,
+    "loops": [14, 18],
+    "crossroads": [0, 0]
   },
   "crystal": {
-    "about": "Crystal caves: clusters of crystal in the caves glow, and gems show in the tunnel walls. crystalGlow is how far a cluster's light reaches, growing from level 14 to 15.",
-    "crystalsPerCave": [
-      1,
-      3
-    ],
-    "crystalGlow": [
-      2,
-      1
-    ],
-    "gemsInRock": [
-      8,
-      14
-    ]
+    "about": "Crystal caves: clusters of crystal glow in the pockets and at tunnel corners, and gems show in the tunnel walls. crystals is how many clusters; crystalGlow is how far a cluster's light reaches, growing from level 14 to 15.",
+    "crystals": [8, 12],
+    "crystalGlow": [2, 1],
+    "gemsInRock": [12, 18]
   },
   "pillarMaze": {
-    "about": "The pillar maze: fewer, bigger caves, each a forest of stalagmite pillars.",
-    "caves": [
-      8,
-      10
-    ],
-    "caveWidth": [
-      8,
-      10
-    ],
-    "caveHeight": [
-      6,
-      7
-    ],
-    "pillars": [
-      4,
-      7
-    ]
+    "about": "The pillar maze: several pillar crossroads, each a stalagmite pillar with its eight squares open and tunnels leaving on every side, and fewer plain pockets.",
+    "crossroads": [5, 7],
+    "pockets": [3, 5]
   },
-  "stalagmites": [
-    3,
-    6
-  ],
+  "stalagmites": [3, 6],
   "boneChance": 0.4
 }

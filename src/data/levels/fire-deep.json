@@ -1,11 +1,11 @@
 {
   "about": "The Fire Deep, levels 17 and 18. Sizes are in squares. A pair given for width and height grows from level 17 to level 18; any other pair is a least and a most. Shares and chances are from 0 to 1. gap is the least rock kept round a chamber before the next one. zones cuts the level into columns and rows; chambers fill empty zones first, so they spread over the whole map.",
-  "width": [72, 76],
-  "height": [30, 32],
-  "zones": [5, 3],
+  "width": [62, 64],
+  "height": [62, 64],
+  "zones": [4, 4],
   "chambers": {
     "about": "Small natural chambers: rough blobs in a rectangle of this size. roughness is how ragged the edge is.",
-    "count": [10, 12],
+    "count": [18, 21],
     "width": [3, 6],
     "height": [3, 5],
     "gap": 2,
@@ -13,8 +13,8 @@
   },
   "workings": {
     "about": "Dug workings: square-cut chambers, joined by straight galleries. forgeCount is used on the forge variant.",
-    "count": [2, 3],
-    "forgeCount": [4, 5],
+    "count": [4, 5],
+    "forgeCount": [6, 8],
     "width": [3, 6],
     "height": [3, 4],
     "gap": 2
@@ -31,10 +31,10 @@
     "caveWidth": [2, 3],
     "sideWidth": [1, 2]
   },
-  "loops": [6, 8],
+  "loops": [11, 14],
   "deadEnds": {
     "about": "Dead-end side passages off the tunnels: how many, how long, the chance a natural one bends at each square, and how far apart their starts must be.",
-    "count": [8, 11],
+    "count": [14, 19],
     "length": [4, 9],
     "bend": 0.4,
     "apart": 6
@@ -74,8 +74,8 @@
     "height": 3,
     "gap": 2
   },
-  "oreSeams": [4, 7],
-  "gemSeams": [4, 7],
+  "oreSeams": [7, 12],
+  "gemSeams": [7, 12],
   "river": {
     "about": "Rivers of lava that flow across the level from one map edge to the other. wiggle is how fast a river's heading swings and pull how strongly it returns to its main heading. radius is the least and most half-width, so a river is about 3 to 5 squares wide. band is the share of the map at each side the river keeps out of. streamRadius is the half-width of the narrower stream from the volcano vent and the forge's second river. secondRiverChance is how often the forge level has a second river running the other way.",
     "wiggle": 0.08,
@@ -87,7 +87,7 @@
   },
   "crossings": {
     "about": "Crossings over the lava rivers: black rock bridges and stepping stones. count is how many to aim for in all; more are added if a bank is still cut off. longest is the longest run of lava a crossing spans; apart is the least distance between two crossings; stonesChance is the chance a crossing is stepping stones rather than a bridge.",
-    "count": [3, 4],
+    "count": [5, 6],
     "longest": 6,
     "margin": 3,
     "apart": 10,
@@ -105,10 +105,10 @@
   },
   "dressing": {
     "about": "How many of each piece of fire scenery: obsidian shards by the lava, steam vents in the caves, chains over the lava, bones in the dead ends, and braziers in each dug working (each working also has a forge and an anvil).",
-    "obsidian": [22, 30],
-    "steamVents": [7, 10],
-    "chains": [3, 5],
-    "bones": [2, 4],
+    "obsidian": [38, 52],
+    "steamVents": [12, 17],
+    "chains": [5, 8],
+    "bones": [4, 7],
     "braziers": [1, 2]
   }
 }

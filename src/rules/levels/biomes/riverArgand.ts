@@ -93,7 +93,7 @@ export const generator: BiomeGenerator = {
       'winding gorge': 'the river winds down the level',
       'split banks': 'dry chasms crack off the river into both banks, and the tunnels go round them',
     };
-    b.notes.push(`The River Argand, ${variant}: ${what[variant] ?? variant}.`);
+    b.notes.unshift(`The River Argand, ${variant}: ${what[variant] ?? variant}.`);
     b.notes.push('The river flows in at the north edge and out at the south. Its deep middle, four to six squares wide, cannot be crossed on foot. A strip of shallows along each bank can be waded.');
     b.notes.push("The dwarves' grand stone bridge is the only way across: three squares wide, with statues and banners at each end. A wide built way leads up to it from a hall on each bank.");
     b.notes.push(`${caves} side caves open off ${tunnels} winding tunnels; ${deadEnds} of the tunnels are dead ends. ${shore === 1 ? 'One cave opens' : `${shore} caves open`} onto the water.`);
@@ -390,6 +390,10 @@ function dress(b: LevelBuilder, gorge: readonly Row[], bridge: Bridge): void {
   }
   for (const p of b.random.shuffle(near).slice(0, 3)) b.feature('bone-pile', p.x, p.y, false);
   const away = [b.start, ...(b.exit ? [b.exit] : []), bridge.west, bridge.east];
+  // Stalagmites stand only where blockSafe keeps the squares round them joined, so they cannot cut the stairs apart.
+  // The stairs down are recorded again afterwards, which spares a walk of the whole level for each one.
+  const exit = b.exit;
+  b.exit = null;
   const blocked = blockedBy(b);
   let left = between(b.random, TUNING.stalagmites);
   for (const p of b.random.shuffle(b.walkable())) {
@@ -397,8 +401,15 @@ function dress(b: LevelBuilder, gorge: readonly Row[], bridge: Bridge): void {
     if (b.ground(p.x, p.y) !== 'floor' || b.at(p.x, p.y).made !== 'natural' || away.some((a) => Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)) < 2)) continue;
     if (placeBlocking(b, blocked, 'stalagmites', p)) left--;
   }
-  for (let i = between(b.random, TUNING.bonePiles); i > 0; i--) {
-    const p = b.freeSquare(away, 2, ['floor', 'corridor']);
-    if (p) b.feature('bone-pile', p.x, p.y, false);
-  }
+  b.exit = exit;
+  // Bones on free floor reached from the stairs up, found once for them all.
+  const reach = b.distances(b.start);
+  const taken = new Set([...b.features, ...b.items, ...b.monsters].map((p) => p.y * b.width + p.x));
+  const free = b.random.shuffle(
+    [...reach.keys()]
+      .filter((k) => !taken.has(k))
+      .map((k) => ({ x: k % b.width, y: Math.floor(k / b.width) }))
+      .filter((p) => (b.ground(p.x, p.y) === 'floor' || b.ground(p.x, p.y) === 'corridor') && away.every((a) => Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)) >= 2)),
+  );
+  for (const p of free.slice(0, between(b.random, TUNING.bonePiles))) b.feature('bone-pile', p.x, p.y, false);
 }

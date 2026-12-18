@@ -8,6 +8,7 @@ const LEVELS: LevelId[] = [...Array.from({ length: 20 }, (_, i) => i + 1), 'sanc
 
 /** Squares reachable on foot from the start. */
 function reachable(level: GeneratedLevel): Set<number> {
+  const blocking = new Set(level.features.filter((f) => f.blocks).map((f) => f.y * level.width + f.x));
   const seen = new Set<number>([level.start.y * level.width + level.start.x]);
   const queue = [level.start];
   for (let i = 0; i < queue.length; i++) {
@@ -19,7 +20,7 @@ function reachable(level: GeneratedLevel): Set<number> {
         if (x < 0 || y < 0 || x >= level.width || y >= level.height) continue;
         const k = y * level.width + x;
         const square = level.squares[k];
-        const blocked = level.features.some((f) => f.blocks && f.x === x && f.y === y);
+        const blocked = blocking.has(k);
         if (seen.has(k) || !square || !isWalkable(square.ground) || blocked) continue;
         seen.add(k);
         queue.push({ x, y });
@@ -69,5 +70,6 @@ describe('the level generators', () => {
         expect(generateLevel(id, 42, variant).variant).toBe(variant);
       }
     }
-  });
+    // One level of every variant of every biome: about fifty square levels, so it takes a few seconds.
+  }, 30_000);
 });

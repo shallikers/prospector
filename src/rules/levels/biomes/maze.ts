@@ -35,6 +35,7 @@ export const generator: BiomeGenerator = {
     const chamber = maze.chamber(atEnd);
     stairs(b, maze, chamber);
     const hero = fallenHero(b, maze, chamber);
+    const gates = portcullises(b, maze, chamber, hero);
     dress(b, maze, hero, chamber, !hewn);
     const deadEnds = maze.deadEnds().length;
     b.notes.push(
@@ -42,6 +43,11 @@ export const generator: BiomeGenerator = {
       `The minotaur's chamber, ${chamber.width} by ${chamber.height}, is the one room, ${atEnd ? 'at the far end of the maze' : 'at its centre'}.`,
       'The remains of the fallen hero lie deep in the maze, with the hero’s spear: especially deadly against the minotaur.',
     );
+    if (gates.count > 0) {
+      b.notes.push(
+        `${gates.count} iron portcullis${gates.count === 1 ? '' : 'es'} hang in gaps in the maze walls${gates.pen ? ', one of them at a way into the minotaur’s chamber' : ''}. Each has a lever on the wall beside it, in plain sight.${hewn ? ' Each gate is set in a frame of built stone.' : ''}`,
+      );
+    }
     return b;
   },
 };
@@ -67,6 +73,8 @@ class Maze {
   readonly #made: Made;
   /** The chamber, once opened: its squares are floor, not passage. */
   #room: Rect | null = null;
+  /** The ways into the chamber, once it is opened. */
+  chamberWays: Point[] = [];
 
   constructor(b: LevelBuilder, solid: Ground, made: Made) {
     this.#b = b;
@@ -83,7 +91,9 @@ class Maze {
 
   /** Whether a square is solid wall. */
   solid(x: number, y: number): boolean {
-    return this.#b.ground(x, y) === this.#solid;
+    const ground = this.#b.ground(x, y);
+    // Built gate frames and lever walls count as solid in the hewn maze too.
+    return ground === this.#solid || ground === 'wall';
   }
 
   /** Whether a square is in the chamber. */
@@ -226,6 +236,7 @@ class Maze {
       else this.#open(p.x, p.y);
     }
     if (this.#solid === 'wall') for (const p of open) b.set(p.x, p.y, 'door', 'built', false);
+    this.chamberWays = open;
     return room;
   }
 
@@ -286,6 +297,119 @@ function fallenHero(b: LevelBuilder, maze: Maze, room: Rect): Point {
   return hero;
 }
 
+/**
+ * Iron portcullises in gaps in the maze walls: one square deep, solid on
+ * both sides. Some hang on the way from the stairs to the chamber and on,
+ * the rest anywhere, all spread apart. One may close a way into the
+ * minotaur's chamber. Each has a lever on a wall square beside it, facing
+ * the passage it is reached from, so it is always in plain sight. In the
+ * hewn maze the gate and its frame are built stone set into the rock.
+ */
+function portcullises(b: LevelBuilder, maze: Maze, room: Rect, hero: Point): { count: number; pen: boolean } {
+  const t = TUNING.portcullis;
+  const gates: Point[] = [];
+  const near = (p: Point, q: Point, d: number): boolean => Math.abs(p.x - q.x) + Math.abs(p.y - q.y) < d;
+  const keepClear = [b.start, ...(b.exit ? [b.exit] : []), hero];
+  // A gap between two cells: exactly one of its coordinates is odd.
+  const isGap = (p: Point): boolean => (p.x % 2 === 1) !== (p.y % 2 === 1);
+  const ok = (p: Point, apart: number): boolean =>
+    isGap(p) &&
+    (b.ground(p.x, p.y) === 'corridor' || b.ground(p.x, p.y) === 'door') &&
+    !maze.inRoom(p) &&
+    keepClear.every((q) => !near(p, q, t.clearOfStairs)) &&
+    gates.every((q) => !near(p, q, apart)) &&
+    lever(b, maze, p, false) !== null;
+  let pen = false;
+  if (b.random.chance(t.chamberChance)) {
+    const way = b.random.shuffle(maze.chamberWays).find((p) => ok(p, 0));
+    if (way) {
+      gate(b, maze, way);
+      gates.push(way);
+      pen = true;
+    }
+  }
+  const wanted = between(b.random, t.count);
+  // First on the way through: from the stairs up to the chamber, and on to the stairs down.
+  const centre = { x: room.x + Math.floor(room.width / 2), y: room.y + Math.floor(room.height / 2) };
+  const route = [...pathBetween(b, b.start, centre), ...(b.exit ? pathBetween(b, centre, b.exit) : [])];
+  const onRoute = Math.round(wanted * t.onRouteShare);
+  for (const p of b.random.shuffle(route)) {
+    if (gates.length - (pen ? 1 : 0) >= onRoute) break;
+    if (ok(p, t.apart)) {
+      gate(b, maze, p);
+      gates.push(p);
+    }
+  }
+  const all: Point[] = [];
+  for (let y = 2; y < b.height - 2; y++) for (let x = 2; x < b.width - 2; x++) all.push({ x, y });
+  for (const p of b.random.shuffle(all)) {
+    if (gates.length - (pen ? 1 : 0) >= wanted) break;
+    if (ok(p, t.apart)) {
+      gate(b, maze, p);
+      gates.push(p);
+    }
+  }
+  return { count: gates.length, pen };
+}
+
+/** Make a gap a portcullis: the gate itself, built walls either side, and its lever. */
+function gate(b: LevelBuilder, maze: Maze, p: Point): void {
+  const across = p.x % 2 === 1 ? { x: 0, y: 1 } : { x: 1, y: 0 };
+  for (const s of [1, -1]) b.set(p.x + across.x * s, p.y + across.y * s, 'wall', 'built', false);
+  b.set(p.x, p.y, 'portcullis', 'built', false);
+  lever(b, maze, p, true);
+}
+
+/**
+ * The lever for a gate: on a solid wall square diagonally beside it, on the
+ * face looking into the passage square just before the gate. With `place`
+ * set it is put there (as built wall, so the hewn maze can hold it); either
+ * way it returns the spot, or null if there is none.
+ */
+function lever(b: LevelBuilder, maze: Maze, p: Point, place: boolean): Point | null {
+  const along = p.x % 2 === 1 ? { x: 1, y: 0 } : { x: 0, y: 1 };
+  const across = { x: along.y, y: along.x };
+  const options: { spot: Point; turn: number }[] = [];
+  for (const a of [1, -1]) {
+    const before = { x: p.x + along.x * a, y: p.y + along.y * a };
+    if (maze.inRoom(before)) continue;
+    for (const c of [1, -1]) {
+      const spot = { x: before.x + across.x * c, y: before.y + across.y * c };
+      // The lever faces back across, toward the square before the gate.
+      const facing = { x: -across.x * c, y: -across.y * c };
+      const turn = facing.y === 1 ? 0 : facing.x === 1 ? 1 : facing.y === -1 ? 2 : 3;
+      if (maze.solid(spot.x, spot.y) && !b.features.some((f) => f.x === spot.x && f.y === spot.y)) options.push({ spot, turn });
+    }
+  }
+  if (options.length === 0) return null;
+  if (!place) return options[0]?.spot ?? null;
+  const chosen = b.random.pick(options);
+  b.set(chosen.spot.x, chosen.spot.y, 'wall', 'built', false);
+  b.feature('wall-lever-up', chosen.spot.x, chosen.spot.y, false, chosen.turn);
+  return chosen.spot;
+}
+
+/** The squares of a shortest walk from one point to another, stepping four ways. */
+function pathBetween(b: LevelBuilder, from: Point, to: Point): Point[] {
+  const back = new Map<number, number>([[from.y * b.width + from.x, -1]]);
+  const queue: Point[] = [from];
+  const goal = to.y * b.width + to.x;
+  for (let i = 0; i < queue.length && !back.has(goal); i++) {
+    const here = queue[i] as Point;
+    for (const s of SIDES) {
+      const x = here.x + s.x;
+      const y = here.y + s.y;
+      const k = y * b.width + x;
+      if (back.has(k) || b.ground(x, y) === 'wall' || b.ground(x, y) === 'rock') continue;
+      back.set(k, here.y * b.width + here.x);
+      queue.push({ x, y });
+    }
+  }
+  const path: Point[] = [];
+  for (let k = back.has(goal) ? goal : -1; k >= 0; k = back.get(k) ?? -1) path.push({ x: k % b.width, y: Math.floor(k / b.width) });
+  return path;
+}
+
 /** Quarter turns that face a wall piece toward the open square beside it: south, east, north, west. */
 function facing(b: LevelBuilder, x: number, y: number): number | null {
   const ways: readonly [Point, number][] = [
@@ -301,7 +425,7 @@ function facing(b: LevelBuilder, x: number, y: number): number | null {
 /** Runes, cracks and carvings on built walls, bones in the chamber, in the dead ends and round the hero. */
 function dress(b: LevelBuilder, maze: Maze, hero: Point, room: Rect, built: boolean): void {
   if (built) {
-    const taken = new Set<number>();
+    const taken = new Set<number>(b.features.map((f) => f.y * b.width + f.x));
     const walls: Point[] = [];
     for (let y = 1; y < b.height - 1; y++) for (let x = 1; x < b.width - 1; x++) if (b.ground(x, y) === 'wall' && facing(b, x, y) !== null) walls.push({ x, y });
     const onWalls = (ids: readonly string[], count: number): void => {

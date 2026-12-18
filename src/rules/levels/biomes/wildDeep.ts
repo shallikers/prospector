@@ -103,14 +103,20 @@ export const generator: BiomeGenerator = {
     else if (b.random.chance(TUNING.streamChance)) springStream(b, chambers, variant === 'island in a lake' ? special : null);
     stairsDown(b, island);
 
+    // Every blocking piece from here on is placed only where blockSafe keeps the squares round it joined,
+    // so it can never cut the stairs apart. The stairs down are recorded again once they are all placed,
+    // which spares the builder a walk of the whole level for each piece.
+    const exit = b.exit;
+    b.exit = null;
     const blocked = blockedBy(b);
     if (variant === 'crystal cave' && special) geode(b, special, blocked);
     if (variant === 'island in a lake' && island.size > 0) treasure(b, island);
     if (variant === 'great cavern' && special) greatCavern(b, special, blocked);
     setPieces(b, chambers, blocked, tunnel);
     deadEndFinds(b, ends.finds);
-    scenery(b, caves, blocked);
+    scenery(b, caves, blocked, exit);
     crystals(b, caves, blocked, between(b.random, [Math.round(along(TUNING.crystals, depth, levels)), Math.round(along(TUNING.crystals, depth, levels)) + 1]));
+    b.exit = exit;
 
     const what: Record<string, string> = {
       'river caverns': 'a stream flows right across the caves, in at one edge of the level and out at the other',
@@ -199,16 +205,17 @@ function gnomeGalleries(b: LevelBuilder, gnome: Chamber, caves: readonly Chamber
  * and the caves.
  */
 function carveRiver(b: LevelBuilder, river: Set<number>, gnome: Chamber | null): { path: Point[]; caves: Chamber[] } {
-  const third = Math.floor(b.height / 3);
+  // It keeps a fifth of the level's height clear above and below, so it can swing over most of the square.
+  const margin = Math.floor(b.height / 5);
   const avoid = new Set<number>();
   if (gnome) {
     const r = gnome.rect;
     for (let y = r.y - 3; y < r.y + r.height + 3; y++) for (let x = r.x - 3; x < r.x + r.width + 3; x++) avoid.add(y * b.width + x);
   }
   const free = (x: number, y: number): boolean => !avoid.has(y * b.width + x);
-  const rows = (x: number): number[] => Array.from({ length: b.height - third * 2 }, (_, i) => third + i).filter((y) => free(x, y));
-  const fromY = b.random.pick(rows(1).length > 0 ? rows(1) : [third]);
-  const toY = b.random.pick(rows(b.width - 2).length > 0 ? rows(b.width - 2) : [third]);
+  const rows = (x: number): number[] => Array.from({ length: b.height - margin * 2 }, (_, i) => margin + i).filter((y) => free(x, y));
+  const fromY = b.random.pick(rows(1).length > 0 ? rows(1) : [margin]);
+  const toY = b.random.pick(rows(b.width - 2).length > 0 ? rows(b.width - 2) : [margin]);
   const from = { x: 1, y: fromY };
   const goal = { x: b.width - 2, y: toY };
   b.set(from.x, from.y, 'deepWater', 'natural', false);
@@ -222,12 +229,18 @@ function carveRiver(b: LevelBuilder, river: Set<number>, gnome: Chamber | null):
     apart: TUNING.apart,
     avoid,
   };
-  // It swings through a point or two on the way, high or low, so it winds across the level.
+  // It swings through several points on the way, each a little above or below the last, so it meanders across the level.
   const stops: Point[] = [];
+  let lastY = fromY;
   for (let i = 1; i <= TUNING.river.swings; i++) {
     const x = Math.round((b.width * i) / (TUNING.river.swings + 1));
-    const ys = rows(x);
-    if (ys.length > 0) stops.push({ x, y: b.random.pick(ys) });
+    const reach = TUNING.river.swingReach;
+    const ys = rows(x).filter((y) => Math.abs(y - lastY) <= reach && Math.abs(y - lastY) >= Math.floor(reach / 2));
+    const all = rows(x);
+    const pickFrom = ys.length > 0 ? ys : all;
+    if (pickFrom.length === 0) continue;
+    lastY = b.random.pick(pickFrom);
+    stops.push({ x, y: lastY });
   }
   const path: Point[] = [from];
   for (const stop of [...stops, goal]) {
@@ -543,8 +556,8 @@ function setPieces(b: LevelBuilder, chambers: readonly Chamber[], blocked: Set<n
 }
 
 /** Stalagmites, stalactites, natural pillars and bones. Anything that blocks stands only in a cave, never in a tunnel. */
-function scenery(b: LevelBuilder, caves: readonly Chamber[], blocked: Set<number>): void {
-  const away = [b.start, ...(b.exit ? [b.exit] : [])];
+function scenery(b: LevelBuilder, caves: readonly Chamber[], blocked: Set<number>, exit: Point | null): void {
+  const away = [b.start, ...(exit ? [exit] : [])];
   const inCaves = (): Point[] =>
     b.random.shuffle(caves.flatMap((c) => c.squares)).filter((p) => b.ground(p.x, p.y) === 'floor' && away.every((a) => Math.max(Math.abs(a.x - p.x), Math.abs(a.y - p.y)) >= 2));
   let left = between(b.random, TUNING.stalagmites);

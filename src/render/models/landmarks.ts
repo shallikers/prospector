@@ -1,14 +1,16 @@
 import { Group, Mesh } from 'three';
 import { gemHeapModel } from './gear';
-import { at, box, lump, part, shinyPart, tube } from './parts';
+import { at, box, cone, lump, part, shinyPart, tube } from './parts';
 
 /**
  * Landmarks with words carved in them, the main home of the culture nods.
  *
- * - A boulder marked XYZZY gives a scroll of XYZZY. Reading it takes the
- *   prospector back to the boulder, with flashing lights.
- * - A monolith engraved PLOVER gives a scroll of PLOVER. Read beside another
- *   PLOVER monolith, it takes the prospector to a treasure vault.
+ * - A boulder marked XYZZY stands in the Old Mine. Reading a scroll of
+ *   XYZZY takes the prospector back to it, with flashing lights.
+ * - A scroll of PLOVER, found in an artifact room, takes the prospector to
+ *   the treasure vault, where a PLOVER monolith stands and another scroll
+ *   of PLOVER waits to take them back.
+ * - An obelisk stands in each artifact room. Reading its runes teaches a skill.
  *
  * Both nod to the old text adventure's magic words. The letters are cut as
  * strokes, like chisel cuts, not drawn as pixels.
@@ -23,6 +25,7 @@ const PLOVER_GLOW = 0x7fe0c8;
 const EMERALD = 0x2fd27a;
 const OAK = 0x6e4a2a;
 const IRON = 0x55585e;
+const RUNE_GLOW = 0x9fd8ff;
 
 type Stroke = readonly [number, number, number, number];
 
@@ -123,6 +126,43 @@ export function monolithModel(): Group {
   return model;
 }
 
+/**
+ * The obelisk at the heart of an artifact room: a tall tapered stone needle
+ * with a pyramid tip, on a stepped plinth. A band of carved runes rings it
+ * at eye height and glows faintly. Reading the runes teaches a skill.
+ */
+export function obeliskModel(): Group {
+  const model = new Group();
+  const stone = 0x8a847b;
+  // The stepped plinth: three square steps, each smaller than the one below.
+  model.add(
+    at(part(box(0.78, 0.08, 0.78), 0x6c6760), 0, 0.04, 0),
+    at(part(box(0.6, 0.08, 0.6), 0x77726a), 0, 0.12, 0),
+    at(part(box(0.44, 0.07, 0.44), 0x827c74), 0, 0.195, 0),
+  );
+  // The needle: four-sided, tapering from the plinth to the tip.
+  const shaft = part(tube(0.085, 0.15, 1.5, 4), stone);
+  shaft.rotation.y = Math.PI / 4;
+  model.add(at(shaft, 0, 0.98, 0));
+  const tip = part(cone(0.085 * Math.SQRT2 * 0.72, 0.18, 4), 0x9c968c);
+  tip.rotation.y = Math.PI / 4;
+  model.add(at(tip, 0, 1.82, 0));
+  // The rune band: two thin raised collars round the needle, and glowing rune cuts on each face between them.
+  model.add(at(part(box(0.205, 0.025, 0.205), 0x6e6961), 0, 0.95, 0), at(part(box(0.215, 0.025, 0.215), 0x6e6961), 0, 0.63, 0));
+  for (let face = 0; face < 4; face++) {
+    const runes = new Group();
+    for (let i = 0; i < 3; i++) {
+      const x = -0.055 + i * 0.055;
+      const tall = (face + i) % 2 === 0;
+      runes.add(at(shinyPart(box(0.016, tall ? 0.16 : 0.11, 0.012), RUNE_GLOW, 1, 30), x, 0.79, 0.093, 0, 0, tall ? 0 : 0.5));
+      runes.add(at(shinyPart(box(0.036, 0.014, 0.012), RUNE_GLOW, 1, 30), x + 0.008, tall ? 0.74 : 0.84, 0.093));
+    }
+    runes.rotation.y = (face * Math.PI) / 2;
+    model.add(runes);
+  }
+  return model;
+}
+
 /** A rolled scroll whose ribbon and seal glow in the colour of its word. */
 function wordScroll(glow: number): Group {
   const model = new Group();
@@ -137,7 +177,7 @@ function wordScroll(glow: number): Group {
 /** The scroll of XYZZY: reading it takes the prospector back to the boulder. */
 export const xyzzyScrollModel = (): Group => wordScroll(XYZZY_GLOW);
 
-/** The scroll of PLOVER: read beside a PLOVER monolith, it opens the way to the vault. */
+/** The scroll of PLOVER: it takes the prospector to the vault, and the vault's own takes them back. */
 export const ploverScrollModel = (): Group => wordScroll(PLOVER_GLOW);
 
 /** An open, iron-bound treasure chest, heaped with gems. */

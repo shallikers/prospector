@@ -8,8 +8,10 @@ import { LevelBuilder, between, type LevelId, type Rect } from '../level';
  * with gems, and a smaller strongroom beside it, joined by a walled
  * passage. A short tunnel was once dug towards the vault from outside; it
  * ends in rubble. The prospector arrives beside the PLOVER monolith in the
- * hoard room. There are no stairs and no door out: the way out is to dig
- * with the pick, or to read the scroll of XYZZY.
+ * hoard room, and a second scroll of PLOVER lies beside them: reading it
+ * takes them back to where they read the first. There are no stairs and no
+ * door out: the other ways out are to dig with the pick, or to read a
+ * scroll of XYZZY.
  *
  * Variants set the hoard room: a strongroom, one plain chamber; twin
  * chambers, two rooms joined by an arch; a pillared hoard, one hall set
@@ -33,7 +35,8 @@ export const generator: BiomeGenerator = {
     b.notes.push(
       `The vault, ${variant}: a hoard room heaped with gems, and a smaller strongroom joined to it by a walled passage. The prospector arrives beside the PLOVER monolith.`,
       'A short tunnel was dug towards the vault long ago. It ends in rubble.',
-      'There are no stairs and no door out. The way out is to dig with the pick, or to read the scroll of XYZZY.',
+      'A scroll of PLOVER lies beside where you arrive. Reading it takes you back to where you read the first one.',
+      'There are no stairs and no door out. The other ways out are to dig with the pick, or to read a scroll of XYZZY.',
     );
     return b;
   },
@@ -175,6 +178,9 @@ function arrive(b: LevelBuilder, hoard: readonly Rect[]): void {
     if (!beside) continue;
     b.start = beside;
     b.feature('plover-monolith', spot.x, spot.y, true);
+    // The scroll of PLOVER home lies on the floor next to where the prospector arrives.
+    const home = b.random.shuffle(SIDES).map((s) => ({ x: beside.x + s.x, y: beside.y + s.y })).find((p) => b.ground(p.x, p.y) === 'floor' && inHoard(p) && (p.x !== spot.x || p.y !== spot.y));
+    if (home) b.items.push({ id: 'plover-scroll', x: home.x, y: home.y });
     return;
   }
   // No room for the monolith: still arrive somewhere on the floor.

@@ -25,15 +25,16 @@ import { catalogue, type ModelEntry } from '../render/models/catalogue';
 import { BIOMES } from '../rules/biomes';
 import { MONSTERS } from '../rules/monsterStats';
 import { GENERATORS, biomeIdFor, generateLevel } from '../rules/levels/generate';
-import type { GeneratedLevel, LevelId } from '../rules/levels/level';
+import { isWalkable, type GeneratedLevel, type LevelId } from '../rules/levels/level';
 import { levelAsText } from '../rules/levels/text';
 import type { Knowledge } from '../rules/sight';
 import { FinishMap } from '../render/finish';
 import { LevelView } from '../render/levelView';
 import { disposeObject, makeShadeUniform, setShade, shadeObject } from '../render/shadeMaterial';
 import { WaterView, type Liquid, type LiquidSquare } from '../render/waterView';
-import { biomePalette, lookOf, palettesOf, settingsFor, type Overlay } from './levelLook';
-import { LookLab, browserStore, type LookSettings } from './lookSettings';
+import { biomePalette, lookOf, palettesOf, settingsFor, type LevelLook, type Overlay } from './levelLook';
+import { LookLab, WALL_HEIGHTS, browserStore, type LookSettings, type Palette } from './lookSettings';
+import { bannerFitting, cellDoorModel, ironDoorClosedModel, ironDoorOpenModel, torchSconceFitting, wallRingFitting } from '../render/models/mazeKit';
 import { shadeFor } from './shading';
 
 /**
@@ -314,7 +315,7 @@ function drawLevel(level: GeneratedLevel, view: View, models: ReadonlyMap<string
     if (original === undefined) {
       original = null;
       try {
-        original = models.get(id)?.build() ?? null;
+        original = (fitted(id, palette, WALL_HEIGHTS[settings.walls.height]) ?? models.get(id)?.build()) ?? null;
       } catch {
         original = null;
       }
@@ -334,10 +335,53 @@ function drawLevel(level: GeneratedLevel, view: View, models: ReadonlyMap<string
   };
   // The stairs up stand where the ground says so; the vault, reached by magic, has none.
   for (const { kind, x, y } of look.overlays) if (kind === 'stairsUp') place('castle-stairs-up', x, y, 0, 1);
+  for (const gate of portcullises(level, look.overlays)) place(gate.id, gate.x, gate.y, gate.turn, 1);
   if (view.scenery) for (const f of level.features) place(f.id, f.x, f.y, f.turn ?? 0, 1);
   if (view.items) for (const i of level.items) place(i.id, i.x, i.y, 0, MODEL_SIZE);
   if (view.monsters) for (const m of level.monsters) place(MONSTERS[m.id]?.model ?? m.id, m.x, m.y, 0, MODEL_SIZE);
   return group;
+}
+
+/**
+ * The portcullis model for each portcullis square, turned to stand across the gap: a gate with wall (or another
+ * gate square) to its east and west stands east to west, and one between walls to its north and south is turned a
+ * quarter. A gate is down unless a feature on one of its squares says it is raised; each gate (a run of portcullis
+ * squares side by side) is otherwise down or raised by a hash of where it is, so about half are open. A square
+ * with its own portcullis feature is left to that feature.
+ */
+function portcullises(level: GeneratedLevel, overlays: LevelLook['overlays']): { id: string; x: number; y: number; turn: number }[] {
+  const squares = overlays.filter((o) => o.kind === 'portcullis');
+  if (squares.length === 0) return [];
+  const groundAt = (x: number, y: number) => (x >= 0 && y >= 0 && x < level.width && y < level.height ? level.squares[y * level.width + x]?.ground : 'rock');
+  const solid = (x: number, y: number): boolean => {
+    const g = groundAt(x, y);
+    return g === undefined || g === 'portcullis' || !isWalkable(g);
+  };
+  const featureAt = (x: number, y: number): string | undefined => level.features.find((f) => f.x === x && f.y === y && f.id.startsWith('portcullis'))?.id;
+  // Each gate's squares, joined side by side, share one state.
+  const gateOf = new Map<string, string>();
+  for (const { x, y } of squares) {
+    if (gateOf.has(`${x},${y}`)) continue;
+    const gate: { x: number; y: number }[] = [{ x, y }];
+    gateOf.set(`${x},${y}`, '');
+    for (let i = 0; i < gate.length; i++) {
+      const here = gate[i];
+      if (!here) break;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const key = `${here.x + dx},${here.y + dy}`;
+        if (groundAt(here.x + dx, here.y + dy) !== 'portcullis' || gateOf.has(key)) continue;
+        gateOf.set(key, '');
+        gate.push({ x: here.x + dx, y: here.y + dy });
+      }
+    }
+    const told = gate.map((p) => featureAt(p.x, p.y)).find((id) => id !== undefined);
+    const hash = ((Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(level.seed, 83492791)) >>> 0) % 2;
+    const id = told ?? (hash === 0 ? 'portcullis-closed' : 'portcullis-open');
+    for (const p of gate) gateOf.set(`${p.x},${p.y}`, id);
+  }
+  return squares
+    .filter(({ x, y }) => featureAt(x, y) === undefined)
+    .map(({ x, y }) => ({ id: gateOf.get(`${x},${y}`) ?? 'portcullis-closed', x, y, turn: solid(x - 1, y) && solid(x + 1, y) ? 0 : solid(x, y - 1) && solid(x, y + 1) ? 1 : 0 }));
 }
 
 /** Instanced meshes, one per shape and material, filled square by square. */
@@ -364,6 +408,22 @@ class Batches {
       return mesh;
     });
   }
+}
+
+/**
+ * Kit pieces made for the gallery stand on a wall of their own, in the gallery's colours. On a level the wall is
+ * already there: a fitting hangs on the level's wall alone, and a doorway takes the level's colours and height.
+ */
+function fitted(id: string, palette: Palette, wallHeight: number): Object3D | null {
+  const fittings: Record<string, () => Object3D> = { 'torch-sconce': torchSconceFitting, 'wall-ring-chain': wallRingFitting, 'wall-banner': bannerFitting };
+  const doorways: Record<string, (palette: Palette) => Object3D> = { 'cell-door': cellDoorModel, 'iron-door-closed': ironDoorClosedModel, 'iron-door-open': ironDoorOpenModel };
+  const fitting = fittings[id];
+  if (fitting) return fitting();
+  const doorway = doorways[id];
+  if (!doorway) return null;
+  const model = doorway(palette);
+  model.scale.y = wallHeight / WALL_HEIGHTS.tall;
+  return model;
 }
 
 /** How high bridge planks lie above the floor, clear of the water under them. */
@@ -398,6 +458,8 @@ function drawOverlay(batches: Batches, kind: Overlay, x: number, z: number, floo
       batches.add('planks', () => new BoxGeometry(0.98, 0.08, 0.98).translate(0, -0.04, 0), lambert, at(x, floor + BRIDGE_LIFT, z), 0x7a6146, shade);
       return;
     case 'stairsUp':
+    case 'portcullis':
+      // Drawn as models.
       return;
   }
 }

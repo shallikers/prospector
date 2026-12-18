@@ -348,30 +348,33 @@ export function pebblesFor(area: FloorArea, sizes: StoneSizes): Stone[] {
  * join first, then strips one above the other in a column.
  */
 export function joinStrips(strips: readonly Strip[]): Strip[] {
-  const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
-  let runs = [...strips];
-  for (const inRow of [true, false]) {
-    let joined = true;
-    while (joined) {
-      joined = false;
-      for (let a = 0; a < runs.length && !joined; a++) {
-        for (let b = 0; b < runs.length && !joined; b++) {
-          const first = runs[a];
-          const second = runs[b];
-          if (!first || !second || a === b) continue;
-          const touches = inRow
-            ? near(first.north, second.north) && near(first.south, second.south) && near(first.east, second.west)
-            : near(first.west, second.west) && near(first.east, second.east) && near(first.south, second.north);
-          if (!touches) continue;
-          const run: Strip = inRow ? { ...first, east: second.east } : { ...first, south: second.south };
-          runs = runs.filter((_, i) => i !== a && i !== b);
-          runs.push(run);
-          joined = true;
+  // Strips are grouped by the line they lie on and sorted along it, so each join is found in one pass.
+  const key = (n: number): string => n.toFixed(5);
+  const merge = (list: readonly Strip[], inRow: boolean): Strip[] => {
+    const groups = new Map<string, Strip[]>();
+    for (const strip of list) {
+      const k = inRow ? `${key(strip.north)} ${key(strip.south)}` : `${key(strip.west)} ${key(strip.east)}`;
+      const group = groups.get(k);
+      if (group) group.push(strip);
+      else groups.set(k, [strip]);
+    }
+    const runs: Strip[] = [];
+    for (const group of groups.values()) {
+      group.sort((a, b) => (inRow ? a.west - b.west : a.north - b.north));
+      let run = null as Strip | null;
+      for (const strip of group) {
+        const touches = run && (inRow ? Math.abs(run.east - strip.west) < 1e-6 : Math.abs(run.south - strip.north) < 1e-6);
+        if (run && touches) run = inRow ? { ...run, east: strip.east } : { ...run, south: strip.south };
+        else {
+          if (run) runs.push(run);
+          run = strip;
         }
       }
+      if (run) runs.push(run);
     }
-  }
-  return runs;
+    return runs;
+  };
+  return merge(merge(strips, true), false);
 }
 
 /**

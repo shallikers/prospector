@@ -3,15 +3,16 @@ import { SeededRandom } from '../../../core/random';
 import type { Point } from '../../grid';
 import type { BiomeGenerator } from '../generate';
 import { LevelBuilder, between, type Rect } from '../level';
-import { blob, caveSystem, type CaveTuning } from './twistingCaves/caves';
+import { blob } from './twistingCaves/caves';
+import { twistyMaze, type MazeTuning } from './twistingCaves/maze';
 import { passageShare } from './twistingCaves/network';
 
 /**
  * The Darkness, level 16: the spiders' lair. Built as the Twisting Caves
- * are, with no rooms: big natural caves with stalagmite pillars, joined by
- * winding tunnels one to three squares wide that loop and end blind. But
- * here there is no light at all: not a lit square, not a glowing patch.
- * Only the lantern shows the way.
+ * are: a maze of narrow twisty tunnels, one square wide, wiggling all over
+ * a square map, with rock between any two. But here there is no light at
+ * all: not a lit square, not a glowing patch. Only the lantern shows the
+ * way.
  *
  * Webs lie on many squares: they can be walked through, but they are
  * sticky. Cocoons hold what the spiders caught, often loot. Near the middle
@@ -19,14 +20,14 @@ import { passageShare } from './twistingCaves/network';
  * sacs, cocoons with gems in them, and bones. The monsters themselves, the
  * great spider among them, are placed by the population step.
  *
- * Variants, all round the lair: web caves, big caves and winding tunnels;
- * tunnel warren, more and smaller caves in a tangle of narrower tunnels;
+ * Variants, all round the lair: web maze, narrow tunnels in thick rock;
+ * tunnel warren, tunnels that turn and branch more, with more loops;
  * great chasm lair, the lair beside a chasm crossed by narrow bridges of
  * web-covered rock.
  */
 export const generator: BiomeGenerator = {
   biome: 'darkness',
-  variants: ['web caves', 'tunnel warren', 'great chasm lair'],
+  variants: ['web maze', 'tunnel warren', 'great chasm lair'],
   build(_level, variant, seed) {
     return buildLevel(variant, seed);
   },
@@ -60,17 +61,17 @@ function buildLevel(variant: string, seed: number): LevelBuilder {
   const cy = Math.floor(b.height / 2) + b.random.int(-2, 2);
   const lairRect = { x: cx - Math.floor(lw / 2), y: cy - Math.floor(lh / 2), width: lw, height: lh };
   const lairSquares = blob(b, lairRect, 'natural');
-  const places: Point[][] = [lairSquares];
+  const places = [{ squares: lairSquares, exits: between(b.random, l.ways) }];
 
   let note = '';
   if (chasm) {
     const bridges = chasmBeside(b, lairRect, side);
-    places.push(...bridges);
+    places.push(...bridges.map((squares) => ({ squares, exits: 2 })));
     note = `A chasm runs down the level beside it, crossed by ${bridges.length} narrow bridge${bridges.length === 1 ? '' : 's'} of web-covered rock.`;
   }
 
-  const tuning: CaveTuning = { ...TUNING.caves, ...(warren ? TUNING.warren : {}) };
-  const net = caveSystem(b, tuning, 'natural', places);
+  const tuning: MazeTuning = { ...TUNING.maze, ...(warren ? TUNING.warren : {}) };
+  const maze = twistyMaze(b, tuning, 'natural', places);
   b.connect({ wander: 0.3, dropBelow: 6, made: 'natural' });
   // A join across the chasm is a narrow spine of rock hung with web, never a built bridge.
   for (const p of b.walkable()) if (b.ground(p.x, p.y) === 'bridge') b.set(p.x, p.y, 'web', 'natural');
@@ -83,13 +84,13 @@ function buildLevel(variant: string, seed: number): LevelBuilder {
   dressCaves(b, lairSet);
   // Totally dark: no square is lit.
   for (let y = 0; y < b.height; y++) for (let x = 0; x < b.width; x++) if (b.at(x, y).lit) b.light(x, y, false);
-  const caves = net.caves.length - places.length;
+  const pockets = maze.pockets.length - places.length;
   const kind = warren
-    ? `A tangle of narrow tunnels joins ${caves} smaller caves round it.`
-    : `Winding tunnels join ${caves} big caves round it, with ${net.pillars.length} stalagmite pillars standing in them, all hung with web.`;
+    ? 'A warren of tunnels that turn and branch more than elsewhere.'
+    : 'Narrow tunnels wiggle through thick rock, all hung with web.';
   b.notes.push(
-    `The Darkness, ${variant}: no rooms, only caves. The great spider's lair, about ${lw} by ${lh} squares, lies near the middle, thick with web, egg sacs and cocoons. ${kind} ${note}`.trim(),
-    `About ${Math.round(share * 100)}% of the ground is tunnel. ${net.loops} loop${net.loops === 1 ? '' : 's'} and ${net.deadEnds} blind tunnel${net.deadEnds === 1 ? '' : 's'}. Totally dark: no square is lit and nothing glows. Only the lantern shows the way.`,
+    `The Darkness, ${variant}: a maze of twisty little passages round the great spider's lair. The lair, about ${lw} by ${lh} squares, lies near the middle, thick with web, egg sacs and cocoons. ${kind} ${note}`.trim(),
+    `About ${Math.round(share * 100)}% of the ground is tunnel. ${maze.loops} loops and ${maze.deadEnds} blind ends. ${pockets} small pockets where tunnels meet, with ${maze.pillars.length} stalagmite pillars. Totally dark: no square is lit and nothing glows. Only the lantern shows the way.`,
   );
   return b;
 }
@@ -97,7 +98,7 @@ function buildLevel(variant: string, seed: number): LevelBuilder {
 /**
  * A winding chasm down the level beside the lair, crossed by narrow bridges
  * of web-covered rock. Each bridge runs on as a short tunnel either side, so
- * the tunnels can reach it. Returns each bridge's squares.
+ * the maze can grow from it. Returns each bridge's squares.
  */
 function chasmBeside(b: LevelBuilder, lair: Rect, side: number): Point[][] {
   const t = TUNING.chasm;
@@ -120,7 +121,7 @@ function chasmBeside(b: LevelBuilder, lair: Rect, side: number): Point[][] {
     const left = rows[y - 1];
     if (left === undefined) continue;
     const squares: Point[] = [];
-    for (let bx = left - 4; bx < left + width + 4; bx++) {
+    for (let bx = left - t.reach; bx < left + width + t.reach; bx++) {
       const g = b.ground(bx, y);
       if (g === 'chasm') b.set(bx, y, 'web', 'natural', false);
       else if (g === 'rock') b.set(bx, y, 'corridor', 'natural', false);
