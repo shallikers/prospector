@@ -6,11 +6,13 @@ import { buildHandMap } from './temple';
 /**
  * The Not-for-Profit Oracle's sanctuary, visited once per dive after
  * levels 4, 8, 12 and 16. A fixed, hand-made map in
- * data/levels/sanctuary.json: a small, calm temple above a fissure where
- * vapours rise, the Oracle's tripod set over it; the finest shop in the
- * dungeon, with a collection box for the temple roof; a fountain, benches
- * and a lantern tree; and the half-finished extension the way on runs
- * through. Lit throughout, and no monsters.
+ * data/levels/sanctuary.json: a small, calm temple of modest rooms joined
+ * by walled passages. A dug tunnel leads in from the stairs up to the
+ * porch, where the attendant waits. The Oracle's tripod is set over a
+ * fissure where vapours rise; there is the finest shop in the dungeon,
+ * with a collection box for the temple roof; a fountain court with a
+ * lantern tree; two cells; and the half-finished extension, past which a
+ * dug tunnel runs to the way on. Lit throughout, and no monsters.
  */
 export const generator: BiomeGenerator = {
   biome: 'sanctuary',
@@ -22,6 +24,7 @@ export const generator: BiomeGenerator = {
       "The Not-for-Profit Oracle's sanctuary: the same on every visit. Safe: no monsters come here.",
       'The Oracle sits by the tripod over the fissure. The shop sells the finest goods in the dungeon, at prices that help fund the temple.',
       'A collection box by the shop door asks for gems towards the temple roof. The extension the way on runs through is still half built.',
+      'A dug tunnel leads in from the stairs up. Small rooms are joined by narrow stone passages, with two loops round the Oracle.',
     );
     return b;
   },

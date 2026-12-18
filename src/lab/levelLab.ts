@@ -1,7 +1,6 @@
 import {
   BoxGeometry,
   Color,
-  CylinderGeometry,
   DirectionalLight,
   DoubleSide,
   Group,
@@ -27,17 +26,24 @@ import { catalogue, type ModelEntry } from '../render/models/catalogue';
 import { BIOMES } from '../rules/biomes';
 import { MONSTERS } from '../rules/monsterStats';
 import { GENERATORS, biomeIdFor, generateLevel } from '../rules/levels/generate';
-import type { GeneratedLevel, Ground, LevelId, Square } from '../rules/levels/level';
+import type { GeneratedLevel, LevelId } from '../rules/levels/level';
 import { levelAsText } from '../rules/levels/text';
+import type { Knowledge } from '../rules/sight';
+import { FinishMap } from '../render/finish';
+import { LevelView } from '../render/levelView';
+import { disposeObject, makeShadeUniform, setShade, shadeObject } from '../render/shadeMaterial';
+import { lookOf, settingsFor, type Overlay } from './levelLook';
+import { LookLab, browserStore, paletteFor, type LookSettings } from './lookSettings';
+import { shadeFor } from './shading';
 
 /**
  * The level prototypes: every level of the dungeon, generated from a seed
  * and drawn whole from above, so the generators can be judged and tuned.
  * Press Regenerate for a new dungeon and see how much each level varies.
  *
- * It is a developer page, opened at #levels. The drawing is plain on
- * purpose: flat slabs, blocks and the catalogue's models, so the layout
- * reads clearly. The look lab sets the finished look.
+ * It is a developer page, opened at #levels. It draws with the look lab's
+ * own renderer and the look last set in the look lab, with each biome's
+ * finish and rounding from levelLooks.json.
  */
 
 interface View {
@@ -51,11 +57,6 @@ interface View {
   text: boolean;
 }
 
-/** Colours for the plain drawing: how each kind of making reads. */
-const MADE_FLOOR = { built: 0x8a8f98, dug: 0x7a6a58, natural: 0x5e5a52 } as const;
-const MADE_WALL = { built: 0xa7a199, dug: 0x6b5a48, natural: 0x4a4540 } as const;
-const CORRIDOR = 0x6c6156;
-const DARK_SHADE = 0.3;
 const MODEL_SIZE = 1.3;
 
 export function runLevelLab(root: HTMLElement): void {
@@ -147,13 +148,16 @@ export function runLevelLab(root: HTMLElement): void {
     });
   }
 
+  // The look Steve last set in the look lab, kept in this browser, so the prototypes look as the lab does.
+  const labSettings = new LookLab(browserStore('prospector.lookLab.current')).settings;
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setClearColor(new Color(0x07060a));
+  renderer.setClearColor(new Color(0x000000));
   const scene = new Scene();
-  scene.add(new HemisphereLight(0xfff4e0, 0x403830, 0.7 * Math.PI));
-  const sun = new DirectionalLight(0xffffff, 0.45 * Math.PI);
-  sun.position.set(-20, 40, 25);
+  // The look lab's own lights, which only shape the models; each square's brightness comes from its shading.
+  scene.add(new HemisphereLight(0xffffff, 0x6a6058, 0.62 * Math.PI));
+  const sun = new DirectionalLight(0xffffff, 0.5 * Math.PI);
+  sun.position.set(-0.4, 1, 0.7);
   scene.add(sun);
   const camera = new PerspectiveCamera(40, 1, 0.1, 500);
   const orbit = new OrbitControls(camera, canvas);
@@ -185,7 +189,7 @@ export function runLevelLab(root: HTMLElement): void {
       scene.remove(drawn);
       dispose(drawn);
     }
-    drawn = drawLevel(level, view, models);
+    drawn = drawLevel(level, view, models, labSettings);
     scene.add(drawn);
     const frameKey = `${level.width}x${level.height}`;
     if (frameKey !== framedFor) {
@@ -224,58 +228,65 @@ export function runLevelLab(root: HTMLElement): void {
   };
 }
 
-/** Look down on the whole level from the south, tilted as the game's camera is. */
+/** Look down on the whole level from the south, tilted as the game's camera is. Squares are centred on whole numbers. */
 function frame(camera: PerspectiveCamera, orbit: OrbitControls, level: GeneratedLevel): void {
-  const cx = level.width / 2;
-  const cz = level.height / 2;
+  const cx = (level.width - 1) / 2;
+  const cz = (level.height - 1) / 2;
   const span = Math.max(level.width * 0.78, level.height * 1.25);
   orbit.target.set(cx, 0, cz + level.height * 0.04);
   camera.position.set(cx, span * 1.0, cz + span * 0.7);
   orbit.update();
 }
 
-/** Draw a level plainly: ground as instanced slabs and blocks, then scenery, items and monsters as models. */
-function drawLevel(level: GeneratedLevel, view: View, models: ReadonlyMap<string, ModelEntry>): Group {
+/** Knows every square, so the whole level is drawn at once. */
+const ALL_SEEN = { knowledge: (): Knowledge => 'visible' };
+/** The lantern is carried far off the map, so only each square's own light shows. */
+const NOBODY = { x: -1000, y: -1000 };
+
+/**
+ * Draw a level with the look lab's own renderer: thin set-back walls, dug rock with rounded corners and smooth
+ * tops, and the biome's finish. Then the stairs, scenery, items and monsters as the catalogue's models.
+ */
+function drawLevel(level: GeneratedLevel, view: View, models: ReadonlyMap<string, ModelEntry>, labSettings: LookSettings): Group {
   const group = new Group();
+  const look = lookOf(level);
+  const shape = settingsFor(level.biome, labSettings);
+  // Out of the dark, every square is lit as a lit room is.
+  const settings: LookSettings = view.dark ? shape : { ...shape, light: { litRoom: shape.light.litRoom, corridor: shape.light.litRoom, darkRoom: shape.light.litRoom } };
+  const levelView = new LevelView(look.map, paletteFor(settings), settings, new FinishMap(look.map, look.finish));
+  levelView.applySettings(settings);
+  levelView.refresh({ sight: ALL_SEEN, prospector: NOBODY, settings });
+  group.add(levelView.object);
+  const ground = (x: number, y: number): number => levelView.groundAt(x, y);
+  const shadeAt = (x: number, y: number) => shadeFor(look.map.at({ x, y }), 'visible', 1000, settings);
+
   const batches = new Batches();
-  const squareAt = (x: number, y: number): Square | undefined =>
-    x >= 0 && y >= 0 && x < level.width && y < level.height ? level.squares[y * level.width + x] : undefined;
+  for (const { kind, x, y } of look.overlays) drawOverlay(batches, kind, x, y, ground(x, y), shadeAt(x, y).brightness);
+  const laid = batches.meshes();
+  if (laid.length > 0) group.add(...laid);
 
-  for (let y = 0; y < level.height; y++) {
-    for (let x = 0; x < level.width; x++) {
-      const square = squareAt(x, y);
-      if (!square || square.ground === 'rock') continue;
-      const shade = view.dark && !square.lit ? DARK_SHADE : 1;
-      drawSquare(batches, square, x, y, shade, (dx, dy) => squareAt(x + dx, y + dy)?.ground ?? 'rock');
-    }
-  }
-  group.add(...batches.meshes());
-
-  const place = (id: string, x: number, y: number, turn: number, scale: number, cache: Map<string, Object3D | null>): void => {
-    let model = cache.get(id);
-    if (model === undefined) {
-      const entry = models.get(id);
-      try {
-        model = entry ? entry.build() : null;
-      } catch {
-        model = null;
-      }
-      cache.set(id, model);
+  const place = (id: string, x: number, y: number, turn: number, scale: number): void => {
+    const entry = models.get(id);
+    let model: Object3D | null = null;
+    try {
+      model = entry ? entry.build() : null;
+    } catch {
+      model = null;
     }
     if (!model) return;
-    const copy = model.clone();
-    copy.scale.multiplyScalar(scale);
-    copy.position.set(x + 0.5, 0, y + 0.5);
-    copy.rotation.y = turn * (Math.PI / 2);
-    group.add(copy);
+    model.scale.multiplyScalar(scale);
+    model.position.set(x, ground(x, y), y);
+    model.rotation.y = turn * (Math.PI / 2);
+    const shade = makeShadeUniform();
+    shadeObject(model, shade);
+    setShade(shade, shadeAt(x, y));
+    group.add(model);
   };
-  const cache = new Map<string, Object3D | null>();
-  // The stairs, as the catalogue draws them.
-  place('castle-stairs-up', level.start.x, level.start.y, 0, 1, cache);
-  if (level.exit) place('stairs', level.exit.x, level.exit.y, 0, 1, cache);
-  if (view.scenery) for (const f of level.features) place(f.id, f.x, f.y, f.turn ?? 0, 1, cache);
-  if (view.items) for (const i of level.items) place(i.id, i.x, i.y, 0, MODEL_SIZE, cache);
-  if (view.monsters) for (const m of level.monsters) place(MONSTERS[m.id]?.model ?? m.id, m.x, m.y, 0, MODEL_SIZE, cache);
+  // The stairs up stand where the ground says so; the vault, reached by magic, has none.
+  for (const { kind, x, y } of look.overlays) if (kind === 'stairsUp') place('castle-stairs-up', x, y, 0, 1);
+  if (view.scenery) for (const f of level.features) place(f.id, f.x, f.y, f.turn ?? 0, 1);
+  if (view.items) for (const i of level.items) place(i.id, i.x, i.y, 0, MODEL_SIZE);
+  if (view.monsters) for (const m of level.monsters) place(MONSTERS[m.id]?.model ?? m.id, m.x, m.y, 0, MODEL_SIZE);
   return group;
 }
 
@@ -305,89 +316,41 @@ class Batches {
   }
 }
 
-const slab = (): BufferGeometry => new BoxGeometry(0.96, 0.1, 0.96).translate(0, -0.05, 0);
-const block = (): BufferGeometry => new BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 const plane = (): BufferGeometry => new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const lambert = (): Material => new MeshLambertMaterial({ flatShading: true });
 const UP = new Vector3(0, 1, 0);
 const at = (x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, turn = 0): Matrix4 =>
   new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(UP, turn), new Vector3(sx, sy, sz));
 
-/** One square's ground. `near` gives the ground of a neighbour, for doors and wall heights. */
-function drawSquare(batches: Batches, square: Square, x: number, y: number, shade: number, near: (dx: number, dy: number) => Ground): void {
-  const cx = x + 0.5;
-  const cz = y + 0.5;
-  const floorColour = square.ground === 'corridor' ? CORRIDOR : MADE_FLOOR[square.made];
-  const floor = (colour = floorColour): void => batches.add('slab', slab, lambert, at(cx, 0, cz), colour, shade);
-  // A small wobble so natural rock and rough walls do not look machined.
-  const wobble = ((x * 73856093) ^ (y * 19349663)) % 1000 / 1000;
-  switch (square.ground) {
-    case 'wall': {
-      const height = square.made === 'built' ? 1.1 : 0.85 + wobble * 0.5;
-      batches.add(`wall`, block, lambert, at(cx, 0, cz, 1, height, 1), MADE_WALL[square.made], shade);
-      return;
-    }
-    case 'secretDoor':
-      batches.add('wall', block, lambert, at(cx, 0, cz, 1, 1.1, 1), 0x9a8f7a, shade);
-      return;
-    case 'floor':
-    case 'corridor':
-      floor();
-      return;
-    case 'door': {
-      floor();
-      const across = near(-1, 0) === 'wall' || near(1, 0) === 'wall';
-      batches.add('door', () => new BoxGeometry(0.9, 0.95, 0.12).translate(0, 0.475, 0), lambert, at(cx, 0, cz, 1, 1, 1, across ? 0 : Math.PI / 2), 0x8a5a2e, shade);
-      return;
-    }
-    case 'stairsUp':
-    case 'stairsDown':
-      floor();
-      return;
-    case 'chasm':
-      batches.add('chasm', plane, () => new MeshBasicMaterial({ color: 0xffffff }), at(cx, -2.2, cz), 0x0d0c12, 1);
-      return;
+/** What the tile map cannot show: water, lava, rubble, webs and bridge planks, laid on their squares. */
+function drawOverlay(batches: Batches, kind: Overlay, x: number, z: number, floor: number, shade: number): void {
+  const wobble = (((x * 73856093) ^ (z * 19349663)) >>> 0) % 1000 / 1000;
+  switch (kind) {
     case 'shallowWater':
-      floor(0x5d6a70);
-      batches.add('water', plane, () => new MeshLambertMaterial({ transparent: true, opacity: 0.55, side: DoubleSide }), at(cx, 0.03, cz), 0x3f86b8, shade);
+      batches.add('water', plane, () => new MeshLambertMaterial({ transparent: true, opacity: 0.6, side: DoubleSide }), at(x, floor + 0.05, z), 0x3f86b8, shade);
       return;
     case 'deepWater':
-      batches.add('deep', plane, () => new MeshLambertMaterial({ transparent: true, opacity: 0.85 }), at(cx, -0.25, cz), 0x1c4f86, shade);
-      batches.add('bed', plane, lambert, at(cx, -0.9, cz), 0x30383c, shade);
+      batches.add('deep', plane, () => new MeshLambertMaterial({ transparent: true, opacity: 0.9 }), at(x, -0.3, z, 1.02, 1, 1.02), 0x1c4f86, shade);
       return;
     case 'lava':
-      batches.add('lava', plane, () => new MeshBasicMaterial({ color: 0xffffff }), at(cx, -0.12, cz), wobble > 0.5 ? 0xff6a1a : 0xff8c2a, 1);
-      return;
-    case 'bridge':
-      batches.add('bridge', slab, lambert, at(cx, 0, cz, 1.04, 1.6, 1.04), square.made === 'natural' ? 0x2c2628 : 0x9a8e7c, shade);
+      batches.add('lava', plane, () => new MeshBasicMaterial({ color: 0xffffff }), at(x, -0.25, z, 1.02, 1, 1.02), wobble > 0.5 ? 0xff6a1a : 0xff8c2a, 1);
       return;
     case 'rubble':
-      floor();
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 4; i++) {
         const ox = ((wobble * (i + 3) * 7) % 1) - 0.5;
         const oz = ((wobble * (i + 5) * 11) % 1) - 0.5;
-        batches.add('rubble', () => new IcosahedronGeometry(0.22, 0), lambert, at(cx + ox * 0.6, 0.12, cz + oz * 0.6, 1, 0.8, 1, i), 0x7d7268, shade);
+        batches.add('rubble', () => new IcosahedronGeometry(0.2, 0), lambert, at(x + ox * 0.7, floor + 0.08, z + oz * 0.7, 1, 0.7, 1, i), 0x7d7268, shade);
       }
-      return;
-    case 'pillar':
-      floor();
-      batches.add('pillar', () => new CylinderGeometry(0.32, 0.36, 1.4, 8).translate(0, 0.7, 0), lambert, at(cx, 0, cz), MADE_WALL[square.made === 'built' ? 'built' : 'natural'], shade);
       return;
     case 'web':
-      floor();
-      batches.add('web', () => new PlaneGeometry(0.95, 0.7).translate(0, 0.35, 0), () => new MeshLambertMaterial({ transparent: true, opacity: 0.45, side: DoubleSide }), at(cx, 0, cz, 1, 1, 1, Math.PI / 4), 0xe8e8f0, shade);
-      batches.add('web', () => new PlaneGeometry(0.95, 0.7).translate(0, 0.35, 0), () => new MeshLambertMaterial({ transparent: true, opacity: 0.45, side: DoubleSide }), at(cx, 0, cz, 1, 1, 1, -Math.PI / 4), 0xe8e8f0, shade);
-      return;
-    case 'portcullis': {
-      floor();
-      const across = near(-1, 0) === 'wall' || near(1, 0) === 'wall';
-      for (let i = -2; i <= 2; i++) {
-        const offset = i * 0.18;
-        batches.add('bars', () => new BoxGeometry(0.05, 1.05, 0.05).translate(0, 0.52, 0), lambert, at(cx + (across ? offset : 0), 0, cz + (across ? 0 : offset)), 0x3c3f44, shade);
+      for (const turn of [Math.PI / 4, -Math.PI / 4]) {
+        batches.add('web', () => new PlaneGeometry(0.95, 0.75).translate(0, 0.38, 0), () => new MeshLambertMaterial({ transparent: true, opacity: 0.4, side: DoubleSide }), at(x, floor, z, 1, 1, 1, turn), 0xe8e8f0, shade);
       }
       return;
-    }
-    case 'rock':
+    case 'bridge':
+      batches.add('planks', () => new BoxGeometry(0.98, 0.08, 0.98).translate(0, -0.04, 0), lambert, at(x, floor + 0.04, z), 0x7a6146, shade);
+      return;
+    case 'stairsUp':
       return;
   }
 }
@@ -412,6 +375,7 @@ function dispose(group: Group): void {
   group.traverse((object) => {
     if (object instanceof InstancedMesh) object.dispose();
   });
+  disposeObject(group);
 }
 
 function need<T extends Element>(page: Element, selector: string): T {

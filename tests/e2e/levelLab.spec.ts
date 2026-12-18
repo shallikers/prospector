@@ -10,6 +10,8 @@ const current = (page: import('@playwright/test').Page) =>
 
 /** The level prototypes open on a level, make a new one on Regenerate, and show every level and the extra places. */
 test('the level prototypes draw every level, and Regenerate makes a new one', async ({ page }) => {
+  // Each level is drawn with the look lab's dug rock, which takes a few seconds a level in a headless browser.
+  test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/#levels=level=1&seed=5');

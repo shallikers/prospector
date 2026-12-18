@@ -1,0 +1,19 @@
+{
+  "about": "How each biome's level prototypes are finished. built, dug and natural name the condition of squares made each way: built is pristine, worn, damaged or ruined; dug and natural are cut, hewn, rough or raw (natural squares are drawn as dug rock). rounding, roughness and bumps replace the look lab's dug settings for the biome: rounding runs from 0.15, nearly square corners, to 0.6, very round ones.",
+  "default": { "built": "worn", "dug": "rough", "natural": "raw", "rounding": 0.35, "roughness": 0.12, "bumps": 0.06 },
+  "biomes": {
+    "old-mine": { "built": "worn", "dug": "hewn", "natural": "rough", "rounding": 0.25, "roughness": 0.1 },
+    "mine-town": { "built": "worn", "dug": "cut", "natural": "rough", "rounding": 0.25, "roughness": 0.08 },
+    "wild-deep": { "built": "damaged", "dug": "rough", "natural": "raw", "rounding": 0.55, "roughness": 0.16, "bumps": 0.09 },
+    "river-argand": { "built": "worn", "dug": "rough", "natural": "raw", "rounding": 0.5, "roughness": 0.14 },
+    "mushroom-forest": { "built": "damaged", "dug": "rough", "natural": "raw", "rounding": 0.6, "roughness": 0.14, "bumps": 0.08 },
+    "defences": { "built": "pristine", "dug": "cut", "natural": "hewn", "rounding": 0.25, "roughness": 0.06 },
+    "twisting-caves": { "built": "damaged", "dug": "rough", "natural": "raw", "rounding": 0.45, "roughness": 0.18, "bumps": 0.1 },
+    "darkness": { "built": "ruined", "dug": "rough", "natural": "raw", "rounding": 0.45, "roughness": 0.15 },
+    "fire-deep": { "built": "damaged", "dug": "cut", "natural": "raw", "rounding": 0.4, "roughness": 0.2, "bumps": 0.1 },
+    "maze": { "built": "worn", "dug": "cut", "natural": "hewn", "rounding": 0.15, "roughness": 0.05 },
+    "temple": { "built": "pristine", "dug": "cut", "natural": "hewn", "rounding": 0.3, "roughness": 0.06 },
+    "sanctuary": { "built": "pristine", "dug": "cut", "natural": "hewn", "rounding": 0.3, "roughness": 0.08 },
+    "vault": { "built": "pristine", "dug": "cut", "natural": "hewn", "rounding": 0.3, "roughness": 0.05 }
+  }
+}

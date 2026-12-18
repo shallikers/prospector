@@ -105,7 +105,8 @@ interface Stonework {
 
 /** What the level view needs to know each time it redraws its light. */
 export interface LevelLight {
-  readonly sight: Sight;
+  /** What the viewer knows of each square. The level prototypes pass one that knows every square. */
+  readonly sight: Pick<Sight, 'knowledge'>;
   readonly prospector: Point;
   readonly settings: LookSettings;
 }

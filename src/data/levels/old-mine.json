@@ -1,38 +1,35 @@
 {
-  "about": "The Old Mine, levels 1 to 4. Sizes are in squares. A pair given for width, height and darkRoomChance grows from level 1 to level 4; any other pair is a least and a most.",
-  "width": [
-    46,
-    70
-  ],
-  "height": [
-    20,
-    28
-  ],
-  "rooms": [
-    6,
-    9
-  ],
-  "roomWidth": [
-    4,
-    11
-  ],
-  "roomHeight": [
-    3,
-    6
-  ],
-  "darkRoomChance": [
-    0.25,
-    0.5
-  ],
+  "about": "The Old Mine, levels 1 to 4. Sizes are in squares. A pair given for width, height and darkChamberChance grows from level 1 to level 4; any other pair is a least and a most. width, height: the map. cellWidth, cellHeight: the map is split into cells of about this size, and each cell holds at most one working, so they spread out. chambers: how many small dug chambers. chamberWidth, chamberHeight: a dug chamber's floor. builtRooms: how many small built rooms (the mine office, then stores). builtRoomWidth, builtRoomHeight: a built room's floor. darkChamberChance: the share of workings left dark. naturalPocketChance: the chance the miners broke into a small natural cave. naturalPocketSize: the width and height of the patch that cave grows in. haulageChance: the chance of a haulage way. haulageLength: the haulage way's length as a share of the map's width. loops: extra passages that join workings already joined another way. loopReach: the farthest apart, in squares, two workings joined by a loop may be. junctions: crossings and branch points in the rock, where passages meet away from any working. crosscuts: short passages between two passages that are near in the rock but far apart on foot. crosscutReach: the most squares a crosscut may cut. drifts: dead-end side drifts and adits. driftLength: a drift's length. driftFindChance: the chance something useful lies at a drift's end. driftFinds: what may lie there. bendCost: how much a passage avoids bending; higher gives straighter passages. besideCost: how much a passage avoids running beside open ground; keeps rock on both sides. nearCost: how much a passage avoids open ground two squares to the side; keeps a thick band of rock between passages. wander: randomness in a passage's route. vaultChance: the chance of a sealed vault. rubblePerRoom: rubble squares in each fallen-in working. shafts: old shafts on a shaft level. floodedShare: the share of passage squares under water in flooded workings; flooded chambers are chosen at 1.6 times this.",
+  "width": [52, 62],
+  "height": [22, 28],
+  "cellWidth": 10,
+  "cellHeight": 6,
+  "chambers": [9, 12],
+  "chamberWidth": [3, 5],
+  "chamberHeight": [3, 4],
+  "builtRooms": [1, 2],
+  "builtRoomWidth": [3, 5],
+  "builtRoomHeight": [3, 3],
+  "darkChamberChance": [0.25, 0.5],
+  "naturalPocketChance": 0.35,
+  "naturalPocketSize": [7, 5],
   "haulageChance": 0.5,
+  "haulageLength": [0.55, 0.75],
+  "loops": [3, 4],
+  "loopReach": 26,
+  "crosscuts": [2, 3],
+  "crosscutReach": 7,
+  "drifts": [8, 11],
+  "driftLength": [4, 9],
+  "driftFindChance": 0.3,
+  "driftFinds": ["pick", "rope-coil", "lantern-oil", "rations"],
+  "bendCost": 2.5,
+  "besideCost": 6,
+  "wander": 0.6,
   "vaultChance": 0.35,
-  "rubblePerRoom": [
-    3,
-    9
-  ],
-  "shafts": [
-    2,
-    4
-  ],
-  "floodedShare": 0.35
+  "rubblePerRoom": [3, 7],
+  "shafts": [2, 3],
+  "floodedShare": 0.35,
+  "junctions": [4, 6],
+  "nearCost": 2
 }

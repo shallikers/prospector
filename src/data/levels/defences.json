@@ -1,48 +1,76 @@
 {
-  "about": "The Defences, levels 12 and 13. The fortress is a grid of blocks with double-wide corridors between them; each block holds one set room. Sizes are in squares. columns grows from level 12 to level 13; any other pair is a least and a most. The rooms lists are filled in order, one block each, after the variant's big room takes its blocks; any blocks left over take a filler. Light radii are in squares. pillarPitch is the gap from one pillar to the next in the pillar hall.",
-  "columns": [4, 5],
-  "rows": 3,
-  "cellWidth": [14, 16],
-  "cellHeight": [10, 11],
-  "maxWidth": 80,
-  "extraDoorChance": 0.45,
-  "secretDoorChance": 0.3,
+  "about": "The Defences, levels 12 and 13: a fortress of small built rooms joined by one-wide built corridors, inside a curtain wall with a passage running round inside it, entered by a gatehouse on the west. Dug approach tunnels wind through the rock outside. Sizes are in squares. A pair given for width and height grows from level 12 to level 13; any other pair is a least and a most. Light radii are in squares. maxRooms is the most rooms inside the walls, the set piece included: once the variant's own rooms are in, fillers are added wherever they still fit.",
+  "width": [56, 60],
+  "height": [24, 26],
+  "outside": {
+    "about": "The rock west of the fortress where the approach tunnels run. width is how many columns it takes. chambers are small dug chambers on the tunnels; chamberWidth and chamberHeight their size. worms is how many tunnels are bored from the gate and the chambers; wormLength, turn and joinChance shape each tunnel as in the Twisting Caves. spacing is the rock kept between two tunnels. sallyPortChance is the chance a tunnel also reaches a secret sally port in the curtain wall.",
+    "width": [16, 18],
+    "chambers": [2, 3],
+    "chamberWidth": [3, 4],
+    "chamberHeight": [3, 3],
+    "worms": 14,
+    "wormLength": [8, 18],
+    "turn": 0.05,
+    "joinChance": 0.5,
+    "spacing": 2,
+    "sallyPortChance": 0.6
+  },
+  "corridors": {
+    "about": "The built corridors inside the fortress. turnCost is how strongly a corridor keeps straight. loops are corridors beyond those needed to join every room, so there is more than one way round. deadEnds are blind corridors, each deadEndLength long. secretDoorChance is the chance a loop corridor ends in a secret door.",
+    "turnCost": 3,
+    "loops": [3, 5],
+    "deadEnds": [2, 4],
+    "deadEndLength": [3, 6],
+    "secretDoorChance": 0.2
+  },
+  "roomSizes": {
+    "about": "The floor of each kind of room, inside its walls: width then height, each a least and a most.",
+    "barracks": [[5, 7], [3, 4]],
+    "armoury": [[4, 5], [3, 3]],
+    "mess": [[5, 7], [3, 4]],
+    "shop": [[5, 6], [4, 4]],
+    "tavern": [[5, 7], [4, 5]],
+    "cellar": [[4, 6], [3, 4]],
+    "market": [[6, 7], [4, 5]],
+    "house": [[3, 4], [3, 3]],
+    "guardroom": [[3, 4], [3, 3]],
+    "courtyard": [[5, 7], [4, 5]]
+  },
+  "keep": { "about": "The keep's hall inside its walls, ringed by a moat one square wide and an outer wall.", "width": [8, 9], "height": [4, 4] },
+  "parade": { "about": "The parade ground.", "width": [9, 12], "height": [5, 7] },
+  "pillarHall": { "about": "The pillar hall, with pillars pillarPitch apart.", "width": [10, 12], "height": [5, 7] },
+  "pillarPitch": 3,
+  "maxRooms": 12,
+  "fillers": ["guardroom", "house", "armoury", "cellar", "barracks"],
   "torchSpacing": [6, 9],
   "torchRadius": 2.5,
   "brazierRadius": 3.5,
   "mushroomGlowRadius": 1.5,
-  "rubble": [8, 16],
+  "rubble": [4, 8],
   "pressurePlates": [2, 4],
-  "castleMushrooms": [8, 14],
+  "castleMushrooms": [6, 10],
   "wallBanners": [3, 6],
-  "towerChance": 0.75,
-  "pillarPitch": 3,
   "shopGoods": [3, 5],
-  "fillers": ["courtyard", "mess", "armoury", "barracks"],
   "variants": {
     "castle with a moat": {
-      "about": "The keep, ringed by deep water, with one drawbridge.",
+      "about": "The keep, ringed by a narrow moat with one drawbridge.",
       "big": "keep",
-      "bigSize": [2, 2],
-      "rooms": ["gatehouse", "shop", "cellar", "tavern", "market", "houses", "barracks", "armoury", "mess", "courtyard", "barracks"]
+      "rooms": ["shop", "barracks", "barracks", "armoury", "mess", "cellar", "tavern", "guardroom", "house"]
     },
     "fort with barracks": {
-      "about": "Barracks and a parade ground dominate.",
+      "about": "Barracks round a parade ground.",
       "big": "parade",
-      "bigSize": [2, 1],
-      "rooms": ["gatehouse", "shop", "cellar", "tavern", "market", "houses", "barracks", "barracks", "armoury", "barracks", "mess", "gatehouse", "barracks"]
+      "rooms": ["barracks", "barracks", "barracks", "shop", "armoury", "mess", "guardroom", "guardroom", "barracks"]
     },
     "pillar hall": {
-      "about": "A vast hall of pillars, each pillar with its eight neighbours open.",
+      "about": "A pillared hall where the dwarf king's statue stands.",
       "big": "pillar hall",
-      "bigSize": [2, 2],
-      "rooms": ["gatehouse", "shop", "cellar", "tavern", "market", "houses", "barracks", "mess", "armoury", "courtyard", "courtyard"]
+      "rooms": ["shop", "barracks", "barracks", "armoury", "mess", "cellar", "tavern", "guardroom"]
     },
     "mushroom cellars": {
-      "about": "The dwarves' cellars: many small rooms full of mushroom trays and castle mushrooms.",
+      "about": "The dwarves' cellars: many small rooms full of mushroom trays, round a tavern and a market.",
       "big": "",
-      "bigSize": [0, 0],
-      "rooms": ["gatehouse", "shop", "cellars", "tavern", "market", "houses", "cellars", "cellars", "cellars", "barracks", "armoury", "mess", "courtyard", "cellars", "houses"]
+      "rooms": ["cellar", "cellar", "cellar", "tavern", "market", "shop", "cellar", "house", "house", "barracks", "cellar"]
     }
   }
 }

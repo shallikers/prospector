@@ -1,51 +1,78 @@
 {
-  "about": "The Fire Deep, levels 17 and 18. Sizes are in squares. A pair given for width and height grows from level 17 to level 18; any other pair is a least and a most. Shares and chances are from 0 to 1.",
-  "width": [66, 72],
-  "height": [30, 34],
-  "caveOpenness": 0.35,
-  "river": {
-    "about": "A winding river of lava across the level, crossed by black rock bridges.",
-    "width": [2, 3],
-    "bend": 0.35,
-    "bridges": [2, 4],
-    "longestBridge": 6
+  "about": "The Fire Deep, levels 17 and 18. Sizes are in squares. A pair given for width and height grows from level 17 to level 18; any other pair is a least and a most. Shares and chances are from 0 to 1. gap is the least rock kept round a chamber before the next one. zones cuts the level into columns and rows; chambers fill empty zones first, so they spread over the whole map.",
+  "width": [58, 62],
+  "height": [24, 26],
+  "zones": [4, 3],
+  "chambers": {
+    "about": "Small natural chambers: rough blobs in a rectangle of this size. roughness is how ragged the edge is.",
+    "count": [6, 7],
+    "width": [3, 5],
+    "height": [3, 4],
+    "gap": 3,
+    "roughness": 0.35
+  },
+  "workings": {
+    "about": "Dug workings: square-cut chambers, joined by straight galleries. forgeCount is used on the forge variant.",
+    "count": [1, 2],
+    "forgeCount": [3, 4],
+    "width": [3, 5],
+    "height": [3, 4],
+    "gap": 3
+  },
+  "lavaChannelChance": 0.3,
+  "tunnels": {
+    "about": "wander is how much a natural tunnel bends as it goes; a tunnel longer than bendBeyond goes by a point up to bend squares off to one side. Galleries are straight: galleryWander is their small wobble and galleryTurnCost how much they avoid turning.",
+    "wander": 0.9,
+    "bend": 5,
+    "bendBeyond": 8,
+    "galleryWander": 0.05,
+    "galleryTurnCost": 4
+  },
+  "loops": [5, 6],
+  "deadEnds": {
+    "about": "Dead-end side passages off the tunnels: how many, how long, the chance a natural one bends at each square, and how far apart their starts must be.",
+    "count": [5, 7],
+    "length": [3, 7],
+    "bend": 0.4,
+    "apart": 6
   },
   "lake": {
-    "about": "A great lake of lava with islands in it, joined to the shore by bridges.",
-    "radiusX": [12, 16],
-    "radiusY": [6, 8],
-    "roughness": 0.35,
-    "islands": [2, 4],
-    "islandRadius": [1, 2],
-    "islandsWithin": 0.3,
-    "rivers": [0, 1]
+    "about": "The lava lake: one cavern of this size, split top to bottom by lava. lakeShare is the lake's share of the cavern's width; ragged roughens its shore; islandChance is the chance of an island on the first bridge.",
+    "width": 12,
+    "height": 7,
+    "roughness": 0.25,
+    "lakeShare": 0.45,
+    "ragged": 0.8,
+    "bridges": [1, 2],
+    "islandChance": 0.6
   },
   "vent": {
-    "about": "A ring of lava round a raised core, with open ground round the ring and steam vents everywhere.",
-    "coreRadius": [3, 4],
-    "ringWidth": [2, 3],
-    "apron": 2,
+    "about": "The volcano vent: one cavern of this size. core and ring are how far out the raised core and the lava ring reach, as a share of the cavern's half-size.",
+    "width": 12,
+    "height": 7,
+    "roughness": 0.2,
+    "core": 0.38,
+    "ring": 0.68,
     "bridges": [2, 3],
-    "steamVents": [14, 22],
-    "rivers": [0, 1]
+    "steamVents": [3, 5]
   },
   "forge": {
-    "about": "The temple builders' forge: built halls with lava channels in the stone, joined by built passages.",
-    "halls": [3, 4],
-    "hallWidth": [9, 14],
-    "hallHeight": [5, 7],
+    "about": "The forge builders' hall: a built hall of this size inside its walls, with a lava channel across it and built crossings.",
+    "hallWidth": 10,
+    "hallHeight": 5,
+    "crossings": [1, 2],
     "weaponRacks": [1, 3],
-    "chains": [1, 3],
-    "rivers": [1, 1]
+    "chains": [1, 3]
   },
   "shop": {
-    "about": "The fire trader's shop: a small built room, lit, with a counter, shelves and the trader.",
-    "chance": 0.85,
+    "about": "The fire trader's shop: a small built room, lit, with a counter, shelves and the trader. chance is how often a level has one.",
+    "chance": 0.35,
     "width": 5,
-    "height": 3
+    "height": 3,
+    "gap": 2
   },
-  "steamVents": [4, 8],
-  "obsidian": [5, 9],
+  "steamVents": [3, 6],
+  "obsidian": [4, 7],
   "oreSeams": [3, 6],
   "gemSeams": [3, 6]
 }

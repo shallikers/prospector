@@ -1,38 +1,51 @@
 {
   "about": "The Darkness, level 16, the spiders' lair. Sizes are in squares. A pair is a least and a most. Shares and chances are from 0 to 1.",
-  "width": [66, 72],
-  "height": [30, 34],
+  "width": [58, 62],
+  "height": [26, 28],
   "lair": {
-    "about": "The great spider's lair at the heart of the level.",
-    "radiusX": [8, 10],
-    "radiusY": [4, 6],
-    "roughness": 0.4,
-    "shell": 3,
+    "about": "The great spider's lair: the one larger chamber, near the middle of the level. width and height are its size. ways are the tunnels that leave it at the start, before the rest are bored. webShare is the share of its floor under web.",
+    "width": [9, 12],
+    "height": [5, 7],
     "ways": [2, 3],
     "webShare": 0.7,
     "eggSacs": [4, 7],
     "cocoons": [3, 5],
     "boneHeaps": [1, 2]
   },
-  "webCaves": {
-    "openness": 0.37
+  "chambers": {
+    "about": "Small chambers round the lair: how many, their size, and the least rock between a chamber and any other open ground.",
+    "count": [6, 8],
+    "width": [4, 6],
+    "height": [3, 4],
+    "gap": 3
+  },
+  "tunnels": {
+    "about": "The tunnels, bored like worms from the chambers and off one another until openShare of the level is open or worms tunnels have been tried. Each runs up to wormLength steps, its heading swinging by up to turn of a circle a step. joinChance is the chance a tunnel that meets another breaks through into it, closing a loop. forkShare is the share of tunnels that fork off a tunnel. spacing is the rock kept between a tunnel and any other open ground.",
+    "spacing": 2,
+    "openShare": 0.22,
+    "worms": 70,
+    "forkShare": 0.45,
+    "wormLength": [10, 26],
+    "turn": 0.07,
+    "joinChance": 0.6
   },
   "warren": {
-    "about": "Old dug tunnels: points joined to their nearest neighbours, with small chambers at some of them.",
-    "points": [22, 30],
-    "links": [1, 2],
-    "chamberShare": 0.4,
-    "chamberWidth": [3, 5],
-    "chamberHeight": [2, 3],
-    "wander": 0.25
+    "about": "The tunnel warren: old dug galleries, straight with square bends, between square-cut chambers. turnCost is how strongly a gallery keeps straight. loops are extra galleries beyond those that join every chamber. drifts are blind galleries, each driftLength long. reach is the longest gallery planned between two chambers. junctions are bare crossings in the rock that galleries also run to. Side drifts then wander off the galleries until openShare of the level is open.",
+    "turnCost": 4,
+    "loops": [6, 9],
+    "drifts": [7, 10],
+    "driftLength": [5, 10],
+    "reach": 24,
+    "junctions": [14, 18],
+    "openShare": 0.27
   },
   "chasm": {
-    "about": "A winding chasm across the level beside the lair, crossed by narrow bridges of web-covered rock.",
-    "width": [3, 5],
-    "bridges": [2, 3],
-    "openness": 0.38
+    "about": "A winding chasm down the level beside the lair, crossed by narrow bridges of web-covered rock. width is how wide the chasm is; bridges is how many cross it.",
+    "width": [1, 2],
+    "bridges": [2, 3]
   },
-  "webShare": 0.28,
+  "webShare": 0.3,
+  "chamberWebShare": 0.35,
   "webSquareShare": 0.15,
   "webCorners": [8, 14],
   "eggSacs": [4, 8],
