@@ -29,3 +29,15 @@ You never need to know any of this to play. The game tells you how it went in wo
 - `docs/requirements.md`: the stage 1 requirements.
 - `docs/design.md`: the full design for every stage.
 - `docs/monsters.md`: the stage 1 monster list.
+
+## Playing in Text
+
+The same game can be played in a terminal, one command per line. This is how Claude plays it.
+
+```bash
+npm run play -- --seed 4127
+```
+
+Type `help` for the commands, such as `move north`, `drink c` or `look 12 30`. The run is saved after every command in `saves/current.jsonl`, and `npm run play` with no seed carries it on. A new seed while a run is saved needs `--new`, so a run is never lost by mistake. The save is the run log: the seed and every command, with what each one did. `npm run play -- --replay <file>` plays a log back and checks it still matches.
+
+`npm run bots -- --seeds 1-50` plays many runs with two bots, one cautious and one that dives, for balancing.
