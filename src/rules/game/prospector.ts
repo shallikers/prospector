@@ -14,7 +14,7 @@ import {
   weapon,
   type WeaponDefinition,
 } from './data';
-import { lerpTable, roll } from './dice';
+import { roll } from './dice';
 import type { ArmourItem, Item, RingItem, ShieldItem, WeaponItem } from './items';
 
 /**
@@ -58,9 +58,11 @@ export interface Prospector extends Creature {
   /** Hits landed with strength and dexterity weapons since the last level up. */
   strengthHits: number;
   dexterityHits: number;
-  /** Waits in a row, for snoring. */
-  waits: number;
-  /** Turns of resting counted towards the next point of health. */
+  /** Rests in a row, for snoring. Reset after RULES rest.safeAfter turns without resting. */
+  restsInARow: number;
+  /** The turn the last rest ended. */
+  lastRestTurn: number;
+  /** Turns counted towards the ring of regeneration's next point of health. */
   regenCounter: number;
   nightSight: number;
   speedBoost: number;
@@ -103,7 +105,8 @@ export function newProspector(random: SeededRandom, stats = rollStats(random)): 
     rings: [null, null],
     strengthHits: 0,
     dexterityHits: 0,
-    waits: 0,
+    restsInARow: 0,
+    lastRestTurn: -Infinity,
     regenCounter: 0,
     nightSight: 0,
     speedBoost: 0,
@@ -263,10 +266,6 @@ export function experienceFor(level: number): number {
   return table[table.length - 1]! + (level - table.length) * PROSPECTOR.experience.stepAfterTable;
 }
 
-/** Turns per point of health while resting, by experience level. */
-export function regenEvery(p: Prospector): number {
-  return Math.round(lerpTable(PROSPECTOR.health.regenEvery, p.level));
-}
 
 /** The lantern's reach in the dark. */
 export function lanternRadius(p: Prospector): number {

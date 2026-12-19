@@ -94,7 +94,7 @@ The rule everywhere: **a tap does the obvious thing; a long press gives the opti
 | Tap the prospector | Wait a turn and search around. On an item, pick it up. On stairs, take them |
 | Tap an obelisk next to the prospector | Read it |
 | Long press any square | Options for that square: look, walk there, throw or zap at it |
-| Long press the prospector | Options: search, pick up, stairs, rest until healed |
+| Long press the prospector | Options: pick up, stairs, rest |
 
 #### The Direction Pad
 
@@ -116,7 +116,8 @@ A row of buttons along the bottom mirrors Hack’s commands. Each item button sh
 | Ring | P, put on, and R, remove | Put on or take off the ring shown | List every ring |
 | Bag | i, inventory | Open the full inventory |  |
 | Look | ;, look | Tap any square to describe it |  |
-| Wait | s, search | Wait a turn and search around | Rest until healed, or until something happens |
+| Wait | s, search | Wait a turn and search around |  |
+| Rest | 20s, rest | Rest for 10 turns to heal. The button shows the snore risk: Safe, Risky or Very risky |  |
 | Menu |  | Skills, message history, new game, options |  |
 
 Choosing an item from a long-press list uses it, and makes it the item that button shows from then on.
@@ -132,6 +133,7 @@ The Bag lists everything carried. Tap an item to see what is known about it and 
 | Move or attack | Arrow keys; number pad 1 to 9; or the letter square q w e, a d, z x c |
 | Run | Shift with an arrow or number pad key |
 | Wait and search | Space, s, full stop or number pad 5 |
+| Rest | h |
 | Pick up | g or comma |
 | Use an item | u, then the item |
 | Wield or wear, take off, drop | Shift W, Shift T, Shift D |
@@ -325,10 +327,12 @@ A stat’s total is its roll, plus gains from levels, plus potions and rings whi
 
 - Starting health is 6 + Constitution.
 - Each level up adds 1d8 + 0.5 for each point of Constitution over 10, at least 1.
-- Health returns by 1 every 10 turns at experience level 1, falling to every 3 turns from level 10, but only up to half the maximum. Above half, health comes back only from potions, health wells and level ups. There is no food, so this stops resting forever. A level up heals the health it adds. While the prospector waits, awake monsters keep moving and sleeping ones can still wake.
+- Health does not return by itself. The prospector heals by resting, and only up to half the maximum. Above half, health comes back only from potions, health wells, level ups and the ring of regeneration. There is no food, so the half limit stops resting forever. A level up heals the health it adds.
+- **Waiting** passes one turn and searches the squares next to the prospector. It does not heal.
+- **Resting** takes 10 turns and heals the prospector’s Constitution as a percentage of the maximum health: Constitution 10 heals 10%, Constitution 16 heals 16%. It stops early if a monster comes into view or the prospector is hit, and then heals only for the turns rested. While the prospector rests, awake monsters keep moving and late arrivals can come.
 - At 0 health the prospector dies and the run ends.
 
-**Snoring.** After 4 waits in a row, each further wait has a chance of a snore: 10%, less 1% for every 10 points of Sneaking’s total, at least 2%. A snore wakes every sleeping monster within 10 squares, and awake monsters within 20 squares head for the sound. The message log says “You snore loudly.” Doing anything other than waiting resets the count, searching included.
+**Snoring.** The first rest is safe. Each further rest in a row has a chance of a snore: 10% for the second, 20% for the third, 30% for the fourth, and so on, less 1% for every 10 points of Sneaking’s total, at least 2%. After 20 turns of doing anything else, resting is safe again. A snore wakes every sleeping monster within 10 squares, and awake monsters within 20 squares head for the sound. The message log says “You snore loudly.” The Rest button shows the risk of the next rest in words: Safe, Risky (under 30%) or Very risky (30% or more), with the chance when numbers are on. Only resting can cause a snore.
 
 ### 5.3 Skills
 
@@ -642,7 +646,7 @@ Rings work while worn. Two can be worn, one on each hand.
 | Strength | Strength +1 to +3 | 15% are −1 to −3 | 15 | 3 |
 | Dexterity | Dexterity +1 to +3 | 15% are −1 to −3 | 15 | 3 |
 | Protection | Defence base +5 to +15 | 15% are −5 to −10 | 15 | 3 |
-| Regeneration | Heals 1 health every 2 turns, past half health too, the one way to heal fully by waiting | 10% are cursed: they still work but cannot be taken off | 10 | 6 |
+| Regeneration | Heals 1 health every 2 turns, whatever the prospector is doing, past half health too | 10% are cursed: they still work but cannot be taken off | 10 | 6 |
 | Searching | Intuition +25 while worn | 10% are cursed: they still work but cannot be taken off | 15 | 2 |
 
 A cursed ring cannot be taken off until a scroll of remove curse is read. Smithing does not judge rings, so an unknown ring is always a gamble; a scroll of identify is the safe way.
@@ -677,7 +681,7 @@ Traps are hidden until spotted by Intuition, searching, or stepping on them.
 | Dart | 1d3 damage and poison, unless Constitution resists | 2 |
 | Alarm | A loud squeak wakes every monster within 20 squares | 1 |
 
-Searching with s checks every square next to the prospector, with Intuition’s total + 25 as the chance. Each search takes one turn.
+Waiting searches every square next to the prospector, with Intuition’s total + 25 as the chance. Each wait takes one turn.
 
 ### 8.8 Health Wells
 
@@ -1051,7 +1055,7 @@ Claude filled in these points to make the spec complete. Steve approved each one
 
 - [x] Levels 1 to 18 are square, 56 to 64 squares a side, rather than Hack’s 80 by 21. Approved: stage 0 and stage 1 share one map size and one generator, so the play test is fair.
 - [x] Stats are rolled 4d6 keeping the best three, with a bonus of 3 per point from 10. Approved: every point counts, with no ceiling, and the engine keeps fractions.
-- [x] Starting health is 6 + Constitution, and 1d8 + a Constitution bonus per level. Approved: waiting heals only to half, and after 4 waits in a row the prospector may snore.
+- [x] Starting health is 6 + Constitution, and 1d8 + a Constitution bonus per level. Approved: resting heals only to half. Changed on 19 December 2026: health returns only by resting, a 10-turn action that heals Constitution as a percentage of maximum health; waiting is searching; the first rest is safe and each further rest in a row risks a snore, safe again after 20 turns.
 - [x] The experience table follows Hack to level 14. Approved: no cap, each level after 14 needs another 40,000, and stat gains from use stop at 16, with boosts on top.
 - [x] Knowledge skills, such as Monster Lore, Smithing and Gem Knowledge, still decide what is known, even with numbers shown.
 - [x] Weapon damage starts from Hack’s. Approved: no carry weight; the bag holds 16 + Strength slots, and weight is only a weapon’s heft.

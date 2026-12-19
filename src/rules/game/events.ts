@@ -63,6 +63,7 @@ export type GameEvent =
   | { readonly kind: 'secretDoorFound'; readonly at: Point }
   | { readonly kind: 'wellDrunk'; readonly healed: number; readonly left: number }
   | { readonly kind: 'snored' }
+  | { readonly kind: 'rested'; readonly turns: number; readonly healed: number; readonly ended: 'done' | 'healed' | 'monster' | 'hit' }
   | { readonly kind: 'dug'; readonly at: Point; readonly turns: number }
   | { readonly kind: 'changedLevel'; readonly depth: number; readonly how: 'stairs' | 'fell' | 'dug' }
   | { readonly kind: 'newDeepest'; readonly depth: number }
@@ -88,6 +89,8 @@ export type BlockReason =
   | 'alreadyRead'
   | 'dry'
   | 'noItem'
+  | 'notHurt'
+  | 'monsterInView'
   | 'cannot';
 
 export type ConditionName =
