@@ -555,7 +555,7 @@ The Shields skill adds its total ÷ 4 to the block chance. A shield cannot be us
 - **Honing** adds 1 sharpness, up to 6.
 - **Balancing** adds 1 balance, up to 6.
 - **Enchant Armour** adds 1 to the worn armour, or to the shield if no armour is worn. The same limit of +5 applies.
-- **Remove Curse** lifts curses from everything worn or wielded.
+- **Remove Curse** lifts curses from everything worn or wielded. The enchantment stays as it is: a −2 axe stays −2, but can now be put down.
 - Rust and corrosion take 1 off a weapon’s enchantment, down to −3. They also lower armour.
 
 ## 8. Items and Identification

@@ -169,6 +169,19 @@ describe('items', () => {
     expect(kinds(g.act({ kind: 'wield', item: g.prospector.bag[0]!.uid }))).toContain('cursedStuck');
   });
 
+  it('lifts a curse with remove curse, leaving the enchantment as it was', () => {
+    const g = testGame();
+    const cursed = g.factory.weapon('axe', 1, { enchantment: -2 });
+    const scroll = g.factory.scroll('removeCurse');
+    g.prospector.bag.push(cursed, scroll);
+    g.act({ kind: 'wield', item: cursed.uid });
+    g.act({ kind: 'read', item: scroll.uid });
+    expect(cursed.enchantment).toBe(-2);
+    expect(cursed.cursed).toBe(false);
+    g.act({ kind: 'wield', item: g.prospector.bag[0]!.uid });
+    expect(g.prospector.wielded).toBe(g.prospector.bag[0]!.uid);
+  });
+
   it('takes 5 turns to take off armour', () => {
     const g = testGame();
     g.act({ kind: 'takeOff', item: g.prospector.armour! });
