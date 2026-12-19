@@ -329,6 +329,11 @@ export class ItemFactory {
   }
 }
 
+/** Whether any type in a table is found at or above this depth. */
+export function foundBy(table: Readonly<Record<string, { readonly firstFound: number }>>, depth: number): boolean {
+  return Object.values(table).some((def) => def.firstFound <= depth);
+}
+
 /** Pick a type by how common it is, among those first found at or above this depth. */
 export function pickByDepth<K extends string>(
   random: SeededRandom,

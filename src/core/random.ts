@@ -34,6 +34,28 @@ export class SeededRandom {
     return Math.floor(this.range(min, max + 1));
   }
 
+  /** True with the given chance, from 0 to 1. */
+  chance(probability: number): boolean {
+    return this.next() < probability;
+  }
+
+  /** One item of a list, chosen at random. The list must not be empty. */
+  pick<T>(items: readonly T[]): T {
+    const item = items[Math.floor(this.next() * items.length)];
+    if (item === undefined) throw new Error('Cannot pick from an empty list');
+    return item;
+  }
+
+  /** A copy of a list in a random order. */
+  shuffle<T>(items: readonly T[]): T[] {
+    const copy = [...items];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(this.next() * (i + 1));
+      [copy[i], copy[j]] = [copy[j] as T, copy[i] as T];
+    }
+    return copy;
+  }
+
   /** A random direction: a point on the surface of a ball of radius 1. */
   direction(): [number, number, number] {
     const z = this.range(-1, 1);

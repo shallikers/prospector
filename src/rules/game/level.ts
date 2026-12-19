@@ -25,7 +25,13 @@ export type Square =
   | 'chasm'
   | 'ironDoor'
   | 'portal'
-  | 'altar';
+  | 'altar'
+  /** An iron gate: walkable only while raised. Seen through either way. */
+  | 'portcullis'
+  /** A wall with a lever on it. Walking into it pulls the lever. */
+  | 'lever'
+  /** A piece of scenery that blocks the square but not the view, such as a statue or a brazier. */
+  | 'scenery';
 
 export interface Trap {
   readonly kind: TrapId;
@@ -40,8 +46,19 @@ export interface Obelisk {
   read: boolean;
 }
 
+/** A portcullis square, raised or let down. */
+export interface Gate {
+  open: boolean;
+}
+
+/** A piece of scenery for the views to draw, by its model id, turned in quarter turns from facing south. */
+export interface Scenery {
+  readonly id: string;
+  readonly turn: number;
+}
+
 const WALKABLE: ReadonlySet<Square> = new Set(['floor', 'corridor', 'door', 'stairsUp', 'stairsDown', 'portal', 'altar']);
-const OPAQUE: ReadonlySet<Square> = new Set(['rock', 'wall', 'secretDoor', 'ironDoor']);
+const OPAQUE: ReadonlySet<Square> = new Set(['rock', 'wall', 'secretDoor', 'ironDoor', 'lever']);
 
 export function walkable(square: Square): boolean {
   return WALKABLE.has(square);
@@ -100,6 +117,12 @@ export class Level {
   noDigging = false;
   /** Stones found by a potion of detect gems: shown, but not which is which. */
   readonly detectedStones = new Set<string>();
+  /** Every portcullis square, raised or let down. */
+  readonly gates = new Map<string, Gate>();
+  /** The portcullis squares each lever works, by the lever's key. */
+  readonly levers = new Map<string, string[]>();
+  /** Scenery the views draw, by square: statues, braziers, banners, bones. */
+  readonly scenery = new Map<string, Scenery>();
 
   constructor(depth: number, width: number, height: number, squares: Square[], lit: boolean[], room: number[], arrival: Point) {
     if (squares.length !== width * height || lit.length !== squares.length || room.length !== squares.length) {
@@ -230,7 +253,9 @@ export class Level {
   }
 
   walkable(point: Point): boolean {
-    return walkable(this.square(point));
+    const square = this.square(point);
+    if (square === 'portcullis') return this.gates.get(key(point))?.open ?? false;
+    return walkable(square);
   }
 
   opaque(point: Point): boolean {
