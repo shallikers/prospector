@@ -217,7 +217,7 @@ The rules engine holds the whole game and knows nothing about screens. Front end
 | armour.json | Armour and shields |
 | items.json | Potions, scrolls, wands, rings, gems, glass, traps, wells and their rarity by depth |
 | monsters.json | Every monster in words, as now |
-| monsterScales.json | How monster words become numbers, as now, with the stage 0 values in section 9 |
+| monsterScales.json | How monster words become numbers, as now, with the stage 0 values in section 9, and how monsters are placed and woken |
 | levelGen.json | Level size, rooms, loops, doors, stairs, chasms, obelisks, by depth |
 
 Rebalancing anything is a data change. No tuning number lives in code.
@@ -758,7 +758,7 @@ The deep monsters are meant to be beaten with wands, terrain and tactics, not a 
 - No group starts within 7 steps of the stairs up.
 - 60% of monsters start asleep. A sleeping monster wakes by Sneaking’s rule (section 5.3), when hit, or when an alarm sounds.
 - **Fighting is noisy.** Each turn with fighting in a room, every sleeping monster in that room wakes with a chance of 15%. In a passage the same chance applies to sleeping monsters within 5 squares. Attacks by either side count, hits and misses alike. Sneaking and armour make no difference. The chance and the passage distance are in monsterScales.json.
-- **Late arrivals.** Each turn, with a chance of 1 in 70, a new monster suited to the depth appears somewhere on the level out of the prospector’s sight. It arrives awake. The rate is in levelGen.json.
+- **Late arrivals.** Each turn, with a chance of 1 in 70, a new monster suited to the depth appears somewhere on the level out of the prospector’s sight. It arrives awake. The rate is in monsterScales.json, with the other placement numbers.
 - Monsters do not leave their level.
 
 ### 9.3 Behaviours

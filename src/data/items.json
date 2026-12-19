@@ -1,0 +1,585 @@
+{
+  "about": "Potions, scrolls, wands, rings, gems, glass, traps, wells and obelisks (stage 0 spec, section 8). howCommon sets how often each type turns up within its kind. Appearances are shuffled once per game from the seed.",
+  "potions": {
+    "healing": {
+      "effect": "Heals 6d4 and stops bleeding. +1 maximum health if it overheals",
+      "howCommon": 20,
+      "firstFound": 1,
+      "heal": "6d4",
+      "overheal": 1
+    },
+    "greaterHealing": {
+      "effect": "Heals 12d4 and stops bleeding. +2 maximum health if it overheals",
+      "howCommon": 6,
+      "firstFound": 6,
+      "heal": "12d4",
+      "overheal": 2
+    },
+    "strength": {
+      "effect": "Strength +3 for 200 turns",
+      "howCommon": 6,
+      "firstFound": 1,
+      "stat": "strength",
+      "amount": 3,
+      "turns": 200
+    },
+    "dexterity": {
+      "effect": "Dexterity +3 for 200 turns",
+      "howCommon": 6,
+      "firstFound": 1,
+      "stat": "dexterity",
+      "amount": 3,
+      "turns": 200
+    },
+    "speed": {
+      "effect": "Speed 2 for 30 turns",
+      "howCommon": 6,
+      "firstFound": 3,
+      "speed": 2,
+      "turns": 30
+    },
+    "nightSight": {
+      "effect": "Lantern reaches 5 squares for 300 turns",
+      "howCommon": 6,
+      "firstFound": 1,
+      "turns": 300
+    },
+    "detectMonsters": {
+      "effect": "Shows every monster on the level for that turn",
+      "howCommon": 6,
+      "firstFound": 1
+    },
+    "detectGems": {
+      "effect": "Shows every gem and piece of glass on the level, not which is which",
+      "howCommon": 6,
+      "firstFound": 1
+    },
+    "levitation": {
+      "effect": "Floats for 50 turns",
+      "howCommon": 5,
+      "firstFound": 4,
+      "turns": 50
+    },
+    "poison": {
+      "effect": "1d6 damage and Strength -1 for 200 turns, unless Constitution resists",
+      "howCommon": 8,
+      "firstFound": 1,
+      "damage": "1d6",
+      "turns": 200
+    },
+    "confusion": {
+      "effect": "Each move goes in a random direction half the time, for 2d10 turns",
+      "howCommon": 8,
+      "firstFound": 1,
+      "turns": "2d10",
+      "randomShare": 0.5
+    },
+    "sleep": {
+      "effect": "Asleep for 2d10 turns",
+      "howCommon": 7,
+      "firstFound": 1,
+      "turns": "2d10"
+    },
+    "blindness": {
+      "effect": "Sees nothing beyond touch for 50 + 1d50 turns",
+      "howCommon": 5,
+      "firstFound": 2,
+      "turns": "50+1d50"
+    },
+    "hallucination": {
+      "effect": "Monsters and items show as random ones for 100 + 1d100 turns",
+      "howCommon": 5,
+      "firstFound": 3,
+      "turns": "100+1d100"
+    }
+  },
+  "potionLooks": [
+    "fizzy blue",
+    "murky green",
+    "bubbling red",
+    "cloudy white",
+    "golden",
+    "smoky grey",
+    "oily black",
+    "pink",
+    "violet",
+    "amber",
+    "milky",
+    "glowing orange",
+    "clear",
+    "sparkling silver",
+    "brown"
+  ],
+  "scrolls": {
+    "identify": {
+      "effect": "Names one item type, or all carried items one time in five",
+      "howCommon": 25,
+      "firstFound": 1,
+      "allChance": 0.2
+    },
+    "light": {
+      "effect": "Lights the room, or 5 squares around in a passage",
+      "howCommon": 10,
+      "firstFound": 1,
+      "radius": 5
+    },
+    "mapping": {
+      "effect": "Shows the whole level, secret doors included",
+      "howCommon": 8,
+      "firstFound": 2
+    },
+    "teleport": {
+      "effect": "Moves the prospector to a random free square on the level",
+      "howCommon": 8,
+      "firstFound": 1
+    },
+    "scareMonsters": {
+      "effect": "Every monster within 8 squares flees for 20 turns",
+      "howCommon": 6,
+      "firstFound": 2,
+      "radius": 8,
+      "turns": 20
+    },
+    "removeCurse": {
+      "effect": "Lifts curses from everything worn or wielded",
+      "howCommon": 6,
+      "firstFound": 2
+    },
+    "enchantWeapon": {
+      "effect": "+1 enchantment to the wielded weapon",
+      "howCommon": 8,
+      "firstFound": 1
+    },
+    "honing": {
+      "effect": "+1 sharpness to the wielded weapon, up to 6",
+      "howCommon": 5,
+      "firstFound": 3
+    },
+    "balancing": {
+      "effect": "+1 balance to the wielded weapon, up to 6",
+      "howCommon": 5,
+      "firstFound": 3
+    },
+    "enchantArmour": {
+      "effect": "+1 enchantment to worn armour, or the shield",
+      "howCommon": 7,
+      "firstFound": 1
+    },
+    "recharging": {
+      "effect": "+1d4 charges to a wand. A wand recharged twice explodes for 2d6",
+      "howCommon": 4,
+      "firstFound": 5,
+      "charges": "1d4",
+      "explode": "2d6"
+    },
+    "aggravateMonsters": {
+      "effect": "Wakes every monster on the level",
+      "howCommon": 5,
+      "firstFound": 1
+    },
+    "summonMonster": {
+      "effect": "1d3 monsters from this level appear next to the prospector",
+      "howCommon": 5,
+      "firstFound": 2,
+      "count": "1d3"
+    },
+    "fire": {
+      "effect": "2d4 fire damage to the reader and everything next to them",
+      "howCommon": 4,
+      "firstFound": 3,
+      "damage": "2d4"
+    },
+    "amnesia": {
+      "effect": "Forgets the map of this level and one identified item type",
+      "howCommon": 3,
+      "firstFound": 4
+    }
+  },
+  "scrollLabels": [
+    "XOR FEB",
+    "BLUM TAKKA",
+    "ORDO VEX",
+    "MIRA SULT",
+    "KESSEL DAWN",
+    "TAVO NIM",
+    "ARRAK LUME",
+    "SEFF ORRIN",
+    "QUAL DEBEN",
+    "YARRO MITH",
+    "OSKA VELT",
+    "DREM PATCH",
+    "ULLO FENN",
+    "GRIST ABAR",
+    "NOVA KEL"
+  ],
+  "wands": {
+    "striking": {
+      "effect": "A force bolt at one target: 2d12",
+      "howCommon": 15,
+      "firstFound": 1,
+      "charges": [
+        4,
+        8
+      ],
+      "damage": "2d12",
+      "shape": "bolt"
+    },
+    "fire": {
+      "effect": "A bolt 8 squares long: 6d6 to each creature it hits",
+      "howCommon": 6,
+      "firstFound": 6,
+      "charges": [
+        4,
+        8
+      ],
+      "damage": "6d6",
+      "shape": "ray",
+      "length": 8
+    },
+    "cold": {
+      "effect": "As fire: 6d6, and slows each creature hit for 10 turns",
+      "howCommon": 6,
+      "firstFound": 6,
+      "charges": [
+        4,
+        8
+      ],
+      "damage": "6d6",
+      "shape": "ray",
+      "length": 8,
+      "slowTurns": 10
+    },
+    "lightning": {
+      "effect": "As fire: 6d6, bounces off walls. Blinds the prospector for 1d10 turns if it hits them",
+      "howCommon": 5,
+      "firstFound": 8,
+      "charges": [
+        4,
+        8
+      ],
+      "damage": "6d6",
+      "shape": "ray",
+      "length": 8,
+      "bounces": true,
+      "blind": "1d10"
+    },
+    "sleep": {
+      "effect": "A ray 8 squares long: every creature hit sleeps for 1d50 turns",
+      "howCommon": 8,
+      "firstFound": 3,
+      "charges": [
+        4,
+        8
+      ],
+      "shape": "ray",
+      "length": 8,
+      "sleep": "1d50"
+    },
+    "digging": {
+      "effect": "Tunnels 8 squares through rock, or digs down one stage",
+      "howCommon": 8,
+      "firstFound": 2,
+      "charges": [
+        4,
+        8
+      ],
+      "shape": "dig",
+      "length": 8
+    },
+    "teleportOther": {
+      "effect": "Sends the first creature hit to a random square on the level",
+      "howCommon": 8,
+      "firstFound": 4,
+      "charges": [
+        4,
+        8
+      ],
+      "shape": "bolt"
+    },
+    "slowMonster": {
+      "effect": "Halves one creature's speed for the rest of the level",
+      "howCommon": 10,
+      "firstFound": 1,
+      "charges": [
+        4,
+        8
+      ],
+      "shape": "bolt"
+    },
+    "light": {
+      "effect": "Lights the room or 5 squares around",
+      "howCommon": 15,
+      "firstFound": 1,
+      "charges": [
+        11,
+        15
+      ],
+      "shape": "self",
+      "radius": 5
+    },
+    "speedMonster": {
+      "effect": "Doubles one creature's speed for the rest of the level",
+      "howCommon": 9,
+      "firstFound": 1,
+      "charges": [
+        4,
+        8
+      ],
+      "shape": "bolt"
+    }
+  },
+  "wandLooks": [
+    "oak",
+    "ebony",
+    "bone",
+    "iron",
+    "copper",
+    "glass",
+    "crystal",
+    "willow",
+    "maple",
+    "silver",
+    "jade",
+    "marble"
+  ],
+  "rings": {
+    "strength": {
+      "effect": "Strength +1 to +3",
+      "howCommon": 15,
+      "firstFound": 3,
+      "stat": "strength",
+      "range": [
+        1,
+        3
+      ],
+      "cursedChance": 0.15,
+      "cursedRange": [
+        -3,
+        -1
+      ]
+    },
+    "dexterity": {
+      "effect": "Dexterity +1 to +3",
+      "howCommon": 15,
+      "firstFound": 3,
+      "stat": "dexterity",
+      "range": [
+        1,
+        3
+      ],
+      "cursedChance": 0.15,
+      "cursedRange": [
+        -3,
+        -1
+      ]
+    },
+    "protection": {
+      "effect": "Defence base +5 to +15",
+      "howCommon": 15,
+      "firstFound": 3,
+      "range": [
+        5,
+        15
+      ],
+      "cursedChance": 0.15,
+      "cursedRange": [
+        -10,
+        -5
+      ]
+    },
+    "regeneration": {
+      "effect": "Heals 1 health every 2 turns, past half health too",
+      "howCommon": 10,
+      "firstFound": 6,
+      "every": 2,
+      "cursedChance": 0.1
+    },
+    "searching": {
+      "effect": "Intuition +25 while worn",
+      "howCommon": 15,
+      "firstFound": 2,
+      "amount": 25,
+      "cursedChance": 0.1
+    }
+  },
+  "ringLooks": [
+    "jade",
+    "ruby-set",
+    "plain gold",
+    "twisted silver",
+    "onyx",
+    "coral",
+    "iron",
+    "opal",
+    "wooden",
+    "pearl"
+  ],
+  "ringSlots": 2,
+  "gems": {
+    "garnet": {
+      "colour": "red",
+      "value": 700,
+      "firstFound": 1
+    },
+    "amethyst": {
+      "colour": "violet",
+      "value": 600,
+      "firstFound": 1
+    },
+    "aquamarine": {
+      "colour": "cyan",
+      "value": 1500,
+      "firstFound": 3
+    },
+    "topaz": {
+      "colour": "yellow",
+      "value": 900,
+      "firstFound": 3
+    },
+    "emerald": {
+      "colour": "green",
+      "value": 2500,
+      "firstFound": 6
+    },
+    "sapphire": {
+      "colour": "blue",
+      "value": 3000,
+      "firstFound": 8
+    },
+    "ruby": {
+      "colour": "red",
+      "value": 3500,
+      "firstFound": 10
+    },
+    "diamond": {
+      "colour": "white",
+      "value": 4000,
+      "firstFound": 12
+    }
+  },
+  "glassShare": {
+    "about": "The share of stones that are glass: from level 1 to level 20, filled in evenly.",
+    "1": 0.3,
+    "20": 0.6
+  },
+  "touchstoneChance": 0.05,
+  "touchstoneFrom": 3,
+  "traps": {
+    "pit": {
+      "effect": "1d6 damage. Climbing out takes 1d4 + 1 turns",
+      "damage": "1d6",
+      "stuck": "1d4+1",
+      "firstFound": 1,
+      "howCommon": 10
+    },
+    "dart": {
+      "effect": "1d3 damage and poison, unless Constitution resists",
+      "damage": "1d3",
+      "poison": true,
+      "firstFound": 2,
+      "howCommon": 8
+    },
+    "alarm": {
+      "effect": "A loud squeak wakes every monster within 20 squares",
+      "wakeRange": 20,
+      "firstFound": 1,
+      "howCommon": 5
+    }
+  },
+  "well": {
+    "drinks": [
+      2,
+      4
+    ],
+    "heal": "2d8",
+    "plusLevel": true
+  },
+  "obelisk": {
+    "skill": 0.6,
+    "stat": 0.25,
+    "knowledge": 0.15,
+    "skillRise": "1d6+4",
+    "statRise": 1
+  },
+  "perLevel": {
+    "about": "Loose items on each level from 1 to 18, at levels 1, 9 and 18. Values between are filled in evenly. Ranges are least and most; chances are 0 to 1.",
+    "1": {
+      "potions": [
+        1,
+        3
+      ],
+      "scrolls": [
+        1,
+        2
+      ],
+      "wand": 0.3,
+      "ring": 0.1,
+      "weapons": [
+        1,
+        1
+      ],
+      "armourOrShield": 0.4,
+      "ammunition": 0.5,
+      "stones": [
+        3,
+        3
+      ],
+      "rocks": [
+        2,
+        4
+      ]
+    },
+    "9": {
+      "potions": [
+        1,
+        3
+      ],
+      "scrolls": [
+        1,
+        3
+      ],
+      "wand": 0.5,
+      "ring": 0.2,
+      "weapons": [
+        1,
+        2
+      ],
+      "armourOrShield": 0.5,
+      "ammunition": 0.5,
+      "stones": [
+        5,
+        5
+      ],
+      "rocks": [
+        2,
+        4
+      ]
+    },
+    "18": {
+      "potions": [
+        2,
+        4
+      ],
+      "scrolls": [
+        2,
+        3
+      ],
+      "wand": 0.7,
+      "ring": 0.35,
+      "weapons": [
+        1,
+        2
+      ],
+      "armourOrShield": 0.6,
+      "ammunition": 0.5,
+      "stones": [
+        8,
+        8
+      ],
+      "rocks": [
+        2,
+        4
+      ]
+    }
+  }
+}

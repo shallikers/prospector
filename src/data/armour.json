@@ -1,0 +1,79 @@
+{
+  "about": "Armour and shields (stage 0 spec, sections 7.3 and 7.4). Each point of armour enchantment adds enchantmentDefence to defence base. Negative is cursed.",
+  "enchantmentDefence": 3,
+  "enchantmentRange": [
+    -3,
+    5
+  ],
+  "foundEnchantment": {
+    "zero": 75,
+    "plus": 15,
+    "minus": 10,
+    "plusRange": [
+      1,
+      3
+    ],
+    "minusRange": [
+      -3,
+      -1
+    ]
+  },
+  "donTurns": 5,
+  "armour": {
+    "light": {
+      "name": "light armour",
+      "defence": 10,
+      "reduction": 0,
+      "noise": 1,
+      "firstFound": 1,
+      "howCommon": 10,
+      "metal": false
+    },
+    "medium": {
+      "name": "medium armour",
+      "defence": 15,
+      "reduction": 1,
+      "noise": 1.5,
+      "firstFound": 3,
+      "howCommon": 7,
+      "metal": true
+    },
+    "heavy": {
+      "name": "heavy armour",
+      "defence": 20,
+      "reduction": 2,
+      "noise": 2,
+      "firstFound": 7,
+      "howCommon": 4,
+      "metal": true
+    }
+  },
+  "shieldSkillBlockDivisor": 4,
+  "shields": {
+    "light": {
+      "name": "light shield",
+      "defence": 5,
+      "block": 10,
+      "attackPenalty": 0,
+      "firstFound": 1,
+      "howCommon": 8
+    },
+    "medium": {
+      "name": "medium shield",
+      "defence": 8,
+      "block": 15,
+      "attackPenalty": 0,
+      "firstFound": 3,
+      "howCommon": 6
+    },
+    "heavy": {
+      "name": "heavy shield",
+      "defence": 12,
+      "block": 25,
+      "attackPenalty": 5,
+      "firstFound": 7,
+      "howCommon": 3
+    }
+  },
+  "shareOfShields": 0.4
+}
