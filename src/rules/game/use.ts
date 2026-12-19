@@ -481,7 +481,7 @@ function digWand(game: Game, aim: Aim, length: number): boolean {
   const p = game.prospector;
   const level = game.level;
   if (aim === 'down') {
-    if (level.noDigging || game.depth >= 20) {
+    if (level.noDigging || level.noDiggingDown || game.depth >= 20) {
       game.emit({ kind: 'blocked', why: 'cannotDig' });
       return true;
     }

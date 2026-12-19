@@ -1,0 +1,24 @@
+{
+  "about": "The Maze, level 19: one maze filling the level, as in Rogue. Sizes are in squares; the maze's passages run on every other square, so width and height should be odd. A pair is a least and a most. loops are extra openings knocked through walls; braidShare is the share of dead ends opened up in the braided maze. The minotaur's chamber is the one room: chamberCells is its size in maze cells (each cell after the first adds two squares), chamberAtEndChance is the chance it sits at one end of the maze rather than the centre, and chamberWays is how many ways in it has. runes, cracks and carvings are pieces on the built walls, bonePiles the bones in dead ends.",
+  "width": 59,
+  "height": 59,
+  "loops": [10, 15],
+  "braidedLoops": [23, 34],
+  "braidShare": 0.85,
+  "chamberCells": { "width": [3, 4], "height": [2, 3] },
+  "chamberAtEndChance": 0.5,
+  "chamberWays": [2, 3],
+  "chamberBones": [2, 4],
+  "runes": [10, 17],
+  "cracks": [10, 17],
+  "carvings": [4, 8],
+  "bonePiles": [8, 13],
+  "portcullis": {
+    "about": "Iron portcullises in gaps in the maze walls, each with a lever on the wall beside it. count is how many in the maze itself; onRouteShare is the share of them hung on the way from the stairs up through the chamber to the stairs down; apart is the least distance between two gates, in steps; clearOfStairs keeps them that far from the stairs and the fallen hero; chamberChance is the chance one more closes a way into the minotaur's chamber.",
+    "count": [5, 7],
+    "onRouteShare": 0.4,
+    "apart": 12,
+    "clearOfStairs": 4,
+    "chamberChance": 0.6
+  }
+}

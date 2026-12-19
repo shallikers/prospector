@@ -112,6 +112,8 @@ function move(game: Game, wanted: Direction): number {
     return 1;
   }
   const square = level.square(to);
+  if (square === 'lever') return pullLever(game, to);
+  if (square === 'portcullis' && !level.walkable(to)) return blocked(game, 'gateDown', to) + lost;
   const levitating = p.conditions.levitating > 0;
   if (square === 'chasm' && !levitating) {
     stepTo(game, to);
@@ -121,6 +123,24 @@ function move(game: Game, wanted: Direction): number {
   if (!level.walkable(to) && !(square === 'chasm' && levitating)) return blocked(game, 'wall', to) + lost;
   stepTo(game, to);
   enter(game, to);
+  return 1;
+}
+
+/**
+ * Pull a lever: its portcullis goes up if it was down, and down if it was
+ * up. A gate will not come down on anyone standing under it.
+ */
+function pullLever(game: Game, at: Point): number {
+  const level = game.level;
+  const gates = (level.levers.get(key(at)) ?? []).map((k) => {
+    const [x, y] = k.split(',').map(Number) as [number, number];
+    return { x, y };
+  });
+  if (gates.length === 0) return blocked(game, 'wall', at);
+  const open = !(level.gates.get(key(gates[0]!))?.open ?? false);
+  if (!open && gates.some((g) => level.monsterAt(g) || game.isProspectorAt(g))) return blocked(game, 'gateBlocked', at);
+  for (const g of gates) level.gates.set(key(g), { open });
+  game.emit({ kind: 'leverPulled', at, gates, open });
   return 1;
 }
 

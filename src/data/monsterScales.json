@@ -124,7 +124,7 @@
     "specialBonus": 5
   },
   "placement": {
-    "about": "How monsters are placed and woken in stage 0. asleepChance: the share of monsters that start asleep. fightNoise: each turn with fighting, the chance each sleeper in the same room wakes, or within passageRange squares in a passage. lateArrivalChance: each turn, the chance a new monster suited to the depth appears out of sight, awake. notInStage0: monsters that wait for stage 1.",
+    "about": "How monsters are placed and woken in stage 0. asleepChance: the share of monsters that start asleep. fightNoise: each turn with fighting, the chance each sleeper in the same room wakes, or within passageRange squares in a passage. lateArrivalChance: each turn, the chance a new monster suited to the depth appears out of sight, awake. notInStage0: monsters that wait for stage 1. neutralGroups: the least and most neutral groups on a level, besides the monster groups in levelGen.json. deeperGroupChance: the chance a group comes from up to 3 levels deeper. safeDistance: no group starts within this many steps of the stairs up. groupSpread: a group's members stand within this many steps of each other. minotaurAway: the minotaur starts at least this many steps from the Maze's stairs up.",
     "asleepChance": 0.6,
     "fightNoise": 0.15,
     "fightNoisePassageRange": 5,
@@ -133,7 +133,15 @@
       "giant-eel",
       "river-crab",
       "stray-dwarf"
-    ]
+    ],
+    "neutralGroups": [
+      1,
+      3
+    ],
+    "deeperGroupChance": 0.05,
+    "safeDistance": 7,
+    "groupSpread": 3,
+    "minotaurAway": 21
   },
   "specials": {
     "poison": "Its bite or sting poisons. Constitution resists",

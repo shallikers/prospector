@@ -180,24 +180,31 @@ function assign<K extends string>(random: SeededRandom, ids: readonly K[], looks
 
 /** Hands out unique ids for items. */
 export class ItemFactory {
-  #next = 1;
+  /** Shared with every factory made by withRandom, so ids stay unique. */
+  readonly #counter: { next: number };
   readonly #random: SeededRandom;
 
-  constructor(random: SeededRandom) {
+  constructor(random: SeededRandom, counter: { next: number } = { next: 1 }) {
     this.#random = random;
+    this.#counter = counter;
+  }
+
+  /** The same factory, numbering on from the same ids, drawing on another random stream. */
+  withRandom(random: SeededRandom): ItemFactory {
+    return new ItemFactory(random, this.#counter);
   }
 
   uid(): number {
-    return this.#next++;
+    return this.#counter.next++;
   }
 
   /** Carry on numbering from a saved game. */
   resume(next: number): void {
-    this.#next = Math.max(this.#next, next);
+    this.#counter.next = Math.max(this.#counter.next, next);
   }
 
   get nextUid(): number {
-    return this.#next;
+    return this.#counter.next;
   }
 
   weapon(type: WeaponId, depth: number, fixed?: Partial<Pick<WeaponItem, 'quality' | 'enchantment' | 'known'>>): WeaponItem {
@@ -327,6 +334,11 @@ export class ItemFactory {
     if (which === 'zero') return 0;
     return between(this.#random, (which === 'plus' ? table.plusRange : table.minusRange) as [number, number]);
   }
+}
+
+/** Whether any type in a table is found at or above this depth. */
+export function foundBy(table: Readonly<Record<string, { readonly firstFound: number }>>, depth: number): boolean {
+  return Object.values(table).some((def) => def.firstFound <= depth);
 }
 
 /** Pick a type by how common it is, among those first found at or above this depth. */
