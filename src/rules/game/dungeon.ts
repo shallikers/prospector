@@ -1,4 +1,5 @@
 import TUNING from '../../data/levelGen.json';
+import SCALES from '../../data/monsterScales.json';
 import { type Point, key } from '../grid';
 import { placeLoneObelisk } from '../levels/artifactRoom';
 import { generator as hack } from '../levels/biomes/hack';
@@ -40,8 +41,8 @@ export function buildShape(depth: number, seed: number): LevelBuilder {
   const b = g.build(depth, chooser, seed, { dungeonSeed: seed });
   // The Maze and the Temple have no room for a shrine: a lone obelisk stands at the end of a dead end.
   if (g !== hack && !b.features.some((f) => f.id === 'obelisk')) {
-    if (!placeLoneObelisk(b, undefined, [b.start, ...(b.exit ? [b.exit] : [])], 4)) {
-      const spot = b.freeSquare([b.start], 4, ['floor', 'corridor']);
+    if (!placeLoneObelisk(b, undefined, [b.start, ...(b.exit ? [b.exit] : [])], TUNING.keepFromStairsUp.obelisk)) {
+      const spot = b.freeSquare([b.start], TUNING.keepFromStairsUp.obelisk, ['floor', 'corridor']);
       if (spot) b.feature('obelisk', spot.x, spot.y, true);
     }
   }
@@ -54,6 +55,8 @@ export function makeDungeonLevel(depth: number, random: SeededRandom, game: Game
   const level = toLevel(depth, builder, random, game);
   if (depth === TEMPLE_DEPTH) level.noDigging = true;
   if (depth === MAZE_DEPTH) {
+    // Nobody digs down into the sealed Temple: it is entered only by its stairs.
+    level.noDiggingDown = true;
     // The Maze's outer walls cannot be dug.
     for (const at of level.every((_, p) => p.x <= 1 || p.y <= 1 || p.x >= level.width - 2 || p.y >= level.height - 2)) level.undiggable.add(key(at));
   }
@@ -124,18 +127,20 @@ export function toLevel(depth: number, b: LevelBuilder, random: SeededRandom, ga
   for (const at of level.every((sq) => sq === 'portcullis')) level.gates.set(key(at), { open: level.scenery.get(key(at))?.id !== 'portcullis-closed' });
   linkLevers(level);
   for (const placed of b.items) level.addItem(placed, mapItem(game, placed.id, depth, random));
-  for (const placed of b.monsters) game.spawn(placed.id, placed, game.newGroup(), false, level);
+  for (const placed of b.monsters) game.spawn(placed.id, placed, game.newGroup(), false, level, random);
   return level;
 }
 
 /** Each lever works the gate nearest to it: that portcullis square and any joined to it in a line. */
 function linkLevers(level: Level): void {
   const gates = level.every((sq) => sq === 'portcullis');
+  const worked = new Set<string>();
   for (const lever of level.every((sq) => sq === 'lever')) {
+    // The nearest gate no other lever works yet, so two gates close together each keep their own lever.
     const near = gates
       .map((g) => ({ g, d: Math.max(Math.abs(g.x - lever.x), Math.abs(g.y - lever.y)) }))
       .filter((n) => n.d <= 2)
-      .sort((a, c) => a.d - c.d)[0];
+      .sort((a, c) => Number(worked.has(key(a.g))) - Number(worked.has(key(c.g))) || a.d - c.d)[0];
     if (!near) continue;
     const group = [near.g];
     const seen = new Set([key(near.g)]);
@@ -149,6 +154,7 @@ function linkLevers(level: Level): void {
         }
       }
     }
+    for (const g of group) worked.add(key(g));
     level.levers.set(key(lever), group.map(key));
   }
 }
@@ -195,12 +201,13 @@ export function pickTrap(random: SeededRandom, depth: number): TrapId {
 
 /** An item a generator placed, by its id. */
 function mapItem(game: Game, id: string, depth: number, random: SeededRandom): Item {
-  const f = game.factory;
+  const f = game.factory.withRandom(random);
   if (id === 'amulet-of-yoblled') return f.amulet();
   if (id === 'hero-spear') return { ...f.weapon('spear', depth, { quality: 'fine', enchantment: 0 }), baneOf: 'minotaur' };
   if (id === 'loose-item') {
-    const pick = random.int(0, 2);
-    return pick === 0 ? f.randomPotion(depth) : pick === 1 ? f.randomScroll(depth) : f.randomStone(depth);
+    const kinds = TUNING.deadEnds.hiddenItems;
+    const kind = kinds[random.int(0, kinds.length - 1)];
+    return kind === 'potion' ? f.randomPotion(depth) : kind === 'scroll' ? f.randomScroll(depth) : f.randomStone(depth);
   }
   throw new Error(`Level ${depth}: no item called ${id}`);
 }
@@ -216,8 +223,11 @@ function leadStairsFromAbove(game: Game, level: Level, random: SeededRandom): vo
   const downs = above.every((sq) => sq === 'stairsDown');
   const steps = stepsFrom(level, level.arrival);
   const used = new Set<string>([key(level.arrival)]);
+  const away = TUNING.stairsLanding.value;
+  // On room floor, or in the Maze's passages, which are nearly all of it.
+  const ground = (sq: Square): boolean => sq === 'floor' || (level.depth === MAZE_DEPTH && sq === 'corridor');
   for (const down of downs.slice(1)) {
-    const options = level.every((sq, p) => sq === 'floor' && !used.has(key(p)) && (steps.get(key(p)) ?? 0) >= 10);
+    const options = level.every((sq, p) => ground(sq) && !used.has(key(p)) && !level.traps.has(key(p)) && (steps.get(key(p)) ?? 0) >= away);
     if (options.length === 0) continue;
     const spot = options[random.int(0, options.length - 1)]!;
     used.add(key(spot));
@@ -225,7 +235,9 @@ function leadStairsFromAbove(game: Game, level: Level, random: SeededRandom): vo
   }
 }
 
-/** Steps from a square to every square that can be walked to, by the eight ways. */
+const DOORWAYS: ReadonlySet<Square> = new Set<Square>(['door', 'secretDoor']);
+
+/** Steps from a square to every square that can be walked to, by the eight ways, keeping the doorway rule. */
 export function stepsFrom(level: Level, from: Point): Map<string, number> {
   const steps = new Map<string, number>([[key(from), 0]]);
   const queue: Point[] = [from];
@@ -238,6 +250,8 @@ export function stepsFrom(level: Level, from: Point): Map<string, number> {
         const k = key(next);
         if ((dx === 0 && dy === 0) || steps.has(k)) continue;
         const square = level.square(next);
+        // Nobody steps diagonally into or out of a doorway.
+        if (dx !== 0 && dy !== 0 && (DOORWAYS.has(square) || DOORWAYS.has(level.square(here)))) continue;
         // Closed doors and gates still lead on: the way is there, even if it must be opened.
         if (!level.walkable(next) && square !== 'portcullis' && square !== 'secretDoor' && square !== 'ironDoor') continue;
         steps.set(k, n + 1);
@@ -260,22 +274,23 @@ function populate(game: Game, level: Level, random: SeededRandom): void {
   const depth = level.depth;
   const as = depth === MAZE_DEPTH ? TUNING.maze.as : depth;
   const steps = stepsFrom(level, level.arrival);
-  const safe = TUNING.safeDistance.value;
+  const placing = SCALES.placement;
+  const safe = placing.safeDistance;
 
   // The minotaur roams the whole Maze, awake.
   if (depth === MAZE_DEPTH) {
-    const far = freeSquares(level, steps, safe * 3);
+    const far = freeSquares(level, steps, placing.minotaurAway);
     const spot = far[random.int(0, far.length - 1)];
-    if (spot) game.spawn('minotaur', spot, game.newGroup(), true, level);
+    if (spot) game.spawn('minotaur', spot, game.newGroup(), true, level, random);
   }
 
   const groups = Math.round(lerpTable(TUNING.monsterGroups, as));
   for (let i = 0; i < groups; i++) {
-    let kind = pickMonsterKind(random, depth, TUNING.deeperGroupChance);
-    for (let tries = 0; kind === 'minotaur' && tries < 20; tries++) kind = pickMonsterKind(random, depth, TUNING.deeperGroupChance);
+    let kind = pickMonsterKind(random, depth, placing.deeperGroupChance);
+    for (let tries = 0; kind === 'minotaur' && tries < 20; tries++) kind = pickMonsterKind(random, depth, placing.deeperGroupChance);
     if (kind !== 'minotaur') placeGroup(game, level, random, kind, steps, safe);
   }
-  const neutral = random.int(TUNING.neutralGroups[0]!, TUNING.neutralGroups[1]!);
+  const neutral = random.int(placing.neutralGroups[0]!, placing.neutralGroups[1]!);
   for (let i = 0; i < neutral; i++) {
     const kind = pickNeutralKind(random, depth);
     if (kind) placeGroup(game, level, random, kind, steps, safe);
@@ -289,7 +304,7 @@ function populate(game: Game, level: Level, random: SeededRandom): void {
   };
   const odds = (name: 'wand' | 'ring' | 'armourOrShield' | 'ammunition'): boolean =>
     chance(random, lerpTable({ 1: row['1'][name], 9: row['9'][name], 18: row['18'][name] }, as));
-  const f = game.factory;
+  const f = game.factory.withRandom(random);
   const items: Item[] = [];
   // A kind of item none of whose types is found this shallow is left out.
   for (let i = between('potions'); i > 0 && foundBy(ITEMS.potions, depth); i--) items.push(f.randomPotion(depth));
@@ -298,11 +313,13 @@ function populate(game: Game, level: Level, random: SeededRandom): void {
   if (odds('ring') && foundBy(ITEMS.rings, depth)) items.push(f.randomRing(depth));
   for (let i = between('weapons'); i > 0 && foundBy(WEAPONS.weapons, depth); i--) items.push(f.randomWeapon(depth));
   if (odds('armourOrShield') && foundBy(ARMOUR.armour, depth) && foundBy(ARMOUR.shields, depth)) items.push(f.randomArmourOrShield(depth));
-  if (odds('ammunition')) items.push(f.ammo(random.next() < 0.5 ? 'arrow' : 'shot'));
+  if (odds('ammunition')) items.push(f.ammo(chance(random, TUNING.ammunition.arrowShare) ? 'arrow' : 'shot'));
   for (let i = between('stones'); i > 0; i--) items.push(f.randomStone(depth));
-  if (between('rocks') > 0) items.push(f.rock(between('rocks')));
+  const rocks = between('rocks');
+  if (rocks > 0) items.push(f.rock(rocks));
   if (depth >= ITEMS.touchstoneFrom && chance(random, ITEMS.touchstoneChance)) items.push(f.touchstone());
-  const spots = freeSquares(level, steps, 1).filter((p) => level.square(p) === 'floor');
+  // Items lie on room floor; the Maze is all passage but for the minotaur's chamber, so there they lie anywhere.
+  const spots = freeSquares(level, steps, 1).filter((p) => depth === MAZE_DEPTH || level.square(p) === 'floor');
   for (const item of items) {
     const spot = spots[random.int(0, spots.length - 1)];
     if (spot) level.addItem(spot, item);
@@ -319,12 +336,13 @@ function placeGroup(game: Game, level: Level, random: SeededRandom, kind: string
   const anchor = anchors[random.int(0, anchors.length - 1)];
   if (!anchor) return;
   const group = game.newGroup();
-  // The group stands together: the anchor, then the nearest free squares round it.
+  // The group stands together: the anchor, then the nearest free squares round it, by walking, not through walls.
+  const walk = stepsFrom(level, anchor);
   const near = freeSquares(level, steps, safe)
-    .map((p) => ({ p, d: Math.max(Math.abs(p.x - anchor.x), Math.abs(p.y - anchor.y)) }))
-    .filter((n) => n.d <= 3)
+    .map((p) => ({ p, d: walk.get(key(p)) ?? Infinity }))
+    .filter((n) => n.d <= SCALES.placement.groupSpread)
     .sort((a, c) => a.d - c.d);
-  for (const { p } of near.slice(0, size)) game.spawn(kind, p, group, false, level);
+  for (const { p } of near.slice(0, size)) game.spawn(kind, p, group, false, level, random);
 }
 
 /** A neutral or friendly monster whose band holds the depth, or the nearest band. */

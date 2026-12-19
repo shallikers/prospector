@@ -68,17 +68,8 @@
     "9": 6,
     "18": 9
   },
-  "neutralGroups": [
-    1,
-    3
-  ],
-  "deeperGroupChance": 0.05,
-  "safeDistance": {
-    "about": "No monster group starts within this many steps of the stairs up.",
-    "value": 7
-  },
   "room": {
-    "about": "Room sizes inside the walls. Rooms are placed with at least gap squares of rock between their walls. A cross is two crossing bars; a round room is a circle cut from its square. Each room is tried in up to candidates places that fit, and goes in the one farthest from the rooms so far.",
+    "about": "Room sizes inside the walls. Rooms are placed with at least gap squares of rock between their walls. A cross is two crossing bars; a round room is a circle cut from its square. Each room is tried in up to candidates places that fit, and goes in the one farthest from the rooms so far. roundShare: the share of irregular rooms that are round rather than cross-shaped.",
     "width": [
       3,
       12
@@ -93,16 +84,18 @@
     ],
     "gap": 1,
     "tries": 2000,
-    "candidates": 10
+    "candidates": 10,
+    "roundShare": 0.5
   },
   "passages": {
-    "about": "wander bends dug passages a little. A loop is added between two rooms whose walk is at least loopRatio times their distance on the map, nearest first, up to loopReach squares apart.",
+    "about": "wander bends dug passages a little. A loop is added between two rooms whose walk is at least loopRatio times their distance on the map, nearest first, up to loopReach squares apart. cornerCost: the extra cost of digging a square that would touch another passage only at a corner.",
     "wander": 0.35,
     "loopRatio": 2.5,
-    "loopReach": 24
+    "loopReach": 24,
+    "cornerCost": 50
   },
   "deadEnds": {
-    "about": "Dead ends left after pruning: each is a spur of spurLength squares dug off a passage, and usually hides something: an item, a trap or the obelisk.",
+    "about": "Dead ends left after pruning: each is a spur of spurLength squares dug off a passage, and usually hides something: an item, a trap or the obelisk. itemShare: the share of hidden things that are an item rather than a trap; a trap there counts towards the level's traps. hiddenItems: the kinds of item hidden there, equally likely.",
     "count": [
       1,
       2
@@ -111,7 +104,13 @@
       4,
       8
     ],
-    "hideChance": 0.8
+    "hideChance": 0.8,
+    "itemShare": 0.5,
+    "hiddenItems": [
+      "potion",
+      "scroll",
+      "stone"
+    ]
   },
   "chasm": {
     "about": "A chasm is a patch of this many squares in a room, never cutting the stairs apart.",
@@ -131,5 +130,19 @@
   "maze": {
     "about": "The Maze has the level 18 amounts of loose items and monster groups, and the minotaur roams it.",
     "as": 18
+  },
+  "keepFromStairsUp": {
+    "about": "Squares (in steps of eight ways) kept between the stairs up and a new trap, well or lone obelisk.",
+    "trap": 3,
+    "well": 3,
+    "obelisk": 4
+  },
+  "stairsLanding": {
+    "about": "An extra stairs down lands at least this many steps from the stairs up on the level below.",
+    "value": 10
+  },
+  "ammunition": {
+    "about": "The share of ammunition bundles that are arrows; the rest are sling stones.",
+    "arrowShare": 0.5
   }
 }

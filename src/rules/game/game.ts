@@ -520,7 +520,8 @@ export class Game {
   }
 
   randomFreeSquare(level: Level = this.level): Point | null {
-    const spots = level.every((sq, at) => sq === 'floor' && !level.monsterAt(at) && !(level === this.level && this.isProspectorAt(at)));
+    // Floor or passage: the Maze is nearly all passage.
+    const spots = level.every((sq, at) => (sq === 'floor' || sq === 'corridor') && !level.monsterAt(at) && !(level === this.level && this.isProspectorAt(at)));
     return spots.length > 0 ? spots[this.random.int(0, spots.length - 1)]! : null;
   }
 
@@ -661,13 +662,18 @@ export class Game {
     return ++this.#group;
   }
 
-  /** Put a new monster on the current level. Monsters that carry gems may get some. */
-  spawn(kind: string, at: Point, group: number, awake = false, level: Level = this.level): Monster {
-    const m = makeMonster(this.random, ++this.#serial, kind, level.depth, at, group);
+  /**
+   * Put a new monster on a level, the current one unless named. Monsters that
+   * carry gems may get some. A level being made passes its own random stream,
+   * so what it holds does not depend on what happened before.
+   */
+  spawn(kind: string, at: Point, group: number, awake = false, level: Level = this.level, random: SeededRandom = this.random): Monster {
+    const m = makeMonster(random, ++this.#serial, kind, level.depth, at, group);
     if (awake && !has(m, 'guardian')) m.conditions.asleep = 0;
-    if (has(m, 'carries gems') && chance(this.random, RULES.carriesGems.chance)) {
-      const count = roll(this.random, RULES.carriesGems.count);
-      for (let i = 0; i < count; i++) m.carried.push(this.factory.randomStone(level.depth));
+    if (has(m, 'carries gems') && chance(random, RULES.carriesGems.chance)) {
+      const count = roll(random, RULES.carriesGems.count);
+      const factory = this.factory.withRandom(random);
+      for (let i = 0; i < count; i++) m.carried.push(factory.randomStone(level.depth));
     }
     level.monsters.push(m);
     return m;

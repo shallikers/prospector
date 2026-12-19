@@ -115,6 +115,8 @@ export class Level {
   readonly undiggable = new Set<string>();
   /** The whole level cannot be dug, as in the Temple. */
   noDigging = false;
+  /** The floor cannot be dug down through, as in the Maze above the sealed Temple. */
+  noDiggingDown = false;
   /** Stones found by a potion of detect gems: shown, but not which is which. */
   readonly detectedStones = new Set<string>();
   /** Every portcullis square, raised or let down. */

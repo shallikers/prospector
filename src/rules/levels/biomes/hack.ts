@@ -54,7 +54,32 @@ function byDepth(table: Readonly<Record<string, number | string>>, depth: number
   return lerpTable(table, depth);
 }
 
+/**
+ * Build a level. In about one level in a thousand two passages still touch
+ * only at a corner that cannot be opened safely; that level is built again
+ * from the next seed, so the same seed always gives the same level.
+ */
 export function buildHackLevel(depth: number, seed: number): LevelBuilder {
+  let b = buildOnce(depth, seed);
+  for (let retry = 1; retry <= 5 && cornerTouches(b) > 0; retry++) b = buildOnce(depth, (seed + retry * 0x9e3779b1) >>> 0);
+  return b;
+}
+
+/** Places where two passages touch only at a corner, with rock on both sides between them. */
+export function cornerTouches(b: LevelBuilder): number {
+  let count = 0;
+  for (let y = 0; y < b.height - 1; y++) {
+    for (let x = 1; x < b.width - 1; x++) {
+      if (b.ground(x, y) !== 'corridor') continue;
+      for (const dx of [1, -1]) {
+        if (b.ground(x + dx, y + 1) === 'corridor' && b.ground(x + dx, y) === 'rock' && b.ground(x, y + 1) === 'rock') count++;
+      }
+    }
+  }
+  return count;
+}
+
+function buildOnce(depth: number, seed: number): LevelBuilder {
   const side = Math.round(byDepth(TUNING.side, depth));
   const b = new LevelBuilder(side, side, seed);
   const r = b.random;
@@ -108,36 +133,42 @@ export function buildHackLevel(depth: number, seed: number): LevelBuilder {
 
   joinStranded(b, rooms, doors);
   pruneDeadEnds(b);
-  makeSecretDoors(b, doors, byDepth(TUNING.secretDoorShare, depth));
   placeStairs(b, rooms, depth);
 
   // The obelisk: in a small walled shrine, or alone at the end of a dead end where no shrine fits.
   const shrine = cutArtifactRoom(b, { large: r.chance(TUNING.shrine.largeChance) });
   const spurs = digSpurs(b);
   let obelisk = shrine !== null;
-  if (!obelisk) obelisk = placeLoneObelisk(b, undefined, [b.start, ...(b.exit ? [b.exit] : [])], 4) !== null;
+  const keep = TUNING.keepFromStairsUp;
+  if (!obelisk) obelisk = placeLoneObelisk(b, undefined, [b.start, ...(b.exit ? [b.exit] : [])], keep.obelisk) !== null;
   if (!obelisk) {
-    const spot = b.freeSquare([b.start], 4);
+    const spot = b.freeSquare([b.start], keep.obelisk);
     if (spot) b.feature('obelisk', spot.x, spot.y, true);
   }
-  // Each spur end usually hides something: an item or a trap.
+  // Each spur end usually hides something: an item or a trap. A trap there is one of the level's traps.
   const taken = new Set(b.features.map((f) => f.y * b.width + f.x));
+  let traps = Math.round(byDepth(TUNING.traps, depth));
   for (const end of spurs) {
     if (taken.has(end.y * b.width + end.x) || !r.chance(TUNING.deadEnds.hideChance)) continue;
-    if (r.chance(0.5)) b.items.push({ id: 'loose-item', x: end.x, y: end.y });
-    else b.feature('trap', end.x, end.y, false);
+    if (traps === 0 || r.chance(TUNING.deadEnds.itemShare)) b.items.push({ id: 'loose-item', x: end.x, y: end.y });
+    else {
+      b.feature('trap', end.x, end.y, false);
+      traps--;
+    }
   }
 
   if (r.chance(byDepth(TUNING.chasmChance, depth))) placeChasm(b, rooms);
   if (r.chance(byDepth(TUNING.wellChance, depth))) {
-    const spot = b.freeSquare([b.start], 3);
+    const spot = b.freeSquare([b.start], keep.well);
     if (spot) b.feature('health-well', spot.x, spot.y, true);
   }
-  const traps = Math.round(byDepth(TUNING.traps, depth));
   for (let i = 0; i < traps; i++) {
-    const spot = b.freeSquare([b.start, ...(b.exit ? [b.exit] : [])], 3, ['floor', 'corridor']);
+    const spot = b.freeSquare([b.start, ...(b.exit ? [b.exit] : [])], keep.trap, ['floor', 'corridor']);
     if (spot) b.feature('trap', spot.x, spot.y, false);
   }
+  repairCorners(b);
+  // Secret doors come last, once nothing else will be placed: a blocking piece never goes beside a door.
+  makeSecretDoors(b, doors, byDepth(TUNING.secretDoorShare, depth));
   b.notes.push(`Level ${depth}: ${rooms.length} rooms on a map ${side} squares a side.`);
   return b;
 }
@@ -192,7 +223,7 @@ function roomShape(b: LevelBuilder, irregular: number): { cells: Point[]; width:
     // An odd size, so the room has a middle square.
     const size = between(r, t.irregularSize) | 1;
     const middle = (size - 1) / 2;
-    const round = r.chance(0.5);
+    const round = r.chance(t.roundShare);
     const arm = Math.max(1, Math.round(size / 6));
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
@@ -316,6 +347,11 @@ function digPassage(b: LevelBuilder, from: Point, to: Point): boolean {
         // Keep off room walls, and away from passages it is not joining.
         if (SIDES.some((n) => b.ground(x + n.x, y + n.y) === 'wall') && k !== goal) step += 1.5;
         if (AROUND.some((n) => b.ground(x + n.x, y + n.y) === 'corridor' && (x + n.x) + (y + n.y) * w !== here)) step += 2;
+        // Touching another passage only at a corner is worst of all: there is no rock between them.
+        const corner = AROUND.slice(4).some(
+          (n) => b.ground(x + n.x, y + n.y) === 'corridor' && b.ground(x + n.x, y) === 'rock' && b.ground(x, y + n.y) === 'rock' ,
+        );
+        if (corner) step += TUNING.passages.cornerCost;
       }
       const next = (cost[here] ?? Infinity) + step;
       if (next < (cost[k] ?? Infinity)) {
@@ -373,6 +409,36 @@ function pruneDeadEnds(b: LevelBuilder): void {
           b.set(x, y, 'wall', 'built');
           changed = true;
         }
+      }
+    }
+  }
+}
+
+/**
+ * Where two passages touch only at a corner, open one of the two squares
+ * between them, so passages always have rock or wall on both sides and
+ * there is no diagonal squeeze from one to the other. The square chosen
+ * must not make a passage two wide or touch a room.
+ */
+function repairCorners(b: LevelBuilder): void {
+  const passage = (x: number, y: number): boolean => b.ground(x, y) === 'corridor';
+  const safe = (x: number, y: number): boolean => {
+    if (b.ground(x, y) !== 'rock' || !b.interior(x, y)) return false;
+    if (SIDES.some((s) => b.ground(x + s.x, y + s.y) === 'floor')) return false;
+    // No 2 by 2 block of passage once it is opened.
+    for (const [dx, dy] of [[0, 0], [-1, 0], [0, -1], [-1, -1]] as const) {
+      const block = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([ax, ay]) => [x + dx + ax!, y + dy + ay!] as const);
+      if (block.every(([bx, by]) => (bx === x && by === y) || passage(bx, by))) return false;
+    }
+    return true;
+  };
+  for (let y = 1; y < b.height - 2; y++) {
+    for (let x = 1; x < b.width - 1; x++) {
+      for (const dx of [1, -1]) {
+        if (!passage(x, y) || !passage(x + dx, y + 1)) continue;
+        if (b.ground(x + dx, y) !== 'rock' || b.ground(x, y + 1) !== 'rock') continue;
+        if (safe(x + dx, y)) b.set(x + dx, y, 'corridor', 'dug', false);
+        else if (safe(x, y + 1)) b.set(x, y + 1, 'corridor', 'dug', false);
       }
     }
   }

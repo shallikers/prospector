@@ -19,6 +19,18 @@ const AROUND: readonly Point[] = [
   { x: 0, y: -1 },
 ];
 
+/** Places where two passages touch only at a corner, with rock between them on both sides. */
+function cornerTouches(level: Level): number {
+  let n = 0;
+  for (const p of level.every((sq) => sq === 'corridor')) {
+    for (const dx of [1, -1]) {
+      const q = { x: p.x + dx, y: p.y + 1 };
+      if (level.square(q) === 'corridor' && level.square({ x: q.x, y: p.y }) === 'rock' && level.square({ x: p.x, y: q.y }) === 'rock') n++;
+    }
+  }
+  return n;
+}
+
 function count(level: Level, square: string): number {
   return level.every((sq) => sq === square).length;
 }
@@ -66,6 +78,40 @@ describe('levels 1 to 18', () => {
     for (const p of level.every((sq) => sq === 'corridor')) {
       for (const s of AROUND) expect(roomFloor({ x: p.x + s.x, y: p.y + s.y }), `a passage beside a room at ${p.x},${p.y}`).toBe(false);
     }
+    expect(cornerTouches(level)).toBe(0);
+  });
+
+  it('keeps every square reachable, by the doorway rule, and no passages touching at a corner, across many seeds', { timeout: 60000 }, () => {
+    for (let seed = 200; seed < 208; seed++) {
+      for (let depth = 1; depth <= 18; depth++) {
+        const level = at(depth, seed).level;
+        const steps = stepsFrom(level, level.arrival);
+        const open = level.every((sq) => ['floor', 'corridor', 'door', 'stairsDown'].includes(sq));
+        expect(open.filter((p) => !steps.has(key(p))), `seed ${seed}, level ${depth}`).toEqual([]);
+        expect(cornerTouches(level), `seed ${seed}, level ${depth}`).toBe(0);
+      }
+    }
+  });
+
+  it('never has more traps than the table gives, counting those hidden in dead ends', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      expect(at(1, seed).level.traps.size).toBeLessThanOrEqual(1);
+      expect(at(18, seed).level.traps.size).toBeLessThanOrEqual(5);
+    }
+  });
+
+  it('holds the same things whatever happened before the prospector arrived', () => {
+    const contents = (game: Game): string => {
+      game.changeLevel(3, 'fell');
+      const items = [...game.level.items.entries()].map(([k, list]) => `${k}:${list.map((i) => `${i.kind}/${'type' in i ? String(i.type) : ''}`).join('+')}`);
+      const monsters = game.level.monsters.map((m) => `${m.kind}@${key(m.pos)}:${m.conditions.asleep > 0}`);
+      return [...items.sort(), ...monsters.sort()].join(' ');
+    };
+    const plain = at(1, 5);
+    const busy = at(1, 5);
+    for (let i = 0; i < 7; i++) busy.random.next();
+    busy.act({ kind: 'wait' });
+    expect(contents(busy)).toBe(contents(plain));
   });
 
   it('puts no monster within 7 steps of the stairs up', () => {
@@ -124,6 +170,9 @@ describe('the Maze', () => {
     const spear = [...level.items.values()].flat().find((i) => i.kind === 'weapon' && i.baneOf === 'minotaur');
     expect(spear).toBeDefined();
     expect(count(level, 'obelisk')).toBe(1);
+    // Loose items are spread through the passages, not heaped in the minotaur's chamber.
+    const itemSquares = [...level.items.keys()].map((k) => k.split(',').map(Number) as [number, number]);
+    expect(itemSquares.filter(([x, y]) => level.square({ x, y }) === 'corridor').length).toBeGreaterThan(itemSquares.length / 2);
     const steps = stepsFrom(level, level.arrival);
     for (const down of level.every((sq) => sq === 'stairsDown')) expect(steps.has(key(down))).toBe(true);
     expect(level.diggable({ x: 1, y: 5 })).toBe(false);
@@ -131,8 +180,33 @@ describe('the Maze', () => {
     expect(level.gates.size).toBeGreaterThan(0);
     for (const [at, gate] of level.gates) {
       expect(gate.open).toBe(true);
-      expect([...level.levers.values()].some((g) => g.includes(at))).toBe(true);
+      // Each gate has its own lever: no gate is worked by two.
+      expect([...level.levers.values()].filter((g) => g.includes(at))).toHaveLength(1);
     }
+  });
+
+  it('cannot be dug down through, so the Temple is entered only by its stairs', () => {
+    const g = at(MAZE_DEPTH, 1);
+    const wand = g.factory.wand('digging');
+    g.prospector.bag.push(wand);
+    for (let i = 0; i < 4; i++) g.act({ kind: 'zap', item: wand.uid, aim: 'down' });
+    expect(g.depth).toBe(MAZE_DEPTH);
+    // The same digging on level 18 goes down.
+    const above = at(MAZE_DEPTH - 1, 1);
+    const other = above.factory.wand('digging');
+    above.prospector.bag.push(other);
+    above.prospector.maxHealth = above.prospector.health = 1000;
+    for (let i = 0; i < 4; i++) above.act({ kind: 'zap', item: other.uid, aim: 'down' });
+    expect(above.depth).toBe(MAZE_DEPTH);
+  });
+
+  it('lands a fall from above in its passages, not only in the minotaur’s chamber', () => {
+    const squares = [1, 2, 3, 4, 5, 6].map((seed) => {
+      const g = at(MAZE_DEPTH - 1, seed);
+      g.changeLevel(MAZE_DEPTH, 'fell');
+      return g.level.square(g.prospector.pos);
+    });
+    expect(squares).toContain('corridor');
   });
 });
 
