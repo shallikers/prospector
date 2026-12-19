@@ -220,8 +220,8 @@ function scroll(game: Game, type: Item['type'], target?: number): boolean {
       for (const uid of [p.wielded, p.armour, p.shield, ...p.rings]) {
         const i = bagItem(p, uid);
         if (!i) continue;
-        if ((i.kind === 'weapon' || i.kind === 'armour' || i.kind === 'shield') && i.enchantment < 0) i.enchantment = 0;
-        if (i.kind === 'ring') i.cursed = false;
+        // The curse lifts; a negative enchantment stays.
+        if (i.kind === 'weapon' || i.kind === 'armour' || i.kind === 'shield' || i.kind === 'ring') i.cursed = false;
       }
       game.emit({ kind: 'effect', code: 'cursesLifted' });
       return true;

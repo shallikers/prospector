@@ -60,6 +60,8 @@ export interface WeaponItem extends ItemBase {
   balance: number;
   /** Quality and enchantment are known, by Smithing or by wielding it. */
   known: boolean;
+  /** Found with a negative enchantment: cannot be put down until a scroll of remove curse. */
+  cursed: boolean;
   /** The monster kind this weapon is deadly against: double damage. */
   baneOf?: string;
 }
@@ -68,12 +70,14 @@ export interface ArmourItem extends ItemBase {
   readonly type: ArmourId;
   enchantment: number;
   known: boolean;
+  cursed: boolean;
 }
 export interface ShieldItem extends ItemBase {
   readonly kind: 'shield';
   readonly type: ShieldId;
   enchantment: number;
   known: boolean;
+  cursed: boolean;
 }
 export interface PotionItem extends ItemBase {
   readonly kind: 'potion';
@@ -129,10 +133,13 @@ export type Item =
   | SimpleItem
   | AmmoItem;
 
-/** Whether a weapon, armour or shield is cursed: negative enchantment, or a cursed ring. */
+/**
+ * Whether an item is cursed, so it cannot be put down once worn or wielded.
+ * Gear found with a negative enchantment starts cursed. A scroll of remove
+ * curse lifts the curse but leaves the enchantment as it is.
+ */
 export function isCursed(item: Item): boolean {
-  if (item.kind === 'weapon' || item.kind === 'armour' || item.kind === 'shield') return item.enchantment < 0;
-  if (item.kind === 'ring') return item.cursed;
+  if (item.kind === 'weapon' || item.kind === 'armour' || item.kind === 'shield' || item.kind === 'ring') return item.cursed;
   return false;
 }
 
@@ -195,39 +202,29 @@ export class ItemFactory {
 
   weapon(type: WeaponId, depth: number, fixed?: Partial<Pick<WeaponItem, 'quality' | 'enchantment' | 'known'>>): WeaponItem {
     const def = weapon(type);
+    const enchantment = fixed?.enchantment ?? this.#enchantment(WEAPONS.foundEnchantment);
     return {
       uid: this.uid(),
       kind: 'weapon',
       type,
       count: 1,
       quality: fixed?.quality ?? this.#quality(depth),
-      enchantment: fixed?.enchantment ?? this.#enchantment(WEAPONS.foundEnchantment),
+      enchantment,
       sharpness: def.sharpness,
       balance: def.balance,
       known: fixed?.known ?? false,
+      cursed: enchantment < 0,
     };
   }
 
   armour(type: ArmourId, fixed?: Partial<Pick<ArmourItem, 'enchantment' | 'known'>>): ArmourItem {
-    return {
-      uid: this.uid(),
-      kind: 'armour',
-      type,
-      count: 1,
-      enchantment: fixed?.enchantment ?? this.#enchantment(ARMOUR.foundEnchantment),
-      known: fixed?.known ?? false,
-    };
+    const enchantment = fixed?.enchantment ?? this.#enchantment(ARMOUR.foundEnchantment);
+    return { uid: this.uid(), kind: 'armour', type, count: 1, enchantment, known: fixed?.known ?? false, cursed: enchantment < 0 };
   }
 
   shield(type: ShieldId, fixed?: Partial<Pick<ShieldItem, 'enchantment' | 'known'>>): ShieldItem {
-    return {
-      uid: this.uid(),
-      kind: 'shield',
-      type,
-      count: 1,
-      enchantment: fixed?.enchantment ?? this.#enchantment(ARMOUR.foundEnchantment),
-      known: fixed?.known ?? false,
-    };
+    const enchantment = fixed?.enchantment ?? this.#enchantment(ARMOUR.foundEnchantment);
+    return { uid: this.uid(), kind: 'shield', type, count: 1, enchantment, known: fixed?.known ?? false, cursed: enchantment < 0 };
   }
 
   potion(type: PotionId, count = 1): PotionItem {

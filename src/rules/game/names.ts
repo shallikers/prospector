@@ -37,11 +37,11 @@ function signed(n: number): string {
 export function realName(item: Item): string {
   switch (item.kind) {
     case 'weapon':
-      return `${item.quality} ${signed(item.enchantment)} ${weapon(item.type).name}`;
+      return `${item.quality} ${signed(item.enchantment)} ${weapon(item.type).name}${item.cursed ? ' (cursed)' : ''}`;
     case 'armour':
-      return `${signed(item.enchantment)} ${ARMOUR.armour[item.type].name}`;
+      return `${signed(item.enchantment)} ${ARMOUR.armour[item.type].name}${item.cursed ? ' (cursed)' : ''}`;
     case 'shield':
-      return `${signed(item.enchantment)} ${ARMOUR.shields[item.type].name}`;
+      return `${signed(item.enchantment)} ${ARMOUR.shields[item.type].name}${item.cursed ? ' (cursed)' : ''}`;
     case 'potion':
       return `potion of ${words(item.type)}`;
     case 'scroll':
