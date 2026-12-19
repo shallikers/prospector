@@ -245,6 +245,16 @@ describe('snoring', () => {
   });
 });
 
+describe('searching', () => {
+  it('does not count towards snoring, and resets the count of waits', () => {
+    const g = testGame(1, MAP, { noLateArrivals: true });
+    for (let i = 0; i < 300; i++) expect(g.act({ kind: 'search' }).some((e) => e.kind === 'snored')).toBe(false);
+    for (let i = 0; i < 4; i++) g.act({ kind: 'wait' });
+    g.act({ kind: 'search' });
+    expect(g.prospector.waits).toBe(0);
+  });
+});
+
 describe('placing monsters', () => {
   it('never puts a monster on the prospector', () => {
     const g = hall(13);
