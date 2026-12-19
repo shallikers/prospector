@@ -25,8 +25,9 @@ export function perform(game: Game, action: Action): number {
     case 'wait':
       return wait(game);
     case 'search':
+      // Searching is work, not rest: it does not count towards snoring.
       game.spot(skillTotal(game.prospector, 'intuition') + PROSPECTOR.skills.searchBonus, 'search');
-      return wait(game);
+      return 1;
     case 'pickUp':
       return pickUp(game, action.item);
     case 'drop':

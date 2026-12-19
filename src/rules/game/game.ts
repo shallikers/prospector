@@ -154,7 +154,7 @@ export class Game {
     const p = this.prospector;
     const cost = perform(this, action);
     if (cost > 0) {
-      if (action.kind !== 'wait' && action.kind !== 'search') p.waits = 0;
+      if (action.kind !== 'wait') p.waits = 0;
       p.actionPoints -= cost;
       // Run the world until the prospector can act. A turn the prospector
       // cannot use (asleep, stunned, paralysed) is spent, and counts down the

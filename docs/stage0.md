@@ -328,7 +328,7 @@ A stat’s total is its roll, plus gains from levels, plus potions and rings whi
 - Health returns by 1 every 10 turns at experience level 1, falling to every 3 turns from level 10, but only up to half the maximum. Above half, health comes back only from potions, health wells and level ups. There is no food, so this stops resting forever. A level up heals the health it adds. While the prospector waits, awake monsters keep moving and sleeping ones can still wake.
 - At 0 health the prospector dies and the run ends.
 
-**Snoring.** After 4 waits in a row, each further wait has a chance of a snore: 10%, less 1% for every 10 points of Sneaking’s total, at least 2%. A snore wakes every sleeping monster within 10 squares, and awake monsters within 20 squares head for the sound. The message log says “You snore loudly.” Doing anything other than waiting resets the count.
+**Snoring.** After 4 waits in a row, each further wait has a chance of a snore: 10%, less 1% for every 10 points of Sneaking’s total, at least 2%. A snore wakes every sleeping monster within 10 squares, and awake monsters within 20 squares head for the sound. The message log says “You snore loudly.” Doing anything other than waiting resets the count, searching included.
 
 ### 5.3 Skills
 
