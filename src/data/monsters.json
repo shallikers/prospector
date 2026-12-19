@@ -1,0 +1,1994 @@
+{
+  "about": "Every monster in stage 1, described in words. monsterScales.json turns the words, and the level a monster is met on, into numbers. band is the first and last level it is normally met on. model is its id in the model gallery. A proposal for Steve: bands follow the story doc's level plan.",
+  "monsters": {
+    "sewer-rat": {
+      "name": "sewer rat",
+      "letter": "r",
+      "band": [
+        1,
+        4
+      ],
+      "biome": "The Old Mine",
+      "behaviour": "pack",
+      "size": "tiny",
+      "toughness": "weak",
+      "attack": "poor",
+      "defence": "nimble",
+      "damage": "scratch",
+      "kind": "pierce",
+      "speed": "normal",
+      "pack": "small group",
+      "specials": [],
+      "model": "sewer-rat",
+      "note": "Comes in twos and threes"
+    },
+    "giant-rat": {
+      "name": "giant rat",
+      "letter": "r",
+      "band": [
+        4,
+        8
+      ],
+      "biome": "The Old Mine",
+      "behaviour": "pack",
+      "size": "small",
+      "toughness": "weak",
+      "attack": "fair",
+      "defence": "fair",
+      "damage": "light",
+      "kind": "pierce",
+      "speed": "normal",
+      "pack": "small group",
+      "specials": [],
+      "model": "giant-rat",
+      "variantOf": "sewer-rat"
+    },
+    "plague-rat": {
+      "name": "plague rat",
+      "letter": "r",
+      "band": [
+        9,
+        13
+      ],
+      "biome": "The Wild Deep",
+      "behaviour": "pack",
+      "size": "small",
+      "toughness": "sturdy",
+      "attack": "fair",
+      "defence": "fair",
+      "damage": "light",
+      "kind": "pierce",
+      "speed": "normal",
+      "pack": "small group",
+      "specials": [
+        "poison"
+      ],
+      "model": "plague-rat",
+      "variantOf": "sewer-rat"
+    },
+    "fire-rat": {
+      "name": "fire rat",
+      "letter": "r",
+      "band": [
+        17,
+        18
+      ],
+      "biome": "The Fire Deep",
+      "behaviour": "pack",
+      "size": "small",
+      "toughness": "sturdy",
+      "attack": "good",
+      "defence": "fair",
+      "damage": "moderate",
+      "kind": "pierce",
+      "speed": "fast",
+      "pack": "pack",
+      "specials": [
+        "fire touch"
+      ],
+      "model": "fire-rat",
+      "variantOf": "sewer-rat"
+    },
+    "newt": {
+      "name": "newt",
+      "letter": ":",
+      "band": [
+        1,
+        3
+      ],
+      "biome": "The Old Mine",
+      "behaviour": "loner",
+      "size": "tiny",
+      "toughness": "frail",
+      "attack": "feeble",
+      "defence": "slow",
+      "damage": "scratch",
+      "kind": "pierce",
+      "speed": "slow",
+      "pack": "alone",
+      "specials": [],
+      "model": "newt",
+      "note": "The traditional first kill"
+    },
+    "grid-bug": {
+      "name": "grid bug",
+      "letter": "x",
+      "band": [
+        1,
+        3
+      ],
+      "biome": "The Old Mine",
+      "behaviour": "angered",
+      "size": "tiny",
+      "toughness": "frail",
+      "attack": "feeble",
+      "defence": "clumsy",
+      "damage": "scratch",
+      "kind": "crush",
+      "speed": "normal",
+      "pack": "small group",
+      "specials": [
+        "straight lines only"
+      ],
+      "model": "grid-bug"
+    },
+    "jackal": {
+      "name": "jackal",
+      "letter": "d",
+      "band": [
+        1,
+        5
+      ],
+      "biome": "The Old Mine",
+      "behaviour": "pack",
+      "size": "small",
+      "toughness": "weak",
+      "attack": "poor",
+      "defence": "nimble",
+      "damage": "light",
+      "kind": "pierce",
+      "speed": "fast",
+      "pack": "pack",
+      "specials": [],
+      "model": "jackal",
+      "note": "Surrounds the prospector"
+    },
+    "coyote": {
+      "name": "coyote",
+      "letter": "d",
+      "band": [
+        4,
+        8
+      ],
+      "biome": "The Wild Deep",
+      "behaviour": "pack",
+      "size": "small",
+      "toughness": "weak",
+      "attack": "fair",
+      "defence": "nimble",
+      "damage": "light",
+      "kind": "pierce",
+      "speed": "fast",
+      "pack": "pack",
+      "specials": [],
+      "model": "coyote",
+      "variantOf": "jackal"
+    },
+    "wolf": {
+      "name": "wolf",
+      "letter": "d",
+      "band": [
+        8,
+        12
+      ],
+      "biome": "The Wild Deep",
+      "behaviour": "pack",
+      "size": "medium",
+      "toughness": "sturdy",
+      "attack": "good",
+      "defence": "nimble",
+      "damage": "moderate",
+      "kind": "pierce",
+      "speed": "fast",
+      "pack": "pack",
+      "specials": [],
+      "model": "wolf",
+      "variantOf": "jackal"
+    },
+    "lichen": {
+      "name": "lichen",
+      "letter": "F",
+      "band": [
+        1,
+        4
+      ],
+      "biome": "The Old Mine",
+      "behaviour": "trap",
+      "size": "small",
+      "toughness": "weak",
+      "attack": "poor",
+      "defence": "clumsy",
+      "damage": "scratch",
+      "kind": "crush",
+      "speed": "very slow",
+      "pack": "alone",
+      "specials": [
+        "sticky"
+      ],
+      "model": "lichen"
+    },
+    "yellow-mould": {
+      "name": "yellow mould",
+      "letter": "F",
+      "band": [
+        3,
+        8
+      ],
+      "biome": "The Old Mine",
+      "behaviour": "trap",
+      "size": "small",
+      "toughness": "sturdy",
+      "attack": "poor",
+      "defence": "clumsy",
+      "damage": "scratch",
+      "kind": "crush",
+      "speed": "very slow",
+      "pack": "alone",
+      "specials": [
+        "stinging touch",
+        "spreads"
+      ],
+      "model": "yellow-mould",
+      "note": "Never moves"
+    },
+    "creeping-mould": {
+      "name": "creeping mould",
+      "letter": "F",
+      "band": [
+        11,
+        14
+      ],
+      "biome": "The Mushroom Forest",
+      "behaviour": "trap",
+      "size": "medium",
+      "toughness": "tough",
+      "attack": "fair",
+      "defence": "clumsy",
+      "damage": "light",
+      "kind": "crush",
+      "speed": "very slow",
+      "pack": "alone",
+      "specials": [
+        "stinging touch",
+        "spreads",
+        "poison"
+      ],
+      "model": "creeping-mould",
+      "variantOf": "yellow-mould"
+    },
+    "kobold": {
+      "name": "kobold",
+      "letter": "k",
+      "band": [
+        2,
+        6
+      ],
+      "biome": "The Old Mine",
+      "behaviour": "thrower",
+      "size": "small",
+      "toughness": "weak",
+      "attack": "poor",
+      "defence": "fair",
+      "damage": "light",
+      "kind": "pierce",
+      "speed": "normal",
+      "pack": "small group",
+      "specials": [
+        "throws"
+      ],
+      "model": "kobold",
+      "note": "Throws darts"
+    },
+    "large-kobold": {
+      "name": "large kobold",
+      "letter": "k",
+      "band": [
+        4,
+        8
+      ],
+      "biome": "The Old Mine",
+      "behaviour": "thrower",
+      "size": "small",
+      "toughness": "sturdy",
+      "attack": "fair",
+      "defence": "fair",
+      "damage": "moderate",
+      "kind": "pierce",
+      "speed": "normal",
+      "pack": "small group",
+      "specials": [
+        "throws"
+      ],
+      "model": "large-kobold",
+      "variantOf": "kobold"
+    },
+    "kobold-chieftain": {
+      "name": "kobold chieftain",
+      "letter": "k",
+      "band": [
+        5,
+        9
+      ],
+      "biome": "The Mine Town",
+      "behaviour": "thrower",
+      "size": "medium",
+      "toughness": "sturdy",
+      "attack": "good",
+      "defence": "fair",
+      "damage": "moderate",
+      "kind": "pierce",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "throws",
+        "leads"
+      ],
+      "model": "kobold-chieftain",
+      "variantOf": "kobold",
+      "note": "Leads a kobold band"
+    },
+    "floating-eye": {
+      "name": "floating eye",
+      "letter": "e",
+      "band": [
+        2,
+        8
+      ],
+      "biome": "The Old Mine",
+      "behaviour": "loner",
+      "size": "small",
+      "toughness": "weak",
+      "attack": "feeble",
+      "defence": "clumsy",
+      "damage": "none",
+      "kind": "crush",
+      "speed": "very slow",
+      "pack": "alone",
+      "specials": [
+        "paralysing gaze",
+        "flies"
+      ],
+      "model": "floating-eye",
+      "note": "Never hit it in melee"
+    },
+    "giant-bat": {
+      "name": "giant bat",
+      "letter": "B",
+      "band": [
+        6,
+        16
+      ],
+      "biome": "The Wild Deep",
+      "behaviour": "dark dweller",
+      "size": "small",
+      "toughness": "weak",
+      "attack": "fair",
+      "defence": "elusive",
+      "damage": "light",
+      "kind": "pierce",
+      "speed": "very fast",
+      "pack": "pair",
+      "specials": [
+        "flies",
+        "erratic"
+      ],
+      "model": "giant-bat"
+    },
+    "goblin": {
+      "name": "goblin",
+      "letter": "o",
+      "band": [
+        1,
+        5
+      ],
+      "biome": "The Old Mine",
+      "behaviour": "angered",
+      "size": "small",
+      "toughness": "weak",
+      "attack": "poor",
+      "defence": "fair",
+      "damage": "light",
+      "kind": "slash",
+      "speed": "normal",
+      "pack": "pair",
+      "specials": [],
+      "model": "goblin",
+      "note": "Hostile from the start"
+    },
+    "hobgoblin": {
+      "name": "hobgoblin",
+      "letter": "o",
+      "band": [
+        2,
+        6
+      ],
+      "biome": "The Old Mine",
+      "behaviour": "angered",
+      "size": "medium",
+      "toughness": "sturdy",
+      "attack": "fair",
+      "defence": "fair",
+      "damage": "moderate",
+      "kind": "slash",
+      "speed": "normal",
+      "pack": "pair",
+      "specials": [],
+      "model": "hobgoblin",
+      "variantOf": "goblin"
+    },
+    "gnome": {
+      "name": "gnome",
+      "letter": "G",
+      "band": [
+        1,
+        8
+      ],
+      "biome": "The Old Mine",
+      "behaviour": "friendly",
+      "size": "small",
+      "toughness": "weak",
+      "attack": "poor",
+      "defence": "fair",
+      "damage": "light",
+      "kind": "pierce",
+      "speed": "normal",
+      "pack": "small group",
+      "specials": [
+        "neutral",
+        "warns kin",
+        "digs",
+        "carries gems"
+      ],
+      "model": "gnome",
+      "note": "The miners who never left"
+    },
+    "gnome-lord": {
+      "name": "gnome lord",
+      "letter": "G",
+      "band": [
+        3,
+        9
+      ],
+      "biome": "The Mine Town",
+      "behaviour": "friendly",
+      "size": "small",
+      "toughness": "sturdy",
+      "attack": "fair",
+      "defence": "fair",
+      "damage": "moderate",
+      "kind": "pierce",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "neutral",
+        "warns kin",
+        "leads",
+        "carries gems"
+      ],
+      "model": "gnome-lord",
+      "variantOf": "gnome"
+    },
+    "leprechaun": {
+      "name": "leprechaun",
+      "letter": "l",
+      "band": [
+        5,
+        12
+      ],
+      "biome": "The Mine Town",
+      "behaviour": "hoarder",
+      "size": "small",
+      "toughness": "weak",
+      "attack": "poor",
+      "defence": "elusive",
+      "damage": "scratch",
+      "kind": "crush",
+      "speed": "very fast",
+      "pack": "alone",
+      "specials": [
+        "steals gems",
+        "teleports"
+      ],
+      "model": "leprechaun",
+      "note": "The town pickpocket"
+    },
+    "homunculus": {
+      "name": "homunculus",
+      "letter": "i",
+      "band": [
+        4,
+        8
+      ],
+      "biome": "The Mine Town",
+      "behaviour": "clever",
+      "size": "small",
+      "toughness": "weak",
+      "attack": "fair",
+      "defence": "nimble",
+      "damage": "light",
+      "kind": "pierce",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "sleep bite",
+        "flies"
+      ],
+      "model": "homunculus",
+      "note": "Waits beside doors"
+    },
+    "acid-blob": {
+      "name": "acid blob",
+      "letter": "b",
+      "band": [
+        4,
+        9
+      ],
+      "biome": "The Mine Town",
+      "behaviour": "loner",
+      "size": "small",
+      "toughness": "weak",
+      "attack": "poor",
+      "defence": "clumsy",
+      "damage": "light",
+      "kind": "crush",
+      "speed": "slow",
+      "pack": "alone",
+      "specials": [
+        "corrodes weapons"
+      ],
+      "model": "acid-blob"
+    },
+    "hill-orc": {
+      "name": "hill orc",
+      "letter": "o",
+      "band": [
+        5,
+        10
+      ],
+      "biome": "The Mine Town",
+      "behaviour": "pack",
+      "size": "medium",
+      "toughness": "sturdy",
+      "attack": "fair",
+      "defence": "fair",
+      "damage": "moderate",
+      "kind": "slash",
+      "speed": "normal",
+      "pack": "pack",
+      "specials": [],
+      "model": "hill-orc",
+      "note": "Overruns the town in one variant"
+    },
+    "orc-captain": {
+      "name": "orc captain",
+      "letter": "o",
+      "band": [
+        6,
+        11
+      ],
+      "biome": "The Wild Deep",
+      "behaviour": "pack",
+      "size": "medium",
+      "toughness": "tough",
+      "attack": "good",
+      "defence": "fair",
+      "damage": "heavy",
+      "kind": "slash",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "leads"
+      ],
+      "model": "orc-captain",
+      "variantOf": "hill-orc"
+    },
+    "cave-orc": {
+      "name": "cave orc",
+      "letter": "o",
+      "band": [
+        6,
+        10
+      ],
+      "biome": "The Wild Deep",
+      "behaviour": "pack",
+      "size": "medium",
+      "toughness": "sturdy",
+      "attack": "fair",
+      "defence": "fair",
+      "damage": "moderate",
+      "kind": "slash",
+      "speed": "normal",
+      "pack": "pack",
+      "specials": [],
+      "model": "cave-orc",
+      "variantOf": "hill-orc"
+    },
+    "killer-bee": {
+      "name": "killer bee",
+      "letter": "a",
+      "band": [
+        6,
+        12
+      ],
+      "biome": "The Wild Deep",
+      "behaviour": "pack",
+      "size": "tiny",
+      "toughness": "frail",
+      "attack": "fair",
+      "defence": "elusive",
+      "damage": "scratch",
+      "kind": "pierce",
+      "speed": "very fast",
+      "pack": "swarm",
+      "specials": [
+        "poison",
+        "flies"
+      ],
+      "model": "killer-bee",
+      "note": "Lives in hives"
+    },
+    "queen-bee": {
+      "name": "queen bee",
+      "letter": "a",
+      "band": [
+        6,
+        12
+      ],
+      "biome": "The Wild Deep",
+      "behaviour": "hoarder",
+      "size": "small",
+      "toughness": "sturdy",
+      "attack": "good",
+      "defence": "nimble",
+      "damage": "light",
+      "kind": "pierce",
+      "speed": "fast",
+      "pack": "alone",
+      "specials": [
+        "poison",
+        "flies",
+        "summons"
+      ],
+      "model": "queen-bee",
+      "variantOf": "killer-bee",
+      "note": "Guards the royal jelly"
+    },
+    "soldier-ant": {
+      "name": "soldier ant",
+      "letter": "a",
+      "band": [
+        7,
+        13
+      ],
+      "biome": "The Wild Deep",
+      "behaviour": "angered",
+      "size": "small",
+      "toughness": "sturdy",
+      "attack": "good",
+      "defence": "nimble",
+      "damage": "moderate",
+      "kind": "pierce",
+      "speed": "very fast",
+      "pack": "small group",
+      "specials": [],
+      "model": "soldier-ant",
+      "note": "Fast and relentless"
+    },
+    "giant-beetle": {
+      "name": "giant beetle",
+      "letter": "a",
+      "band": [
+        6,
+        10
+      ],
+      "biome": "The Wild Deep",
+      "behaviour": "angered",
+      "size": "medium",
+      "toughness": "tough",
+      "attack": "fair",
+      "defence": "slow",
+      "damage": "heavy",
+      "kind": "crush",
+      "speed": "slow",
+      "pack": "alone",
+      "specials": [],
+      "model": "giant-beetle"
+    },
+    "scorpion": {
+      "name": "scorpion",
+      "letter": "s",
+      "band": [
+        7,
+        11
+      ],
+      "biome": "The Wild Deep",
+      "behaviour": "trap",
+      "size": "medium",
+      "toughness": "sturdy",
+      "attack": "fair",
+      "defence": "fair",
+      "damage": "moderate",
+      "kind": "pierce",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "poison"
+      ],
+      "model": "scorpion"
+    },
+    "rust-monster": {
+      "name": "rust monster",
+      "letter": "R",
+      "band": [
+        7,
+        13
+      ],
+      "biome": "The Wild Deep",
+      "behaviour": "angered",
+      "size": "medium",
+      "toughness": "sturdy",
+      "attack": "fair",
+      "defence": "fair",
+      "damage": "none",
+      "kind": "crush",
+      "speed": "fast",
+      "pack": "alone",
+      "specials": [
+        "rusts metal"
+      ],
+      "model": "rust-monster"
+    },
+    "nymph": {
+      "name": "nymph",
+      "letter": "n",
+      "band": [
+        6,
+        12
+      ],
+      "biome": "The Wild Deep",
+      "behaviour": "loner",
+      "size": "medium",
+      "toughness": "weak",
+      "attack": "poor",
+      "defence": "elusive",
+      "damage": "none",
+      "kind": "crush",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "steals items",
+        "teleports"
+      ],
+      "model": "nymph"
+    },
+    "giant-spider": {
+      "name": "giant spider",
+      "letter": "s",
+      "band": [
+        8,
+        16
+      ],
+      "biome": "The Wild Deep",
+      "behaviour": "trap",
+      "size": "large",
+      "toughness": "sturdy",
+      "attack": "good",
+      "defence": "nimble",
+      "damage": "heavy",
+      "kind": "pierce",
+      "speed": "fast",
+      "pack": "alone",
+      "specials": [
+        "poison",
+        "webs"
+      ],
+      "model": "giant-spider",
+      "note": "Strikes from its hide"
+    },
+    "gnoll": {
+      "name": "gnoll",
+      "letter": "g",
+      "band": [
+        9,
+        14
+      ],
+      "biome": "The Wild Deep",
+      "behaviour": "pack",
+      "size": "medium",
+      "toughness": "sturdy",
+      "attack": "fair",
+      "defence": "fair",
+      "damage": "moderate",
+      "kind": "slash",
+      "speed": "normal",
+      "pack": "pack",
+      "specials": [],
+      "model": "gnoll",
+      "note": "Comes as a war band"
+    },
+    "gnoll-chieftain": {
+      "name": "gnoll chieftain",
+      "letter": "g",
+      "band": [
+        9,
+        14
+      ],
+      "biome": "The Wild Deep",
+      "behaviour": "pack",
+      "size": "large",
+      "toughness": "tough",
+      "attack": "good",
+      "defence": "fair",
+      "damage": "heavy",
+      "kind": "slash",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "leads"
+      ],
+      "model": "gnoll-chieftain",
+      "variantOf": "gnoll"
+    },
+    "gnoll-shaman": {
+      "name": "gnoll shaman",
+      "letter": "g",
+      "band": [
+        9,
+        14
+      ],
+      "biome": "The Wild Deep",
+      "behaviour": "pack",
+      "size": "medium",
+      "toughness": "weak",
+      "attack": "fair",
+      "defence": "nimble",
+      "damage": "light",
+      "kind": "crush",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "heals others"
+      ],
+      "model": "gnoll-shaman",
+      "variantOf": "gnoll"
+    },
+    "troll": {
+      "name": "troll",
+      "letter": "T",
+      "band": [
+        10,
+        17
+      ],
+      "biome": "The River Argand",
+      "behaviour": "angered",
+      "size": "large",
+      "toughness": "very tough",
+      "attack": "good",
+      "defence": "fair",
+      "damage": "heavy",
+      "kind": "slash",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "regenerates"
+      ],
+      "model": "troll",
+      "note": "Lives under the bridge"
+    },
+    "rock-troll": {
+      "name": "rock troll",
+      "letter": "T",
+      "band": [
+        13,
+        18
+      ],
+      "biome": "The Defences",
+      "behaviour": "angered",
+      "size": "large",
+      "toughness": "very tough",
+      "attack": "good",
+      "defence": "slow",
+      "damage": "heavy",
+      "kind": "crush",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "regenerates"
+      ],
+      "model": "rock-troll",
+      "variantOf": "troll"
+    },
+    "ice-troll": {
+      "name": "ice troll",
+      "letter": "T",
+      "band": [
+        14,
+        18
+      ],
+      "biome": "The Twisting Caves",
+      "behaviour": "angered",
+      "size": "large",
+      "toughness": "very tough",
+      "attack": "good",
+      "defence": "fair",
+      "damage": "heavy",
+      "kind": "slash",
+      "speed": "fast",
+      "pack": "alone",
+      "specials": [
+        "regenerates"
+      ],
+      "model": "ice-troll",
+      "variantOf": "troll"
+    },
+    "giant-eel": {
+      "name": "giant eel",
+      "letter": ";",
+      "band": [
+        10,
+        10
+      ],
+      "biome": "The River Argand",
+      "behaviour": "trap",
+      "size": "large",
+      "toughness": "tough",
+      "attack": "good",
+      "defence": "nimble",
+      "damage": "heavy",
+      "kind": "pierce",
+      "speed": "fast",
+      "pack": "alone",
+      "specials": [
+        "swims",
+        "grabs"
+      ],
+      "model": "giant-eel"
+    },
+    "river-crab": {
+      "name": "river crab",
+      "letter": "c",
+      "band": [
+        10,
+        10
+      ],
+      "biome": "The River Argand",
+      "behaviour": "angered",
+      "size": "medium",
+      "toughness": "tough",
+      "attack": "fair",
+      "defence": "slow",
+      "damage": "moderate",
+      "kind": "crush",
+      "speed": "slow",
+      "pack": "small group",
+      "specials": [
+        "swims"
+      ],
+      "model": "river-crab"
+    },
+    "fog-cloud": {
+      "name": "fog cloud",
+      "letter": "v",
+      "band": [
+        10,
+        11
+      ],
+      "biome": "The River Argand",
+      "behaviour": "loner",
+      "size": "medium",
+      "toughness": "weak",
+      "attack": "feeble",
+      "defence": "elusive",
+      "damage": "scratch",
+      "kind": "crush",
+      "speed": "slow",
+      "pack": "alone",
+      "specials": [
+        "flies",
+        "engulfs"
+      ],
+      "model": "fog-cloud",
+      "note": "Mist over the water"
+    },
+    "owlbear": {
+      "name": "owlbear",
+      "letter": "Y",
+      "band": [
+        10,
+        15
+      ],
+      "biome": "The Mushroom Forest",
+      "behaviour": "angered",
+      "size": "large",
+      "toughness": "tough",
+      "attack": "good",
+      "defence": "slow",
+      "damage": "heavy",
+      "kind": "crush",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "grabs"
+      ],
+      "model": "owlbear"
+    },
+    "gelatinous-cube": {
+      "name": "gelatinous cube",
+      "letter": "b",
+      "band": [
+        10,
+        16
+      ],
+      "biome": "The Mushroom Forest",
+      "behaviour": "loner",
+      "size": "large",
+      "toughness": "very tough",
+      "attack": "fair",
+      "defence": "clumsy",
+      "damage": "moderate",
+      "kind": "crush",
+      "speed": "slow",
+      "pack": "alone",
+      "specials": [
+        "engulfs"
+      ],
+      "model": "gelatinous-cube",
+      "note": "Swallowed items show inside it"
+    },
+    "memory-moth": {
+      "name": "memory moth",
+      "letter": "B",
+      "band": [
+        10,
+        16
+      ],
+      "biome": "The Mushroom Forest",
+      "behaviour": "dark dweller",
+      "size": "small",
+      "toughness": "weak",
+      "attack": "fair",
+      "defence": "elusive",
+      "damage": "scratch",
+      "kind": "pierce",
+      "speed": "fast",
+      "pack": "pair",
+      "specials": [
+        "drains memory",
+        "flies"
+      ],
+      "model": "memory-moth",
+      "note": "Our own monster"
+    },
+    "giant-slug": {
+      "name": "giant slug",
+      "letter": "w",
+      "band": [
+        11,
+        13
+      ],
+      "biome": "The Mushroom Forest",
+      "behaviour": "loner",
+      "size": "medium",
+      "toughness": "tough",
+      "attack": "poor",
+      "defence": "clumsy",
+      "damage": "moderate",
+      "kind": "crush",
+      "speed": "very slow",
+      "pack": "alone",
+      "specials": [
+        "sticky"
+      ],
+      "model": "giant-slug"
+    },
+    "violet-fungus": {
+      "name": "violet fungus",
+      "letter": "F",
+      "band": [
+        11,
+        14
+      ],
+      "biome": "The Mushroom Forest",
+      "behaviour": "trap",
+      "size": "medium",
+      "toughness": "sturdy",
+      "attack": "fair",
+      "defence": "clumsy",
+      "damage": "light",
+      "kind": "crush",
+      "speed": "very slow",
+      "pack": "alone",
+      "specials": [
+        "sticky"
+      ],
+      "model": "violet-fungus",
+      "note": "Holds on to you"
+    },
+    "stray-dwarf": {
+      "name": "stray dwarf",
+      "letter": "h",
+      "band": [
+        11,
+        11
+      ],
+      "biome": "The Mushroom Forest",
+      "behaviour": "loner",
+      "size": "medium",
+      "toughness": "weak",
+      "attack": "fair",
+      "defence": "fair",
+      "damage": "moderate",
+      "kind": "slash",
+      "speed": "slow",
+      "pack": "alone",
+      "specials": [
+        "neutral"
+      ],
+      "model": "stray-dwarf",
+      "variantOf": "dwarf",
+      "note": "Lost among the mushrooms"
+    },
+    "dwarf": {
+      "name": "dwarf gone bad",
+      "letter": "h",
+      "band": [
+        6,
+        13
+      ],
+      "biome": "The Defences",
+      "behaviour": "hoarder",
+      "size": "medium",
+      "toughness": "sturdy",
+      "attack": "good",
+      "defence": "fair",
+      "damage": "moderate",
+      "kind": "slash",
+      "speed": "normal",
+      "pack": "small group",
+      "specials": [
+        "digs",
+        "carries gems"
+      ],
+      "model": "dwarf",
+      "note": "Addicted to the castle's mushrooms"
+    },
+    "dwarf-captain": {
+      "name": "dwarf captain",
+      "letter": "h",
+      "band": [
+        12,
+        13
+      ],
+      "biome": "The Defences",
+      "behaviour": "hoarder",
+      "size": "medium",
+      "toughness": "tough",
+      "attack": "good",
+      "defence": "nimble",
+      "damage": "heavy",
+      "kind": "crush",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "leads"
+      ],
+      "model": "dwarf-captain",
+      "variantOf": "dwarf"
+    },
+    "dwarf-berserker": {
+      "name": "dwarf berserker",
+      "letter": "h",
+      "band": [
+        12,
+        14
+      ],
+      "biome": "The Defences",
+      "behaviour": "angered",
+      "size": "medium",
+      "toughness": "tough",
+      "attack": "deadly",
+      "defence": "slow",
+      "damage": "heavy",
+      "kind": "slash",
+      "speed": "fast",
+      "pack": "alone",
+      "specials": [
+        "berserk"
+      ],
+      "model": "dwarf-berserker",
+      "variantOf": "dwarf"
+    },
+    "ogre": {
+      "name": "ogre",
+      "letter": "O",
+      "band": [
+        12,
+        17
+      ],
+      "biome": "The Defences",
+      "behaviour": "thrower",
+      "size": "large",
+      "toughness": "tough",
+      "attack": "good",
+      "defence": "slow",
+      "damage": "heavy",
+      "kind": "crush",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "throws"
+      ],
+      "model": "ogre",
+      "note": "The dwarves' hired muscle"
+    },
+    "ogre-lord": {
+      "name": "ogre lord",
+      "letter": "O",
+      "band": [
+        14,
+        18
+      ],
+      "biome": "The Defences",
+      "behaviour": "thrower",
+      "size": "large",
+      "toughness": "very tough",
+      "attack": "deadly",
+      "defence": "slow",
+      "damage": "crushing",
+      "kind": "crush",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "throws",
+        "leads"
+      ],
+      "model": "ogre-lord",
+      "variantOf": "ogre"
+    },
+    "mimic": {
+      "name": "mimic",
+      "letter": "m",
+      "band": [
+        5,
+        20
+      ],
+      "biome": "Shops",
+      "behaviour": "trap",
+      "size": "medium",
+      "toughness": "tough",
+      "attack": "good",
+      "defence": "clumsy",
+      "damage": "heavy",
+      "kind": "crush",
+      "speed": "very slow",
+      "pack": "alone",
+      "specials": [
+        "poses as item"
+      ],
+      "model": "mimic",
+      "note": "Poses as an item for sale"
+    },
+    "piercer": {
+      "name": "piercer",
+      "letter": "p",
+      "band": [
+        13,
+        16
+      ],
+      "biome": "The Twisting Caves",
+      "behaviour": "trap",
+      "size": "small",
+      "toughness": "sturdy",
+      "attack": "good",
+      "defence": "clumsy",
+      "damage": "heavy",
+      "kind": "pierce",
+      "speed": "very slow",
+      "pack": "alone",
+      "specials": [
+        "drops from ceiling"
+      ],
+      "model": "piercer"
+    },
+    "web-weaver": {
+      "name": "web weaver",
+      "letter": "s",
+      "band": [
+        16,
+        16
+      ],
+      "biome": "The Darkness",
+      "behaviour": "trap",
+      "size": "medium",
+      "toughness": "weak",
+      "attack": "fair",
+      "defence": "nimble",
+      "damage": "light",
+      "kind": "pierce",
+      "speed": "fast",
+      "pack": "small group",
+      "specials": [
+        "webs",
+        "poison"
+      ],
+      "model": "web-weaver",
+      "variantOf": "giant-spider"
+    },
+    "great-spider": {
+      "name": "the great spider",
+      "letter": "S",
+      "band": [
+        16,
+        16
+      ],
+      "biome": "The Darkness",
+      "behaviour": "hoarder",
+      "size": "huge",
+      "toughness": "very tough",
+      "attack": "deadly",
+      "defence": "nimble",
+      "damage": "crushing",
+      "kind": "pierce",
+      "speed": "fast",
+      "pack": "alone",
+      "specials": [
+        "poison",
+        "webs",
+        "guards hoard"
+      ],
+      "model": "great-spider",
+      "note": "At the heart of the lair"
+    },
+    "lamp-eater": {
+      "name": "lamp-eater",
+      "letter": "y",
+      "band": [
+        16,
+        16
+      ],
+      "biome": "The Darkness",
+      "behaviour": "dark dweller",
+      "size": "medium",
+      "toughness": "sturdy",
+      "attack": "fair",
+      "defence": "elusive",
+      "damage": "light",
+      "kind": "pierce",
+      "speed": "fast",
+      "pack": "alone",
+      "specials": [
+        "dims lantern",
+        "flies"
+      ],
+      "model": "lamp-eater",
+      "note": "Replaces the wraith"
+    },
+    "gloam": {
+      "name": "the Gloam",
+      "letter": "v",
+      "band": [
+        16,
+        16
+      ],
+      "biome": "The Darkness",
+      "behaviour": "dark dweller",
+      "size": "medium",
+      "toughness": "tough",
+      "attack": "good",
+      "defence": "elusive",
+      "damage": "heavy",
+      "kind": "slash",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "shuns light"
+      ],
+      "model": "gloam",
+      "note": "Replaces the shade. A nod to the grue"
+    },
+    "vampire-bat-swarm": {
+      "name": "vampire bat swarm",
+      "letter": "B",
+      "band": [
+        15,
+        18
+      ],
+      "biome": "The Twisting Caves",
+      "behaviour": "clever",
+      "size": "medium",
+      "toughness": "weak",
+      "attack": "fair",
+      "defence": "elusive",
+      "damage": "light",
+      "kind": "pierce",
+      "speed": "very fast",
+      "pack": "alone",
+      "specials": [
+        "drains health",
+        "scatters",
+        "flies"
+      ],
+      "model": "vampire-bat-swarm",
+      "note": "Replaces the vampire"
+    },
+    "lurker-above": {
+      "name": "lurker above",
+      "letter": "t",
+      "band": [
+        16,
+        18
+      ],
+      "biome": "The Darkness",
+      "behaviour": "trap",
+      "size": "large",
+      "toughness": "tough",
+      "attack": "good",
+      "defence": "clumsy",
+      "damage": "heavy",
+      "kind": "crush",
+      "speed": "very slow",
+      "pack": "alone",
+      "specials": [
+        "drops from ceiling",
+        "engulfs"
+      ],
+      "model": "lurker-above"
+    },
+    "trapper": {
+      "name": "trapper",
+      "letter": "t",
+      "band": [
+        16,
+        18
+      ],
+      "biome": "The Darkness",
+      "behaviour": "trap",
+      "size": "large",
+      "toughness": "tough",
+      "attack": "good",
+      "defence": "clumsy",
+      "damage": "heavy",
+      "kind": "crush",
+      "speed": "very slow",
+      "pack": "alone",
+      "specials": [
+        "poses as floor",
+        "engulfs"
+      ],
+      "model": "trapper"
+    },
+    "black-pudding": {
+      "name": "black pudding",
+      "letter": "P",
+      "band": [
+        13,
+        18
+      ],
+      "biome": "The Twisting Caves",
+      "behaviour": "angered",
+      "size": "large",
+      "toughness": "very tough",
+      "attack": "good",
+      "defence": "clumsy",
+      "damage": "heavy",
+      "kind": "crush",
+      "speed": "slow",
+      "pack": "alone",
+      "specials": [
+        "splits",
+        "corrodes weapons"
+      ],
+      "model": "black-pudding",
+      "note": "Use a staff or a sling"
+    },
+    "xorn": {
+      "name": "xorn",
+      "letter": "X",
+      "band": [
+        14,
+        19
+      ],
+      "biome": "The Twisting Caves",
+      "behaviour": "loner",
+      "size": "medium",
+      "toughness": "very tough",
+      "attack": "good",
+      "defence": "fair",
+      "damage": "heavy",
+      "kind": "slash",
+      "speed": "slow",
+      "pack": "alone",
+      "specials": [
+        "through rock",
+        "eats gems"
+      ],
+      "model": "xorn"
+    },
+    "fire-dwarf": {
+      "name": "fire dwarf",
+      "letter": "h",
+      "band": [
+        17,
+        18
+      ],
+      "biome": "The Fire Deep",
+      "behaviour": "hoarder",
+      "size": "medium",
+      "toughness": "tough",
+      "attack": "good",
+      "defence": "fair",
+      "damage": "heavy",
+      "kind": "slash",
+      "speed": "normal",
+      "pack": "small group",
+      "specials": [
+        "fire touch",
+        "digs",
+        "carries gems"
+      ],
+      "model": "fire-dwarf",
+      "variantOf": "dwarf"
+    },
+    "salamander": {
+      "name": "salamander",
+      "letter": ":",
+      "band": [
+        17,
+        19
+      ],
+      "biome": "The Fire Deep",
+      "behaviour": "angered",
+      "size": "medium",
+      "toughness": "tough",
+      "attack": "good",
+      "defence": "nimble",
+      "damage": "heavy",
+      "kind": "slash",
+      "speed": "fast",
+      "pack": "small group",
+      "specials": [
+        "fire touch"
+      ],
+      "model": "salamander"
+    },
+    "fire-imp": {
+      "name": "fire imp",
+      "letter": "i",
+      "band": [
+        17,
+        19
+      ],
+      "biome": "The Fire Deep",
+      "behaviour": "pack",
+      "size": "small",
+      "toughness": "weak",
+      "attack": "fair",
+      "defence": "elusive",
+      "damage": "light",
+      "kind": "pierce",
+      "speed": "very fast",
+      "pack": "small group",
+      "specials": [
+        "fire touch",
+        "flies"
+      ],
+      "model": "fire-imp"
+    },
+    "fire-imp-conjurer": {
+      "name": "fire imp conjurer",
+      "letter": "i",
+      "band": [
+        17,
+        19
+      ],
+      "biome": "The Fire Deep",
+      "behaviour": "clever",
+      "size": "medium",
+      "toughness": "sturdy",
+      "attack": "good",
+      "defence": "nimble",
+      "damage": "moderate",
+      "kind": "crush",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "summons",
+        "teleports",
+        "fire touch"
+      ],
+      "model": "fire-imp-conjurer",
+      "variantOf": "fire-imp",
+      "note": "Replaces the lich"
+    },
+    "hell-hound": {
+      "name": "hell hound",
+      "letter": "d",
+      "band": [
+        15,
+        20
+      ],
+      "biome": "The Fire Deep",
+      "behaviour": "pack",
+      "size": "medium",
+      "toughness": "tough",
+      "attack": "good",
+      "defence": "nimble",
+      "damage": "heavy",
+      "kind": "pierce",
+      "speed": "fast",
+      "pack": "pack",
+      "specials": [
+        "fire breath"
+      ],
+      "model": "hell-hound",
+      "variantOf": "jackal",
+      "note": "The deepest step of the jackal family"
+    },
+    "stone-giant": {
+      "name": "stone giant",
+      "letter": "H",
+      "band": [
+        15,
+        20
+      ],
+      "biome": "The Fire Deep",
+      "behaviour": "thrower",
+      "size": "huge",
+      "toughness": "tough",
+      "attack": "good",
+      "defence": "slow",
+      "damage": "crushing",
+      "kind": "crush",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "throws"
+      ],
+      "model": "stone-giant",
+      "note": "Throws boulders"
+    },
+    "fire-giant": {
+      "name": "fire giant",
+      "letter": "H",
+      "band": [
+        17,
+        20
+      ],
+      "biome": "The Fire Deep",
+      "behaviour": "thrower",
+      "size": "huge",
+      "toughness": "tough",
+      "attack": "good",
+      "defence": "slow",
+      "damage": "crushing",
+      "kind": "crush",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "throws",
+        "fire touch"
+      ],
+      "model": "fire-giant",
+      "variantOf": "stone-giant"
+    },
+    "frost-giant": {
+      "name": "frost giant",
+      "letter": "H",
+      "band": [
+        17,
+        20
+      ],
+      "biome": "The Fire Deep",
+      "behaviour": "thrower",
+      "size": "huge",
+      "toughness": "tough",
+      "attack": "good",
+      "defence": "slow",
+      "damage": "crushing",
+      "kind": "crush",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "throws"
+      ],
+      "model": "frost-giant",
+      "variantOf": "stone-giant",
+      "note": "Out of place in the heat, and angry about it"
+    },
+    "iron-golem": {
+      "name": "iron golem",
+      "letter": "'",
+      "band": [
+        16,
+        20
+      ],
+      "biome": "The Fire Deep",
+      "behaviour": "angered",
+      "size": "large",
+      "toughness": "very tough",
+      "attack": "deadly",
+      "defence": "clumsy",
+      "damage": "crushing",
+      "kind": "crush",
+      "speed": "slow",
+      "pack": "alone",
+      "specials": [
+        "ignores sleep and slow"
+      ],
+      "model": "iron-golem",
+      "note": "Works the forge"
+    },
+    "ettin": {
+      "name": "ettin",
+      "letter": "H",
+      "band": [
+        15,
+        20
+      ],
+      "biome": "The Fire Deep",
+      "behaviour": "angered",
+      "size": "huge",
+      "toughness": "very tough",
+      "attack": "good",
+      "defence": "fair",
+      "damage": "crushing",
+      "kind": "crush",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "never surprised"
+      ],
+      "model": "ettin"
+    },
+    "young-red-dragon": {
+      "name": "young red dragon",
+      "letter": "D",
+      "band": [
+        17,
+        20
+      ],
+      "biome": "The Fire Deep",
+      "behaviour": "hoarder",
+      "size": "huge",
+      "toughness": "tough",
+      "attack": "deadly",
+      "defence": "fair",
+      "damage": "crushing",
+      "kind": "slash",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "fire breath",
+        "flies",
+        "guards hoard"
+      ],
+      "model": "young-red-dragon"
+    },
+    "young-white-dragon": {
+      "name": "young white dragon",
+      "letter": "D",
+      "band": [
+        17,
+        20
+      ],
+      "biome": "The Fire Deep",
+      "behaviour": "hoarder",
+      "size": "huge",
+      "toughness": "tough",
+      "attack": "deadly",
+      "defence": "fair",
+      "damage": "crushing",
+      "kind": "slash",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "cold breath",
+        "flies",
+        "guards hoard"
+      ],
+      "model": "young-white-dragon",
+      "variantOf": "young-red-dragon"
+    },
+    "young-blue-dragon": {
+      "name": "young blue dragon",
+      "letter": "D",
+      "band": [
+        17,
+        20
+      ],
+      "biome": "The Fire Deep",
+      "behaviour": "hoarder",
+      "size": "huge",
+      "toughness": "tough",
+      "attack": "deadly",
+      "defence": "fair",
+      "damage": "crushing",
+      "kind": "slash",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [
+        "lightning breath",
+        "flies",
+        "guards hoard"
+      ],
+      "model": "young-blue-dragon",
+      "variantOf": "young-red-dragon"
+    },
+    "purple-worm": {
+      "name": "purple worm",
+      "letter": "w",
+      "band": [
+        17,
+        20
+      ],
+      "biome": "The Fire Deep",
+      "behaviour": "trap",
+      "size": "huge",
+      "toughness": "very tough",
+      "attack": "deadly",
+      "defence": "clumsy",
+      "damage": "crushing",
+      "kind": "pierce",
+      "speed": "slow",
+      "pack": "alone",
+      "specials": [
+        "swallows",
+        "through rock"
+      ],
+      "model": "purple-worm"
+    },
+    "jabberwock": {
+      "name": "Jabberwock",
+      "letter": "J",
+      "band": [
+        18,
+        20
+      ],
+      "biome": "The Fire Deep",
+      "behaviour": "angered",
+      "size": "huge",
+      "toughness": "very tough",
+      "attack": "deadly",
+      "defence": "nimble",
+      "damage": "crushing",
+      "kind": "slash",
+      "speed": "very fast",
+      "pack": "alone",
+      "specials": [
+        "flies"
+      ],
+      "model": "jabberwock",
+      "note": "Fast and devastating"
+    },
+    "minotaur": {
+      "name": "minotaur",
+      "letter": "H",
+      "band": [
+        19,
+        19
+      ],
+      "biome": "The Maze",
+      "behaviour": "angered",
+      "size": "huge",
+      "toughness": "tough",
+      "attack": "deadly",
+      "defence": "fair",
+      "damage": "crushing",
+      "kind": "slash",
+      "speed": "fast",
+      "pack": "alone",
+      "specials": [
+        "wanders",
+        "bane weapon"
+      ],
+      "model": "minotaur",
+      "note": "Wanders the Maze. The fallen hero's spear is its bane"
+    },
+    "wumpus": {
+      "name": "wumpus",
+      "letter": "q",
+      "band": [
+        15,
+        19
+      ],
+      "biome": "The Maze",
+      "behaviour": "loner",
+      "size": "large",
+      "toughness": "tough",
+      "attack": "good",
+      "defence": "fair",
+      "damage": "heavy",
+      "kind": "pierce",
+      "speed": "normal",
+      "pack": "alone",
+      "specials": [],
+      "model": "wumpus",
+      "note": "A nod to Hunt the Wumpus"
+    },
+    "gem-golem": {
+      "name": "gem golem",
+      "letter": "'",
+      "band": [
+        20,
+        20
+      ],
+      "biome": "The Temple of Yoblled",
+      "behaviour": "angered",
+      "size": "huge",
+      "toughness": "very tough",
+      "attack": "deadly",
+      "defence": "clumsy",
+      "damage": "crushing",
+      "kind": "crush",
+      "speed": "slow",
+      "pack": "alone",
+      "specials": [
+        "guardian",
+        "carries gems"
+      ],
+      "model": "gem-golem",
+      "note": "Carries a great gem"
+    },
+    "elder-dragon": {
+      "name": "elder dragon",
+      "letter": "D",
+      "band": [
+        20,
+        20
+      ],
+      "biome": "The Temple of Yoblled",
+      "behaviour": "hoarder",
+      "size": "huge",
+      "toughness": "very tough",
+      "attack": "deadly",
+      "defence": "nimble",
+      "damage": "crushing",
+      "kind": "slash",
+      "speed": "fast",
+      "pack": "alone",
+      "specials": [
+        "guardian",
+        "fire breath",
+        "flies",
+        "guards hoard"
+      ],
+      "model": "elder-dragon",
+      "note": "Defends its hoard first, then hunts the Amulet"
+    },
+    "the-collector": {
+      "name": "the Collector",
+      "letter": "@",
+      "band": [
+        20,
+        20
+      ],
+      "biome": "The Temple of Yoblled",
+      "behaviour": "clever",
+      "size": "medium",
+      "toughness": "tough",
+      "attack": "good",
+      "defence": "elusive",
+      "damage": "heavy",
+      "kind": "crush",
+      "speed": "fast",
+      "pack": "alone",
+      "specials": [
+        "guardian",
+        "steals gems",
+        "teleports"
+      ],
+      "model": "the-collector",
+      "note": "Wants the Amulet for its collection"
+    }
+  }
+}

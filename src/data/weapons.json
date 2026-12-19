@@ -1,0 +1,299 @@
+{
+  "about": "The 13 weapons (stage 0 spec, section 7.1). damage is dice; null means it fires ammunition. weight is heft, not carry weight. howCommon sets how often each turns up among weapons.",
+  "balancePerPoint": 3,
+  "balanceFrom": 2,
+  "sharpnessDamageFrom": 3,
+  "strengthNeedBase": 8,
+  "strengthNeedPerWeight": 2,
+  "strengthShortPenalty": 5,
+  "maxSharpness": 6,
+  "maxBalance": 6,
+  "enchantmentPerPoint": {
+    "attackLearned": 5,
+    "damage": 1
+  },
+  "enchantmentRange": [
+    -3,
+    5
+  ],
+  "overEnchantBreak": 0.3333,
+  "quality": {
+    "crude": -5,
+    "plain": 0,
+    "fine": 5,
+    "masterwork": 10
+  },
+  "qualityByDepth": [
+    {
+      "upTo": 4,
+      "crude": 30,
+      "plain": 60,
+      "fine": 10,
+      "masterwork": 0
+    },
+    {
+      "upTo": 9,
+      "crude": 20,
+      "plain": 55,
+      "fine": 22,
+      "masterwork": 3
+    },
+    {
+      "upTo": 14,
+      "crude": 10,
+      "plain": 45,
+      "fine": 35,
+      "masterwork": 10
+    },
+    {
+      "upTo": 20,
+      "crude": 5,
+      "plain": 35,
+      "fine": 40,
+      "masterwork": 20
+    }
+  ],
+  "foundEnchantment": {
+    "zero": 75,
+    "plus": 15,
+    "minus": 10,
+    "plusRange": [
+      1,
+      3
+    ],
+    "minusRange": [
+      -3,
+      -1
+    ]
+  },
+  "weapons": {
+    "dagger": {
+      "name": "dagger",
+      "family": "blades",
+      "hands": 1,
+      "kind": "pierce",
+      "suits": "dexterity",
+      "damage": "1d4",
+      "weight": 1,
+      "sharpness": 3,
+      "balance": 4,
+      "firstFound": 1,
+      "howCommon": 12,
+      "unseenBonus": 40,
+      "throwable": true,
+      "noThrowPenalty": true,
+      "metal": true
+    },
+    "shortSword": {
+      "name": "short sword",
+      "family": "blades",
+      "hands": 1,
+      "kind": "slash",
+      "suits": "dexterity",
+      "damage": "1d6",
+      "weight": 2,
+      "sharpness": 3,
+      "balance": 3,
+      "firstFound": 1,
+      "howCommon": 12,
+      "metal": true
+    },
+    "broadsword": {
+      "name": "broadsword",
+      "family": "blades",
+      "hands": 1,
+      "kind": "slash",
+      "suits": "strength",
+      "damage": "2d4",
+      "weight": 3,
+      "sharpness": 3,
+      "balance": 2,
+      "firstFound": 3,
+      "howCommon": 8,
+      "metal": true
+    },
+    "twoHandedSword": {
+      "name": "two-handed sword",
+      "family": "blades",
+      "hands": 2,
+      "kind": "slash",
+      "suits": "strength",
+      "damage": "1d12",
+      "weight": 5,
+      "sharpness": 3,
+      "balance": 1,
+      "firstFound": 6,
+      "howCommon": 5,
+      "metal": true
+    },
+    "axe": {
+      "name": "axe",
+      "family": "axesAndPicks",
+      "hands": 1,
+      "kind": "slash",
+      "suits": "strength",
+      "damage": "1d6",
+      "weight": 3,
+      "sharpness": 2,
+      "balance": 2,
+      "firstFound": 1,
+      "howCommon": 10,
+      "criticalFrom": 40,
+      "metal": true
+    },
+    "battleAxe": {
+      "name": "battle-axe",
+      "family": "axesAndPicks",
+      "hands": 2,
+      "kind": "slash",
+      "suits": "strength",
+      "damage": "1d8+1d4",
+      "weight": 5,
+      "sharpness": 3,
+      "balance": 1,
+      "firstFound": 6,
+      "howCommon": 5,
+      "criticalFrom": 40,
+      "metal": true
+    },
+    "pick": {
+      "name": "pick",
+      "family": "axesAndPicks",
+      "hands": 1,
+      "kind": "pierce",
+      "suits": "strength",
+      "damage": "1d6",
+      "weight": 3,
+      "sharpness": 2,
+      "balance": 2,
+      "firstFound": 1,
+      "howCommon": 6,
+      "digs": true,
+      "metal": true
+    },
+    "mace": {
+      "name": "mace",
+      "family": "macesAndHammers",
+      "hands": 1,
+      "kind": "crush",
+      "suits": "strength",
+      "damage": "1d6+1",
+      "weight": 4,
+      "sharpness": 0,
+      "balance": 2,
+      "firstFound": 1,
+      "howCommon": 10,
+      "lightStuns": true,
+      "metal": true
+    },
+    "warHammer": {
+      "name": "war hammer",
+      "family": "macesAndHammers",
+      "hands": 1,
+      "kind": "crush",
+      "suits": "strength",
+      "damage": "1d6",
+      "weight": 4,
+      "sharpness": 0,
+      "balance": 2,
+      "firstFound": 3,
+      "howCommon": 7,
+      "hardKnocksBack": true,
+      "metal": true
+    },
+    "spear": {
+      "name": "spear",
+      "family": "spearsAndStaves",
+      "hands": 1,
+      "kind": "pierce",
+      "suits": "dexterity",
+      "damage": "1d6",
+      "weight": 2,
+      "sharpness": 3,
+      "balance": 3,
+      "firstFound": 1,
+      "howCommon": 10,
+      "reach": 2,
+      "throwable": true,
+      "metal": true
+    },
+    "staff": {
+      "name": "staff",
+      "family": "spearsAndStaves",
+      "hands": 2,
+      "kind": "crush",
+      "suits": "dexterity",
+      "damage": "1d6",
+      "weight": 2,
+      "sharpness": 0,
+      "balance": 4,
+      "firstFound": 1,
+      "howCommon": 8,
+      "defenceBonus": 10,
+      "metal": false
+    },
+    "sling": {
+      "name": "sling",
+      "family": "missiles",
+      "hands": 1,
+      "kind": "crush",
+      "suits": "dexterity",
+      "damage": null,
+      "weight": 1,
+      "sharpness": 0,
+      "balance": 3,
+      "firstFound": 1,
+      "howCommon": 7,
+      "fires": "shot",
+      "range": 8,
+      "metal": false
+    },
+    "bow": {
+      "name": "bow",
+      "family": "missiles",
+      "hands": 2,
+      "kind": "pierce",
+      "suits": "dexterity",
+      "damage": null,
+      "weight": 1,
+      "sharpness": 0,
+      "balance": 3,
+      "firstFound": 2,
+      "howCommon": 6,
+      "fires": "arrow",
+      "range": 12,
+      "metal": false
+    }
+  },
+  "ammunition": {
+    "arrow": {
+      "name": "arrow",
+      "damage": "1d6",
+      "bundle": [
+        5,
+        15
+      ],
+      "kind": "pierce",
+      "breaksOnFumble": true
+    },
+    "shot": {
+      "name": "sling stone",
+      "damage": "1d3",
+      "bundle": [
+        5,
+        15
+      ],
+      "kind": "crush",
+      "alsoFires": [
+        "glass",
+        "gem",
+        "rock"
+      ]
+    }
+  },
+  "rock": {
+    "name": "rock",
+    "damage": "1d3",
+    "kind": "crush"
+  }
+}

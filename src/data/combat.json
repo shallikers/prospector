@@ -1,0 +1,56 @@
+{
+  "about": "The opposed d100 roll. Attack = base + d100 x (100 + learnedMultiplier x learned) / 100, and the same for defence. Every number here is a tuning dial (stage 0 spec, sections 6 and 11.3).",
+  "learnedMultiplier": 1.5,
+  "fumbleMax": 4,
+  "openEndedMin": 96,
+  "fumbleSelfDamageOn": 1,
+  "unseenAttackBonus": 20,
+  "unseenDaggerBonus": 40,
+  "criticals": [
+    { "level": "light", "margin": 50, "multiplier": 1.5 },
+    { "level": "hard", "margin": 75, "multiplier": 2 },
+    { "level": "severe", "margin": 100, "multiplier": 3 }
+  ],
+  "effects": {
+    "about": "What a critical does, by the weapon's kind and the critical's level. bleed: damage a turn and turns. stun: turns. knockback: squares. armourIgnored: the share of armour reduction ignored.",
+    "slash": {
+      "light": { "bleed": [1, 3] },
+      "hard": { "bleed": [2, 4] },
+      "severe": { "bleed": [3, 5] }
+    },
+    "crush": {
+      "light": { "knockback": 1, "stunIfNoRoom": 1 },
+      "hard": { "stun": 2 },
+      "severe": { "knockback": 1, "stun": 3 }
+    },
+    "pierce": {
+      "light": { "armourIgnored": 0.5 },
+      "hard": { "armourIgnored": 1 },
+      "severe": { "armourIgnored": 1, "bleed": [1, 3] }
+    }
+  },
+  "sharpnessBleedFrom": 2,
+  "weightStunFrom": 3,
+  "ranged": {
+    "about": "Ranges in squares. Beyond half range, attack base drops by longRangePenalty.",
+    "slingRange": 8,
+    "bowRange": 12,
+    "thrownRange": 6,
+    "longRangePenalty": 10
+  },
+  "wands": {
+    "about": "A bolt wand attacks with base Intelligence's bonus + boltBase, learned 0. Misfire chance is misfireBase - Intelligence, in percent, at least misfireMin.",
+    "boltBase": 40,
+    "misfireBase": 30,
+    "misfireMin": 1,
+    "emptyZapChance": 0.00826446
+  },
+  "breath": {
+    "about": "A monster's breath: every 1d6 + 4 turns, a line 8 squares long, 6d6, attacking with base + perLevel x level against defence base only.",
+    "base": 50,
+    "perLevel": 2,
+    "length": 8,
+    "damage": "6d6",
+    "every": "1d6+4"
+  }
+}

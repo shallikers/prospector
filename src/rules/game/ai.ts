@@ -1,0 +1,307 @@
+import { DIRECTIONS, type Direction, STEP, add, directionTo, isDiagonal, key, samePoint, stepsBetween, type Point } from '../grid';
+import { findPath } from '../pathfinding';
+import { canAct } from './creature';
+import { chance, roll } from './dice';
+import { monsterDamage, monsterStrikes } from './fight';
+import type { Game } from './game';
+import { has, type Monster } from './monster';
+import { lanternRadius } from './prospector';
+import { breathe, monsterThrows } from './use';
+
+/**
+ * Monster behaviour. Each monster has one behaviour from the spec (section
+ * 9.3), so a player can learn it, and its specials add to that. A monster
+ * acts once for each whole action point it has.
+ */
+
+export function monsterTurn(game: Game, m: Monster): void {
+  if (!canAct(m) || m.downed > 0) return;
+  const p = game.prospector;
+  const distance = stepsBetween(m.pos, p.pos);
+
+  // Hidden monsters wait. Those that drop or rise on their prey strike when it comes next to them.
+  if (m.hidden) {
+    if (distance <= 1 && (has(m, 'drops from ceiling') || has(m, 'swallows'))) {
+      game.reveal(m);
+      monsterStrikes(game, m, 'melee');
+    }
+    return;
+  }
+
+  // A swallower digests; the game's turn handles the damage.
+  if (p.conditions.swallowedBy === m.id) return;
+
+  timedSpecials(game, m);
+  if (!m.alive || game.ending) return;
+
+  // Neutral and friendly monsters, and loners, go their own way until attacked.
+  if (!m.hostile || (m.def.behaviour === 'loner' && !m.provoked)) {
+    if (m.def.behaviour === 'loner' && chance(game.random, 0.5)) return;
+    wander(game, m);
+    return;
+  }
+
+  if (!m.noticed || !m.lastSeen) {
+    if (has(m, 'wanders') || chance(game.random, 1 / 3)) wander(game, m);
+    return;
+  }
+
+  if (m.conditions.inPit > 0) {
+    if (distance <= 1 && mayStrike(game, m, p.pos)) monsterStrikes(game, m, 'melee');
+    return;
+  }
+
+  // Held prey: a grabber does its damage again, with no roll.
+  if (p.conditions.heldBy === m.id && has(m, 'grabs') && distance <= 1) {
+    game.hurtProspector(Math.max(1, monsterDamage(game, m)), `the grip of ${m.def.name}`, m.kind);
+    return;
+  }
+
+  // Running away: from wounds, a scroll, or scattering.
+  if (m.conditions.fleeing > 0 || m.scattering > 0) {
+    if (!stepAway(game, m) && distance <= 1 && mayStrike(game, m, p.pos)) monsterStrikes(game, m, 'melee');
+    return;
+  }
+
+  const seesNow = game.lineOfSight.has(key(m.pos)) && distance <= 10;
+
+  // Breath, when the prospector is in a straight line within 8 and the way is clear.
+  if ((m.timers.breath ?? 1) <= 0 && seesNow) {
+    const d = straightLine(m.pos, p.pos);
+    if (d && distance <= 8 && lineClear(game, m.pos, p.pos)) {
+      breathe(game, m, d);
+      m.timers.breath = roll(game.random, '1d6+4');
+      return;
+    }
+  }
+
+  // Throwers keep their distance and throw while they have something to throw.
+  const throws = (m.def.behaviour === 'thrower' || has(m, 'throws')) && m.throws > 0;
+  if (throws && seesNow && distance >= 2 && distance <= 6 && straightLine(m.pos, p.pos) && lineClear(game, m.pos, p.pos)) {
+    monsterThrows(game, m);
+    return;
+  }
+  if (m.def.behaviour === 'thrower' && m.throws > 0 && distance < 3) {
+    if (stepAway(game, m)) return;
+  }
+
+  if (distance <= 1) {
+    if (mayStrike(game, m, p.pos)) {
+      monsterStrikes(game, m, 'melee');
+      return;
+    }
+  }
+
+  if (m.def.behaviour === 'trap' || m.stats.damage.dice === 0 && m.def.behaviour !== 'thrower') {
+    return;
+  }
+
+  // Clever monsters wait out of sight at doors and corners rather than chase blind.
+  if (m.def.behaviour === 'clever' && !seesNow) return;
+
+  // Erratic movers go astray one move in three.
+  if (has(m, 'erratic') && chance(game.random, 1 / 3)) {
+    wander(game, m);
+    return;
+  }
+
+  const target = seesNow ? p.pos : m.lastSeen;
+  if (samePoint(m.pos, target)) {
+    m.lastSeen = null;
+    m.noticed = false;
+    return;
+  }
+  // Hoarders and hoard guards stay within 5 squares of home.
+  const tethered = m.def.behaviour === 'hoarder' || has(m, 'guards hoard');
+  approach(game, m, target, tethered ? m.home : null);
+}
+
+/** Whether a monster may strike a neighbouring square: not diagonally through a doorway, and not diagonally at all if it moves only in straight lines. */
+function mayStrike(game: Game, m: Monster, at: Point): boolean {
+  const step = { x: at.x - m.pos.x, y: at.y - m.pos.y };
+  if (isDiagonal(step) && has(m, 'straight lines only')) return false;
+  if (isDiagonal(step) && (game.level.square(m.pos) === 'door' || game.level.square(at) === 'door')) return false;
+  return m.stats.damage.dice > 0 || m.def.specials.length > 0;
+}
+
+/** Whether a monster may step from one square to the next. */
+export function mayEnter(game: Game, m: Monster, from: Point, to: Point, digging = false): boolean {
+  const level = game.level;
+  if (!level.inside(to) || game.isProspectorAt(to) || level.monsterAt(to)) return false;
+  const step = { x: to.x - from.x, y: to.y - from.y };
+  if (isDiagonal(step)) {
+    if (has(m, 'straight lines only')) return false;
+    if (level.square(from) === 'door' || level.square(to) === 'door') return false;
+  }
+  const square = level.square(to);
+  let ok = level.walkable(to);
+  if (square === 'chasm' && has(m, 'flies')) ok = true;
+  if (digging && (has(m, 'through rock') || has(m, 'digs')) && level.diggable(to)) ok = true;
+  if (!ok) return false;
+  if (m.def.behaviour === 'dark dweller' && level.lit(to) && !level.lit(from)) return false;
+  if (has(m, 'shuns light')) {
+    const p = game.prospector;
+    if (level.lit(to) || stepsBetween(to, p.pos) <= lanternRadius(p)) return false;
+  }
+  return true;
+}
+
+function moveTo(game: Game, m: Monster, to: Point): void {
+  const level = game.level;
+  if (has(m, 'digs') && !has(m, 'through rock') && level.diggable(to)) {
+    level.setSquare(to, level.square(to) === 'rock' ? 'corridor' : 'door');
+  }
+  const from = { ...m.pos };
+  m.pos = { ...to };
+  game.emit({ kind: 'moved', who: m.id, from, to: { ...to } });
+  // A half-dug pit trips a monster that walks into it.
+  const dug = level.digs.get(key(to)) ?? 0;
+  if (dug > 0 && !has(m, 'flies')) {
+    m.conditions.inPit = dug + 1;
+    game.emit({ kind: 'trapSprung', trap: 'pit', at: { ...to }, who: m.id });
+  }
+}
+
+/**
+ * Head for a point, staying near home if tethered. With a clear line, a
+ * step straight towards it does; otherwise it finds a way round.
+ */
+function approach(game: Game, m: Monster, target: Point, home: Point | null): void {
+  const now = stepsBetween(m.pos, target);
+  let next: Point | null = null;
+  if (lineClear(game, m.pos, target)) {
+    next = bestStep(game, m, (at) => -stepsBetween(at, target), true);
+    if (next && stepsBetween(next, target) >= now) next = null;
+  }
+  if (!next) {
+    const path = findPath(m.pos, target, (from, to) => samePoint(to, target) || mayEnter(game, m, from, to, true), 400);
+    const first = path?.[0];
+    if (first && samePoint(first, target)) return;
+    next = first ?? bestStep(game, m, (at) => -stepsBetween(at, target), true);
+  }
+  if (!next) return;
+  if (home && stepsBetween(next, home) > 5) return;
+  moveTo(game, m, next);
+}
+
+/** The neighbouring square it may enter that scores highest, or null. Ties are broken at random. */
+function bestStep(game: Game, m: Monster, score: (at: Point) => number, digging = false): Point | null {
+  let best: Point[] = [];
+  let top = Number.NEGATIVE_INFINITY;
+  for (const d of DIRECTIONS) {
+    const at = add(m.pos, STEP[d]);
+    if (!mayEnter(game, m, m.pos, at, digging)) continue;
+    const s = score(at);
+    if (s > top) {
+      top = s;
+      best = [at];
+    } else if (s === top) best.push(at);
+  }
+  return best.length > 0 ? best[game.random.int(0, best.length - 1)]! : null;
+}
+
+/** Step away from the prospector. Returns false if cornered. */
+function stepAway(game: Game, m: Monster): boolean {
+  const p = game.prospector;
+  const now = stepsBetween(m.pos, p.pos);
+  const next = bestStep(game, m, (at) => stepsBetween(at, p.pos));
+  if (!next || stepsBetween(next, p.pos) < now) return false;
+  moveTo(game, m, next);
+  return true;
+}
+
+/** A random step. Loners keep away from other monsters. Hoarders stay near home. */
+function wander(game: Game, m: Monster): void {
+  const loner = m.def.behaviour === 'loner';
+  const tethered = m.def.behaviour === 'hoarder' || has(m, 'guards hoard') || m.def.behaviour === 'trap';
+  if (m.def.behaviour === 'trap') return;
+  const next = bestStep(game, m, (at) => {
+    let s = game.random.next();
+    if (loner && game.level.monsters.some((o) => o !== m && o.alive && stepsBetween(o.pos, at) <= 1)) s -= 2;
+    if (tethered && stepsBetween(at, m.home) > 5) s -= 10;
+    return s;
+  });
+  if (next && !(tethered && stepsBetween(next, m.home) > 5)) moveTo(game, m, next);
+}
+
+/** Specials on timers: summoning, spreading, webs and healing allies. */
+function timedSpecials(game: Game, m: Monster): void {
+  const level = game.level;
+  if (has(m, 'summons') && (m.timers.summon ?? 1) <= 0) {
+    m.timers.summon = 10;
+    if (m.noticed && m.summoned < 6) {
+      const count = Math.min(6 - m.summoned, roll(game.random, '1d3'));
+      for (let n = 0; n < count; n++) {
+        const at = game.freeNeighbour(m.pos);
+        if (!at) break;
+        const kin = game.spawn(m.kind, at, m.group, true);
+        // Called kin do not call more of their own, or numbers would grow without end.
+        kin.summoned = 6;
+        kin.noticed = true;
+        kin.lastSeen = m.lastSeen ? { ...m.lastSeen } : null;
+        m.summoned++;
+        game.emit({ kind: 'appeared', who: kin.id, at, why: 'summoned' });
+      }
+    }
+  }
+  if (has(m, 'spreads') && (m.timers.spread ?? 1) <= 0) {
+    m.timers.spread = 50;
+    if (chance(game.random, 0.1)) {
+      const at = game.freeNeighbour(m.pos);
+      if (at) {
+        const copy = game.spawn(m.kind, at, m.group, true);
+        // Only the first grows copies, so a patch spreads but never fills the level.
+        delete copy.timers.spread;
+        game.emit({ kind: 'appeared', who: copy.id, at, why: 'spread' });
+      }
+    }
+  }
+  if (has(m, 'webs') && (m.timers.web ?? 1) <= 0) {
+    m.timers.web = 10;
+    const at = game.freeNeighbour(m.pos);
+    if (at) {
+      level.webs.add(key(at));
+      game.emit({ kind: 'effect', code: 'web', who: m.id, detail: key(at) });
+    }
+  }
+  if (has(m, 'heals others') && (m.timers.heal ?? 1) <= 0) {
+    m.timers.heal = 3;
+    const hurt = level.monsters.find(
+      (o) => o !== m && o.alive && o.hostile === m.hostile && o.health < o.maxHealth && stepsBetween(o.pos, m.pos) <= 8 && lineClear(game, m.pos, o.pos),
+    );
+    if (hurt) game.heal(hurt, roll(game.random, '1d8'), `${m.def.name}'s healing`);
+  }
+}
+
+/** The direction from a to b if b lies on a straight or diagonal line from a. */
+export function straightLine(a: Point, b: Point): Direction | null {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  if (dx === 0 && dy === 0) return null;
+  if (dx !== 0 && dy !== 0 && Math.abs(dx) !== Math.abs(dy)) return null;
+  return directionTo({ x: 0, y: 0 }, { x: Math.sign(dx), y: Math.sign(dy) });
+}
+
+/** Whether nothing opaque lies between two squares, by Bresenham's line. */
+export function lineClear(game: Game, a: Point, b: Point): boolean {
+  let x = a.x;
+  let y = a.y;
+  const dx = Math.abs(b.x - a.x);
+  const dy = -Math.abs(b.y - a.y);
+  const sx = a.x < b.x ? 1 : -1;
+  const sy = a.y < b.y ? 1 : -1;
+  let err = dx + dy;
+  for (;;) {
+    if (x === b.x && y === b.y) return true;
+    if (!(x === a.x && y === a.y) && game.level.opaque({ x, y })) return false;
+    const e2 = 2 * err;
+    if (e2 >= dy) {
+      err += dy;
+      x += sx;
+    }
+    if (e2 <= dx) {
+      err += dx;
+      y += sy;
+    }
+  }
+}

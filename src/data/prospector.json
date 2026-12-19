@@ -1,0 +1,171 @@
+{
+  "about": "The prospector: stats, health, skills, growth and experience (stage 0 spec, section 5).",
+  "stats": {
+    "about": "Each stat is rolled as 4d6, keeping the best three. A stat's bonus is (stat - 10) x bonusPerPoint.",
+    "names": [
+      "strength",
+      "dexterity",
+      "constitution",
+      "intelligence",
+      "wisdom"
+    ],
+    "roll": "4d6k3",
+    "bonusPerPoint": 3,
+    "floor": 3,
+    "strengthDamagePerPoint": 0.4,
+    "poisonResistPerConstitution": 3,
+    "poisonResistMax": 95,
+    "obeliskWisdomPerPoint": 0.05,
+    "useGainCap": 16,
+    "useGainHits": 30,
+    "useGainChance": 0.25
+  },
+  "bag": {
+    "about": "The bag holds baseSlots + Strength slots.",
+    "baseSlots": 16
+  },
+  "health": {
+    "startBase": 6,
+    "perLevel": "1d8",
+    "perLevelConstitution": 0.5,
+    "regenEvery": {
+      "about": "Turns per point of health, by experience level. Levels between are filled in evenly.",
+      "1": 10,
+      "10": 3
+    },
+    "regenCap": 0.5,
+    "snore": {
+      "afterWaits": 4,
+      "chance": 10,
+      "lessPer10Sneaking": 1,
+      "min": 2,
+      "wakeRange": 10,
+      "hearRange": 20
+    }
+  },
+  "skills": {
+    "about": "Each skill's starting base and learned value.",
+    "start": {
+      "blades": [
+        5,
+        0
+      ],
+      "axesAndPicks": [
+        15,
+        10
+      ],
+      "macesAndHammers": [
+        5,
+        0
+      ],
+      "spearsAndStaves": [
+        5,
+        0
+      ],
+      "missiles": [
+        5,
+        0
+      ],
+      "shields": [
+        0,
+        0
+      ],
+      "throwing": [
+        5,
+        0
+      ],
+      "sneaking": [
+        5,
+        0
+      ],
+      "intuition": [
+        5,
+        0
+      ],
+      "gemKnowledge": [
+        10,
+        0
+      ],
+      "mining": [
+        20,
+        0
+      ],
+      "smithing": [
+        5,
+        0
+      ],
+      "monsterLore": [
+        5,
+        0
+      ],
+      "cartography": [
+        0,
+        0
+      ]
+    },
+    "growth": "1d6",
+    "sneakingWakeChance": 25,
+    "sneakingRange": 6,
+    "searchBonus": 25,
+    "miningTurns": {
+      "base": 5,
+      "perPoint": 0.04,
+      "min": 1
+    }
+  },
+  "experience": {
+    "table": [
+      0,
+      20,
+      40,
+      80,
+      160,
+      320,
+      640,
+      1280,
+      2560,
+      5120,
+      10000,
+      20000,
+      40000,
+      80000
+    ],
+    "stepAfterTable": 40000,
+    "newDeepestPerLevel": 10,
+    "obelisk": 20,
+    "identifyByUse": 5
+  },
+  "startingKit": [
+    {
+      "kind": "weapon",
+      "id": "pick",
+      "quality": "plain",
+      "enchantment": 0,
+      "wielded": true,
+      "known": true
+    },
+    {
+      "kind": "armour",
+      "id": "light",
+      "enchantment": 0,
+      "worn": true,
+      "known": true
+    },
+    {
+      "kind": "potion",
+      "random": true
+    },
+    {
+      "kind": "rock",
+      "count": 3
+    }
+  ],
+  "speed": 1,
+  "lantern": {
+    "about": "The lantern lights this many squares around the prospector in the dark. Night sight raises it.",
+    "radius": 2,
+    "nightSight": 5,
+    "dimmed": 1,
+    "memoryKeep": 0.5
+  }
+}
