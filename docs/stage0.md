@@ -321,7 +321,7 @@ Each stat is rolled as 4d6, keeping the best three, so it runs from 3 to 18. A s
 
 A stat’s total is its roll, plus gains from levels, plus potions and rings while they last. It never goes below 3 and has no ceiling: every point counts, past 18 too.
 
-**The bag.** Nothing has a carry weight. The bag holds 16 + Strength slots, one per letter, so Strength 10 gives Hack’s 26, a to z. Each point of Strength adds or takes away a slot; past z, slots carry on with A to Z. Things of the same kind stack in one slot: 3 rocks, 2 fizzy blue potions, 15 arrows, or several gems of one colour. Worn and wielded things use slots too. If Strength falls, for example when a potion wears off, nothing is dropped, but nothing new can be picked up until the bag is back within its slots.
+**The bag.** Nothing has a carry weight. The bag holds 16 + Strength slots, one per letter, so Strength 10 gives Hack’s 26, a to z. Each point of Strength adds or takes away a slot; past z, slots carry on with A to Z. Things of the same kind stack in one slot: 3 rocks, 2 fizzy blue potions, 15 arrows, or several gems of one kind. Unknown stones stack only with their own kind: a red gem and a piece of red glass take two slots, even before the prospector knows which is which. Worn and wielded things use slots too. If Strength falls, for example when a potion wears off, nothing is dropped, but nothing new can be picked up until the bag is back within its slots.
 
 ### 5.2 Health
 
@@ -1069,5 +1069,6 @@ Claude filled in these points to make the spec complete. Steve approved each one
 - [x] Sleep and waking. Approved: 60% of monsters start asleep; late arrivals at 1 in 70 turns, awake; fighting gives each sleeper in the room, or within 5 squares in a passage, a 15% chance a turn to wake.
 - [x] The score. Approved: do or die; 1,000 per level reached, full gem values win or die, 50,000 for the amulet; no points for skills, stats or experience, which show on the end screen instead.
 - [x] The balance targets in section 11.2. Approved, with three skill levels: skilled wins 1 in 20 to 1 in 10, very skilled 1 in 5 to 1 in 3, no style above 1 in 2.
+- [x] Unknown stones of one colour. Approved on 19 December 2026: they stack only with their own kind, so a gem and glass of one colour take two slots before they are sorted.
 
 All are agreed. Stage 0 is ready to build.

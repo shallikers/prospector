@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Action } from '../../../src/rules/game/action';
 import type { GameEvent } from '../../../src/rules/game/events';
 import { Game } from '../../../src/rules/game/game';
+import { stoneColour } from '../../../src/rules/game/items';
 import { Level } from '../../../src/rules/game/level';
 import { MAP, STATS, testGame } from './helpers';
 
@@ -130,6 +131,20 @@ describe('items', () => {
     g.level.addItem(g.prospector.pos, g.factory.scroll('light'));
     expect(kinds(g.act({ kind: 'pickUp' }))).toContain('blocked');
     expect(g.prospector.bag).toHaveLength(30);
+  });
+
+  it('keeps an unknown gem and glass of one colour in two slots, and stacks each with its own kind', () => {
+    const g = testGame(1, MAP, { noKit: true });
+    const gem = g.factory.gem('garnet');
+    const colour = stoneColour(gem);
+    g.level.addItem(g.prospector.pos, gem);
+    g.level.addItem(g.prospector.pos, g.factory.glass(colour));
+    g.level.addItem(g.prospector.pos, g.factory.gem('garnet'));
+    g.act({ kind: 'pickUp' });
+    expect(g.prospector.bag.map((i) => [i.kind, i.count])).toEqual([
+      ['gem', 2],
+      ['glass', 1],
+    ]);
   });
 
   it('sorts stones for certain with a touchstone in the bag', () => {
