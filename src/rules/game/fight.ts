@@ -5,7 +5,7 @@ import { ARMOUR, type ArmourId, COMBAT, type CriticalLevel, type DamageKind, WEA
 import { chance, roll, tenth } from './dice';
 import type { Game } from './game';
 import type { Item } from './items';
-import { canFlee, has, type Monster, monsterAttackBase } from './monster';
+import { canFlee, has, type Monster, monsterAttackBase, RULES } from './monster';
 import {
   armourReduction,
   attackNumbers,
@@ -127,13 +127,13 @@ export function prospectorStrikes(game: Game, m: Monster, s: Strike, thrown?: It
 function hitSpecials(game: Game, m: Monster, metal: boolean): void {
   const p = game.prospector;
   if (has(m, 'paralysing gaze') && p.conditions.blind === 0) {
-    const turns = roll(game.random, '2d20');
+    const turns = roll(game.random, RULES.paralysingGaze);
     p.conditions.paralysed = Math.max(p.conditions.paralysed, turns);
     game.emit({ kind: 'condition', who: 'prospector', condition: 'paralysed', turns, cause: `the gaze of ${aName(m.def.name)}` });
   }
-  if (has(m, 'stinging touch')) game.hurtProspector(roll(game.random, '1d4'), `touching ${aName(m.def.name)}`, m.kind);
+  if (has(m, 'stinging touch')) game.hurtProspector(roll(game.random, RULES.stingingTouch), `touching ${aName(m.def.name)}`, m.kind);
   const weapon = wieldedWeapon(p);
-  if (has(m, 'corrodes weapons') && weapon && metal && chance(game.random, 0.25)) wear(game, weapon, 'corroded');
+  if (has(m, 'corrodes weapons') && weapon && metal && chance(game.random, RULES.corrodeChance)) wear(game, weapon, 'corroded');
   if (has(m, 'splits') && metal && m.alive && m.health >= 2) {
     const at = game.freeNeighbour(m.pos);
     if (at) {
@@ -175,7 +175,7 @@ export function provoke(game: Game, m: Monster): void {
   m.hostile = true;
   if (has(m, 'warns kin') || m.def.behaviour === 'friendly') {
     for (const kin of game.level.monsters) {
-      if (kin !== m && kin.alive && kin.kind === m.kind && Math.max(Math.abs(kin.pos.x - m.pos.x), Math.abs(kin.pos.y - m.pos.y)) <= 10) {
+      if (kin !== m && kin.alive && kin.kind === m.kind && Math.max(Math.abs(kin.pos.x - m.pos.x), Math.abs(kin.pos.y - m.pos.y)) <= RULES.warnsKinRange) {
         game.wake(kin, 'its kin was attacked');
         kin.hostile = true;
         kin.provoked = true;
@@ -189,18 +189,18 @@ export function provoke(game: Game, m: Monster): void {
 /** After a wound: monsters flee, teleport or scatter as their nature says. */
 export function afterWound(game: Game, m: Monster): void {
   if (m.health <= 0) return;
-  if (has(m, 'teleports') && m.health < m.maxHealth / 2) {
+  if (has(m, 'teleports') && m.health < m.maxHealth * RULES.teleportBelow) {
     const to = game.randomFreeSquare();
     if (to) {
       m.pos = to;
       game.emit({ kind: 'teleported', who: m.id, to });
     }
   }
-  if (has(m, 'scatters') && m.health < m.maxHealth / 2 && m.timers.scattered === undefined) {
-    m.scattering = 5;
+  if (has(m, 'scatters') && m.health < m.maxHealth * RULES.scatterBelow && m.timers.scattered === undefined) {
+    m.scattering = RULES.scatterTurns;
     m.timers.scattered = Number.POSITIVE_INFINITY;
   }
-  const fleeAt = m.def.behaviour === 'clever' ? 0.5 : 0.25;
+  const fleeAt = m.def.behaviour === 'clever' ? RULES.cleverRetreatBelow : RULES.fleeBelow;
   if (canFlee(m) && m.health < m.maxHealth * fleeAt && m.conditions.fleeing === 0) {
     m.conditions.fleeing = Number.POSITIVE_INFINITY;
     game.emit({ kind: 'fled', who: m.id });
@@ -221,7 +221,7 @@ export function monsterDamage(game: Game, m: Monster): number {
 
 /** A monster strikes the prospector in melee, or with a thrown missile. */
 export function monsterStrikes(game: Game, m: Monster, how: 'melee' | 'throw'): Exchange {
-  const ambush = m.ambush ? 20 : 0;
+  const ambush = m.ambush ? RULES.ambushBonus : 0;
   m.ambush = false;
   const strike: Strike = {
     with: how === 'throw' ? 'a thrown missile' : m.def.name,
@@ -270,12 +270,12 @@ export function strikeProspector(game: Game, m: Monster, s: Strike): Exchange {
 function touchSpecials(game: Game, m: Monster): void {
   const p = game.prospector;
   const who = aName(m.def.name);
-  if (has(m, 'poison')) game.poison('1d6', `${who}'s poison`, m.kind);
+  if (has(m, 'poison')) game.poison(`${who}'s poison`, m.kind);
   if (game.ending) return;
-  if (has(m, 'fire touch')) game.hurtProspector(roll(game.random, '1d6'), `${who}'s fiery touch`, m.kind);
+  if (has(m, 'fire touch')) game.hurtProspector(roll(game.random, RULES.fireTouch), `${who}'s fiery touch`, m.kind);
   if (game.ending) return;
   if (has(m, 'sleep bite') && !game.resists()) {
-    const turns = roll(game.random, '1d10');
+    const turns = roll(game.random, RULES.sleepBite);
     p.conditions.asleep = Math.max(p.conditions.asleep, turns);
     game.emit({ kind: 'condition', who: 'prospector', condition: 'asleep', turns, cause: `${who}'s bite` });
   }
@@ -293,11 +293,11 @@ function touchSpecials(game: Game, m: Monster): void {
     const level = game.level;
     for (const at of [...level.seen]) {
       const [x, y] = at.split(',').map(Number) as [number, number];
-      if (Math.max(Math.abs(x - p.pos.x), Math.abs(y - p.pos.y)) <= 8) level.seen.delete(at);
+      if (Math.max(Math.abs(x - p.pos.x), Math.abs(y - p.pos.y)) <= RULES.drainMemoryRange) level.seen.delete(at);
     }
     game.emit({ kind: 'effect', code: 'memoryDrained', who: m.id });
   }
-  if (has(m, 'rusts metal') && chance(game.random, 0.5)) {
+  if (has(m, 'rusts metal') && chance(game.random, RULES.rustChance)) {
     const armour = wornArmour(p);
     const weapon = wieldedWeapon(p);
     if (armour && armourMetal(armour.type)) wear(game, armour, 'rusted');
@@ -350,7 +350,7 @@ export function removeFromBag(game: Game, item: Item, count: number): void {
 }
 
 /** What a critical does beyond the multiplier: bleeding, stuns and knockback. */
-function applyCritical(game: Game, attacker: Creature, defender: Creature, s: Strike, level: CriticalLevel, effect: CriticalEffect): void {
+export function applyCritical(game: Game, attacker: Creature, defender: Creature, s: Strike, level: CriticalLevel, effect: CriticalEffect): void {
   const who = defender.id as Monster['id'] | 'prospector';
   const extraBleed = Math.max(0, (s.sharpness ?? 0) - COMBAT.sharpnessBleedFrom);
   const extraStun = Math.max(0, (s.weight ?? 0) - COMBAT.weightStunFrom);
@@ -364,7 +364,7 @@ function applyCritical(game: Game, attacker: Creature, defender: Creature, s: St
   if (effect.bleed) {
     const [amount, turns] = effect.bleed;
     const total = turns + extraBleed;
-    defender.conditions.bleeds.push({ amount, turns: total });
+    defender.conditions.bleeds.push({ amount, turns: total, byProspector: attacker.id === 'prospector' });
     game.emit({ kind: 'condition', who, condition: 'bleeding', turns: total, cause: `a ${level} critical` });
   }
   if (knockback > 0) {

@@ -167,5 +167,12 @@
     "nightSight": 5,
     "dimmed": 1,
     "memoryKeep": 0.5
-  }
+  },
+  "score": {
+    "about": "Score: perLevel for each level of the deepest reached, gems at full value, and amuletEscape for a win.",
+    "perLevel": 1000,
+    "amuletEscape": 50000
+  },
+  "fallDamage": "1d6",
+  "defenceCore": 10
 }

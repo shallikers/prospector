@@ -2,10 +2,10 @@ import { type Direction, STEP, add, key, stepsBetween, type Point } from '../gri
 import type { Aim } from './action';
 import { blocked, inUse, mapLevel } from './actions';
 import { exchange } from './combat';
-import { type Creature } from './creature';
-import { COMBAT, ITEMS, type PotionId, statBonus, WEAPONS, weapon } from './data';
+import { type Creature, helpless } from './creature';
+import { ARMOUR, COMBAT, ITEMS, type PotionId, PROSPECTOR, statBonus, WEAPONS, weapon } from './data';
 import { chance, roll, tenth } from './dice';
-import { aName, afterWound, creatureAt, prospectorStrikes, provoke, removeFromBag, type Strike, strikeProspector, traceLine } from './fight';
+import { aName, afterWound, creatureAt, monsterDamage, prospectorStrikes, provoke, removeFromBag, type Strike, strikeProspector, traceLine } from './fight';
 import type { Game } from './game';
 import { type Item, isCursed, type PotionItem, type WandItem } from './items';
 import { has, type Monster, pickMonsterKind } from './monster';
@@ -99,7 +99,7 @@ function potionOnProspector(game: Game, type: PotionId): boolean {
     case 'levitation':
       return set('levitating', 'levitating');
     case 'poison':
-      game.poison('1d6', 'a potion of poison', null);
+      game.poison('a potion of poison', null);
       return true;
     case 'confusion':
       return set('confused', 'confused');
@@ -200,6 +200,10 @@ function scroll(game: Game, type: Item['type'], target?: number): boolean {
         p.pos = to;
         p.conditions.heldBy = null;
         p.conditions.inPit = 0;
+        if (p.conditions.swallowedBy) {
+          p.conditions.swallowedBy = null;
+          game.emit({ kind: 'recovered', who: 'prospector', condition: 'swallowed' });
+        }
         game.emit({ kind: 'teleported', who: 'prospector', to });
       }
       return true;
@@ -379,10 +383,11 @@ function wand(game: Game, it: WandItem, aim: Aim): boolean {
     const m = line.map((at) => game.level.monsterAt(at)).find((x): x is Monster => x !== undefined);
     if (!m) return false;
     const seen = game.sees(m);
+    const defenceless = helpless(m) || m.downed > 0;
     provoke(game, m);
     switch (it.type) {
       case 'striking': {
-        const ex = exchange(game.random, boltSide(game), { base: m.stats.defenceBase, learned: m.stats.defenceLearned }, {});
+        const ex = exchange(game.random, boltSide(game), { base: m.stats.defenceBase, learned: m.stats.defenceLearned }, { helpless: defenceless });
         game.emit({ kind: 'attacked', attacker: 'prospector', defender: m.id, with: label, exchange: ex, unseen: false, ranged: true });
         if (!ex.hit) return false;
         game.hurtMonster(m, roll(game.random, def.damage!), 'a force bolt', true);
@@ -445,7 +450,7 @@ function rayHits(game: Game, c: Creature, type: WandItem['type'], def: { damage?
   }
   if (c === p) {
     const d = defenceNumbers(p);
-    const ex = exchange(game.random, boltSide(game), d, {});
+    const ex = exchange(game.random, boltSide(game), d, { helpless: helpless(p) });
     game.emit({ kind: 'attacked', attacker: 'prospector', defender: 'prospector', with: label, exchange: ex, unseen: false, ranged: true });
     if (!ex.hit) return;
     game.hurtProspector(roll(game.random, def.damage!), `their own ${label}`, null);
@@ -457,8 +462,9 @@ function rayHits(game: Game, c: Creature, type: WandItem['type'], def: { damage?
     return;
   }
   const m = c as Monster;
+  const defenceless = helpless(m) || m.downed > 0;
   provoke(game, m);
-  const ex = exchange(game.random, boltSide(game), { base: m.stats.defenceBase, learned: m.stats.defenceLearned }, {});
+  const ex = exchange(game.random, boltSide(game), { base: m.stats.defenceBase, learned: m.stats.defenceLearned }, { helpless: defenceless });
   game.emit({ kind: 'attacked', attacker: 'prospector', defender: m.id, with: label, exchange: { ...ex, critical: null }, unseen: false, ranged: true });
   if (!ex.hit) return;
   game.hurtMonster(m, roll(game.random, def.damage!), label, true);
@@ -486,7 +492,7 @@ function digWand(game: Game, aim: Aim, length: number): boolean {
     if (stage >= 4) {
       level.digs.delete(at);
       game.changeLevel(game.depth + 1, 'dug');
-      game.hurtProspector(roll(game.random, '1d6'), 'a fall', null);
+      game.hurtProspector(roll(game.random, PROSPECTOR.fallDamage), 'a fall', null);
     }
     return true;
   }
@@ -525,17 +531,24 @@ export function throwItem(game: Game, uid: number, direction: Direction): number
     const unseen = !m.noticed && !has(m, 'never surprised');
     const longRange = distance > range / 2 && !def?.noThrowPenalty ? COMBAT.ranged.longRangePenalty : 0;
     const skill = p.skills.throwing;
-    let base = statBonus(stat(p, 'dexterity')) + skill.base - longRange;
+    const shield = heldShield(p);
+    let base = statBonus(stat(p, 'dexterity')) + skill.base - longRange - (shield ? ARMOUR.shields[shield.type].attackPenalty : 0);
     let learned = skill.learned;
     if (unseen) base += def?.unseenBonus ?? COMBAT.unseenAttackBonus;
     let damage = (): number => roll(game.random, '1d2');
     let kind: Strike['kind'] = 'crush';
     if (one.kind === 'weapon' && def) {
       base += WEAPONS.balancePerPoint * (one.balance - WEAPONS.balanceFrom);
+      // A weapon too heavy for the thrower's Strength loses accuracy, as in melee.
+      const short = WEAPONS.strengthNeedBase + WEAPONS.strengthNeedPerWeight * def.weight - stat(p, 'strength');
+      if (short > 0) base -= short * WEAPONS.strengthShortPenalty;
       learned += WEAPONS.quality[one.quality] + WEAPONS.enchantmentPerPoint.attackLearned * one.enchantment;
       if (def.throwable) {
         damage = () =>
-          roll(game.random, def.damage ?? '1d2') + strengthDamage(p) + one.enchantment + Math.max(0, one.sharpness - WEAPONS.sharpnessDamageFrom);
+          roll(game.random, def.damage ?? '1d2') +
+          strengthDamage(p) +
+          WEAPONS.enchantmentPerPoint.damage * one.enchantment +
+          Math.max(0, one.sharpness - WEAPONS.sharpnessDamageFrom);
         kind = def.kind;
       }
     } else if (one.kind === 'rock' || one.kind === 'gem' || one.kind === 'glass') {
@@ -576,7 +589,7 @@ export function fire(game: Game, direction: Direction, uid?: number): number {
     return {
       with: name.shown,
       attack: { base, learned },
-      damage: () => roll(game.random, shot.damage) + launcher.enchantment,
+      damage: () => roll(game.random, shot.damage) + WEAPONS.enchantmentPerPoint.damage * launcher.enchantment,
       kind: shot.kind as Strike['kind'],
       melee: false,
       ranged: true,
@@ -627,7 +640,7 @@ export function monsterThrows(game: Game, m: Monster): void {
   strikeProspector(game, m, {
     with: `${aName(m.def.name)}'s missile`,
     attack: { base: m.stats.attackBase, learned: m.stats.attackLearned },
-    damage: () => (m.stats.damage.dice === 0 ? 1 : roll(game.random, `${m.stats.damage.dice}d${m.stats.damage.sides}`) + m.stats.damage.bonus),
+    damage: () => Math.max(1, monsterDamage(game, m)),
     kind: m.def.kind,
     melee: false,
     ranged: true,

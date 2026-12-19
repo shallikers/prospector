@@ -3,6 +3,7 @@ import type { Point } from '../grid';
 import scales from '../../data/monsterScales.json';
 import { type Behaviour, type MonsterDefinition, MONSTERS, type MonsterStats, monsterStats, type Special } from '../monsterStats';
 import { type Creature, freshConditions } from './creature';
+import { COMBAT } from './data';
 import { chance, roll } from './dice';
 import type { Item } from './items';
 
@@ -56,6 +57,9 @@ export function has(m: Monster, special: Special): boolean {
   return m.def.specials.includes(special);
 }
 
+/** How behaviours and specials work in play: the tuning dials from monsterScales.json. */
+export const RULES = scales.rules;
+
 /** Monsters that wait for stage 1. */
 export const NOT_IN_STAGE_0: ReadonlySet<string> = new Set(scales.placement.notInStage0);
 
@@ -86,7 +90,7 @@ export function makeMonster(random: SeededRandom, serial: number, kind: string, 
     group,
     home: { ...at },
     carried: [],
-    throws: def.specials.includes('throws') || def.behaviour === 'thrower' ? roll(random, '1d4+2') : 0,
+    throws: def.specials.includes('throws') || def.behaviour === 'thrower' ? roll(random, scales.rules.throws) : 0,
     timers: {},
     downed: 0,
     summoned: 0,
@@ -97,11 +101,11 @@ export function makeMonster(random: SeededRandom, serial: number, kind: string, 
     lore: null,
     ambush: def.specials.includes('drops from ceiling'),
   };
-  if (has(m, 'fire breath') || has(m, 'cold breath') || has(m, 'lightning breath')) m.timers.breath = roll(random, '1d6+4');
-  if (has(m, 'webs')) m.timers.web = 10;
-  if (has(m, 'summons')) m.timers.summon = 10;
-  if (has(m, 'heals others')) m.timers.heal = 3;
-  if (has(m, 'spreads')) m.timers.spread = 50;
+  if (has(m, 'fire breath') || has(m, 'cold breath') || has(m, 'lightning breath')) m.timers.breath = roll(random, COMBAT.breath.every);
+  if (has(m, 'webs')) m.timers.web = scales.rules.webs.every;
+  if (has(m, 'summons')) m.timers.summon = scales.rules.summons.every;
+  if (has(m, 'heals others')) m.timers.heal = scales.rules.healsOthers.every;
+  if (has(m, 'spreads')) m.timers.spread = scales.rules.spreads.every;
   // Guardians wait behind locked doors until the amulet is taken.
   if (has(m, 'guardian')) m.conditions.asleep = Number.POSITIVE_INFINITY;
   else if (chance(random, scales.placement.asleepChance)) m.conditions.asleep = Number.POSITIVE_INFINITY;
@@ -133,8 +137,8 @@ export function canFlee(m: Monster): boolean {
 /** A monster's attack base, with any bonuses from its condition and its leader. */
 export function monsterAttackBase(m: Monster, led: boolean): number {
   let base = m.stats.attackBase;
-  if (led) base += 10;
-  if (has(m, 'berserk')) base += 10 * Math.floor(((m.maxHealth - m.health) / m.maxHealth) * 4);
+  if (led) base += scales.rules.leadsBonus;
+  if (has(m, 'berserk')) base += scales.rules.berserkPerQuarter * Math.floor(((m.maxHealth - m.health) / m.maxHealth) * 4);
   return base;
 }
 

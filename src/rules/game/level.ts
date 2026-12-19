@@ -1,6 +1,7 @@
 import type { Point } from '../grid';
 import { key } from '../grid';
-import type { TrapId } from './data';
+import type { SeededRandom } from '../../core/random';
+import { ITEMS, type TrapId } from './data';
 import type { Item } from './items';
 import type { Monster } from './monster';
 
@@ -123,7 +124,7 @@ export class Level {
    * is dark floor. Each lit or dark area of floor joined together is a room.
    * The prospector arrives on the stairs up, or the first floor square.
    */
-  static parse(depth: number, rows: readonly string[]): Level {
+  static parse(depth: number, rows: readonly string[], random?: SeededRandom): Level {
     const height = rows.length;
     const width = Math.max(0, ...rows.map((row) => row.length));
     const squares: Square[] = [];
@@ -186,7 +187,9 @@ export class Level {
       }
     }
     const level = new Level(depth, width, height, squares, lit, room, arrival ?? firstFloor ?? { x: 0, y: 0 });
-    for (const well of level.wells.values()) well.drinks = 3;
+    // Each well gets 2 to 4 drinks. Without a random stream, as in tests, it gets the middle of the range.
+    const [least, most] = ITEMS.well.drinks as [number, number];
+    for (const well of level.wells.values()) well.drinks = random ? random.int(least, most) : Math.round((least + most) / 2);
     return level;
   }
 

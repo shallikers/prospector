@@ -71,7 +71,8 @@
       "effect": "Each move goes in a random direction half the time, for 2d10 turns",
       "howCommon": 8,
       "firstFound": 1,
-      "turns": "2d10"
+      "turns": "2d10",
+      "randomShare": 0.5
     },
     "sleep": {
       "effect": "Asleep for 2d10 turns",

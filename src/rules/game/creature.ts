@@ -10,6 +10,8 @@ import type { Point } from '../grid';
 export interface Bleed {
   amount: number;
   turns: number;
+  /** Caused by the prospector, so a death by bleeding is the prospector's kill. */
+  byProspector: boolean;
 }
 
 /** Conditions, each counted in turns left. Zero means not affected. */

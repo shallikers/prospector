@@ -1,10 +1,11 @@
 import { DIRECTIONS, type Direction, STEP, add, directionTo, isDiagonal, key, samePoint, stepsBetween, type Point } from '../grid';
 import { findPath } from '../pathfinding';
 import { canAct } from './creature';
+import { COMBAT } from './data';
 import { chance, roll } from './dice';
 import { monsterDamage, monsterStrikes } from './fight';
 import type { Game } from './game';
-import { has, type Monster } from './monster';
+import { has, type Monster, RULES } from './monster';
 import { lanternRadius } from './prospector';
 import { breathe, monsterThrows } from './use';
 
@@ -28,25 +29,28 @@ export function monsterTurn(game: Game, m: Monster): void {
     return;
   }
 
-  // A swallower digests; the game's turn handles the damage.
+  // A swallower digests; the game's turn handles the damage. Nothing else can reach a swallowed prospector.
   if (p.conditions.swallowedBy === m.id) return;
+  const reachable = p.conditions.swallowedBy === null;
 
   timedSpecials(game, m);
   if (!m.alive || game.ending) return;
 
   // Neutral and friendly monsters, and loners, go their own way until attacked.
   if (!m.hostile || (m.def.behaviour === 'loner' && !m.provoked)) {
-    if (m.def.behaviour === 'loner' && chance(game.random, 0.5)) return;
+    if (m.def.behaviour === 'loner' && chance(game.random, RULES.lonerRestChance)) return;
     wander(game, m);
     return;
   }
 
-  if (!m.noticed || !m.lastSeen) {
-    if (has(m, 'wanders') || chance(game.random, 1 / 3)) wander(game, m);
+  if (!m.noticed || !m.lastSeen || !reachable) {
+    if (has(m, 'wanders') || chance(game.random, RULES.wanderChance)) wander(game, m);
     return;
   }
 
+  // In a pit: each turn spent climbing counts down. It can still strike from there.
   if (m.conditions.inPit > 0) {
+    m.conditions.inPit--;
     if (distance <= 1 && mayStrike(game, m, p.pos)) monsterStrikes(game, m, 'melee');
     return;
   }
@@ -63,25 +67,25 @@ export function monsterTurn(game: Game, m: Monster): void {
     return;
   }
 
-  const seesNow = game.lineOfSight.has(key(m.pos)) && distance <= 10;
+  const seesNow = game.lineOfSight.has(key(m.pos)) && distance <= RULES.noticeRange;
 
   // Breath, when the prospector is in a straight line within 8 and the way is clear.
   if ((m.timers.breath ?? 1) <= 0 && seesNow) {
     const d = straightLine(m.pos, p.pos);
-    if (d && distance <= 8 && lineClear(game, m.pos, p.pos)) {
+    if (d && distance <= COMBAT.breath.length && lineClear(game, m.pos, p.pos)) {
       breathe(game, m, d);
-      m.timers.breath = roll(game.random, '1d6+4');
+      m.timers.breath = roll(game.random, COMBAT.breath.every);
       return;
     }
   }
 
   // Throwers keep their distance and throw while they have something to throw.
   const throws = (m.def.behaviour === 'thrower' || has(m, 'throws')) && m.throws > 0;
-  if (throws && seesNow && distance >= 2 && distance <= 6 && straightLine(m.pos, p.pos) && lineClear(game, m.pos, p.pos)) {
+  if (throws && seesNow && distance >= 2 && distance <= RULES.throwRange && straightLine(m.pos, p.pos) && lineClear(game, m.pos, p.pos)) {
     monsterThrows(game, m);
     return;
   }
-  if (m.def.behaviour === 'thrower' && m.throws > 0 && distance < 3) {
+  if (m.def.behaviour === 'thrower' && m.throws > 0 && distance < RULES.throwerKeepsAway) {
     if (stepAway(game, m)) return;
   }
 
@@ -100,13 +104,19 @@ export function monsterTurn(game: Game, m: Monster): void {
   if (m.def.behaviour === 'clever' && !seesNow) return;
 
   // Erratic movers go astray one move in three.
-  if (has(m, 'erratic') && chance(game.random, 1 / 3)) {
+  if (has(m, 'erratic') && chance(game.random, RULES.erraticChance)) {
     wander(game, m);
     return;
   }
 
-  const target = seesNow ? p.pos : m.lastSeen;
-  if (samePoint(m.pos, target)) {
+  let target = seesNow ? p.pos : m.lastSeen;
+  // A pack surrounds: each member heads for a free square next to the prospector.
+  if (m.def.behaviour === 'pack' && seesNow && distance > 1) {
+    const free = DIRECTIONS.map((d) => add(p.pos, STEP[d])).filter((at) => mayEnter(game, m, at, at) && game.level.walkable(at));
+    free.sort((a, b) => stepsBetween(m.pos, a) - stepsBetween(m.pos, b));
+    if (free[0]) target = free[0];
+  }
+  if (samePoint(m.pos, target) && !seesNow) {
     m.lastSeen = null;
     m.noticed = false;
     return;
@@ -157,7 +167,7 @@ function moveTo(game: Game, m: Monster, to: Point): void {
   // A half-dug pit trips a monster that walks into it.
   const dug = level.digs.get(key(to)) ?? 0;
   if (dug > 0 && !has(m, 'flies')) {
-    m.conditions.inPit = dug + 1;
+    m.conditions.inPit = dug;
     game.emit({ kind: 'trapSprung', trap: 'pit', at: { ...to }, who: m.id });
   }
 }
@@ -180,7 +190,7 @@ function approach(game: Game, m: Monster, target: Point, home: Point | null): vo
     next = first ?? bestStep(game, m, (at) => -stepsBetween(at, target), true);
   }
   if (!next) return;
-  if (home && stepsBetween(next, home) > 5) return;
+  if (home && stepsBetween(next, home) > RULES.hoardRange) return;
   moveTo(game, m, next);
 }
 
@@ -218,25 +228,26 @@ function wander(game: Game, m: Monster): void {
   const next = bestStep(game, m, (at) => {
     let s = game.random.next();
     if (loner && game.level.monsters.some((o) => o !== m && o.alive && stepsBetween(o.pos, at) <= 1)) s -= 2;
-    if (tethered && stepsBetween(at, m.home) > 5) s -= 10;
+    if (tethered && stepsBetween(at, m.home) > RULES.hoardRange) s -= 10;
     return s;
   });
-  if (next && !(tethered && stepsBetween(next, m.home) > 5)) moveTo(game, m, next);
+  if (next && !(tethered && stepsBetween(next, m.home) > RULES.hoardRange)) moveTo(game, m, next);
 }
 
 /** Specials on timers: summoning, spreading, webs and healing allies. */
 function timedSpecials(game: Game, m: Monster): void {
   const level = game.level;
+  const r = RULES;
   if (has(m, 'summons') && (m.timers.summon ?? 1) <= 0) {
-    m.timers.summon = 10;
-    if (m.noticed && m.summoned < 6) {
-      const count = Math.min(6 - m.summoned, roll(game.random, '1d3'));
+    m.timers.summon = r.summons.every;
+    if (m.noticed && m.summoned < r.summons.most) {
+      const count = Math.min(r.summons.most - m.summoned, roll(game.random, r.summons.count));
       for (let n = 0; n < count; n++) {
         const at = game.freeNeighbour(m.pos);
         if (!at) break;
         const kin = game.spawn(m.kind, at, m.group, true);
         // Called kin do not call more of their own, or numbers would grow without end.
-        kin.summoned = 6;
+        kin.summoned = r.summons.most;
         kin.noticed = true;
         kin.lastSeen = m.lastSeen ? { ...m.lastSeen } : null;
         m.summoned++;
@@ -245,8 +256,8 @@ function timedSpecials(game: Game, m: Monster): void {
     }
   }
   if (has(m, 'spreads') && (m.timers.spread ?? 1) <= 0) {
-    m.timers.spread = 50;
-    if (chance(game.random, 0.1)) {
+    m.timers.spread = r.spreads.every;
+    if (chance(game.random, r.spreads.chance)) {
       const at = game.freeNeighbour(m.pos);
       if (at) {
         const copy = game.spawn(m.kind, at, m.group, true);
@@ -257,7 +268,7 @@ function timedSpecials(game: Game, m: Monster): void {
     }
   }
   if (has(m, 'webs') && (m.timers.web ?? 1) <= 0) {
-    m.timers.web = 10;
+    m.timers.web = r.webs.every;
     const at = game.freeNeighbour(m.pos);
     if (at) {
       level.webs.add(key(at));
@@ -265,11 +276,11 @@ function timedSpecials(game: Game, m: Monster): void {
     }
   }
   if (has(m, 'heals others') && (m.timers.heal ?? 1) <= 0) {
-    m.timers.heal = 3;
+    m.timers.heal = r.healsOthers.every;
     const hurt = level.monsters.find(
-      (o) => o !== m && o.alive && o.hostile === m.hostile && o.health < o.maxHealth && stepsBetween(o.pos, m.pos) <= 8 && lineClear(game, m.pos, o.pos),
+      (o) => o !== m && o.alive && o.hostile === m.hostile && o.health < o.maxHealth && stepsBetween(o.pos, m.pos) <= r.healsOthers.range && lineClear(game, m.pos, o.pos),
     );
-    if (hurt) game.heal(hurt, roll(game.random, '1d8'), `${m.def.name}'s healing`);
+    if (hurt) game.heal(hurt, roll(game.random, r.healsOthers.amount), `${m.def.name}'s healing`);
   }
 }
 

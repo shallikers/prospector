@@ -6,6 +6,7 @@ import { prospectorMeleeStrike, prospectorStrikes, removeFromBag } from './fight
 import type { Game } from './game';
 import { type Item, isCursed, stacks } from './items';
 import type { BlockReason } from './events';
+import { RULES } from './monster';
 import { bagSlots, heldShield, item as bagItem, skillTotal, slotLetter, stat, wieldedWeapon, wielding } from './prospector';
 import { drink, fire, read, throwItem, zap } from './use';
 
@@ -85,10 +86,13 @@ function move(game: Game, wanted: Direction): number {
     prospectorStrikes(game, swallower, prospectorMeleeStrike(game, swallower));
     return 1;
   }
-  const direction = p.conditions.confused > 0 && chance(game.random, 0.5) ? DIRECTIONS[game.random.int(0, 7)]! : wanted;
+  const stumbled = p.conditions.confused > 0 && chance(game.random, ITEMS.potions.confusion.randomShare);
+  const direction = stumbled ? DIRECTIONS[game.random.int(0, DIRECTIONS.length - 1)]! : wanted;
   const to = add(p.pos, STEP[direction]);
   const m = level.monsterAt(to);
-  if (doorwayBlocks(game, p.pos, to)) return blocked(game, 'doorway', to);
+  // A confused stumble into a wall still takes the turn, so there is no free retry.
+  const lost = stumbled ? 1 : 0;
+  if (doorwayBlocks(game, p.pos, to)) return blocked(game, 'doorway', to) + lost;
   if (m) {
     if (m.hidden) {
       game.reveal(m);
@@ -98,8 +102,11 @@ function move(game: Game, wanted: Direction): number {
     return 1;
   }
   if (p.conditions.heldBy) return struggle(game);
+  // Climbing out of a pit: each try takes a turn and counts down.
   if (p.conditions.inPit > 0) {
+    p.conditions.inPit--;
     game.emit({ kind: 'blocked', why: 'pit' });
+    if (p.conditions.inPit === 0) game.emit({ kind: 'recovered', who: 'prospector', condition: 'inPit' });
     return 1;
   }
   const square = level.square(to);
@@ -109,7 +116,7 @@ function move(game: Game, wanted: Direction): number {
     fall(game, 'fell');
     return 1;
   }
-  if (!level.walkable(to) && !(square === 'chasm' && levitating)) return blocked(game, 'wall', to);
+  if (!level.walkable(to) && !(square === 'chasm' && levitating)) return blocked(game, 'wall', to) + lost;
   stepTo(game, to);
   enter(game, to);
   return 1;
@@ -124,7 +131,7 @@ function stepTo(game: Game, to: Point): void {
 /** Held by a monster or a web: each try to move has a chance of 4% per point of Strength to break free. */
 function struggle(game: Game): number {
   const p = game.prospector;
-  if (chance(game.random, Math.min(95, 4 * stat(p, 'strength')) / 100)) {
+  if (chance(game.random, Math.min(RULES.struggle.most, RULES.struggle.perStrength * stat(p, 'strength')) / 100)) {
     if (p.conditions.heldBy === 'web') game.level.webs.delete(key(p.pos));
     p.conditions.heldBy = null;
     game.emit({ kind: 'recovered', who: 'prospector', condition: 'held' });
@@ -154,7 +161,7 @@ function enter(game: Game, at: Point): void {
       game.hurtProspector(roll(game.random, def.damage!), 'a fall into a pit', null);
     } else if (trap.kind === 'dart') {
       game.hurtProspector(roll(game.random, def.damage!), 'a dart trap', null);
-      if (!game.ending && def.poison) game.poison('1d6', 'a poisoned dart', null);
+      if (!game.ending && def.poison) game.poison('a poisoned dart', null);
     } else if (trap.kind === 'alarm') {
       game.emit({ kind: 'effect', code: 'alarm' });
       game.wakeAround(at, def.wakeRange ?? 20, 'an alarm');
@@ -175,7 +182,7 @@ function enter(game: Game, at: Point): void {
 export function fall(game: Game, how: 'fell' | 'dug'): void {
   if (game.depth >= 20) return;
   game.changeLevel(game.depth + 1, how);
-  game.hurtProspector(roll(game.random, '1d6'), 'a fall', null);
+  game.hurtProspector(roll(game.random, PROSPECTOR.fallDamage), 'a fall', null);
 }
 
 /** Attack without moving. A spear reaches a monster 2 squares away in a straight line. */

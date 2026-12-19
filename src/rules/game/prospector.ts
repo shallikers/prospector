@@ -40,8 +40,12 @@ export interface Boost {
 
 export interface Prospector extends Creature {
   readonly id: 'prospector';
-  /** Each stat as rolled, plus gains from levels and obelisks. */
+  /** Each stat as rolled, plus gains from use and obelisks. */
   readonly stats: Record<StatName, number>;
+  /** The stats as first rolled. */
+  readonly rolled: Readonly<Record<StatName, number>>;
+  /** Gains from use so far, which stop at 16 with the roll. */
+  readonly useGains: Record<StatName, number>;
   readonly boosts: Boost[];
   readonly skills: Record<SkillName, Skill>;
   experience: number;
@@ -86,6 +90,8 @@ export function newProspector(random: SeededRandom, stats = rollStats(random)): 
     actionPoints: 1,
     conditions: freshConditions(),
     stats,
+    rolled: { ...stats },
+    useGains: Object.fromEntries(STAT_NAMES.map((n) => [n, 0])) as Record<StatName, number>,
     boosts: [],
     skills,
     experience: 0,
@@ -208,7 +214,7 @@ export function attackNumbers(p: Prospector, w: Wielding, skillOverride?: SkillN
  * Shields learned while a shield is held.
  */
 export function defenceNumbers(p: Prospector): { base: number; learned: number } {
-  let base = 10 + statBonus(stat(p, 'dexterity'));
+  let base = PROSPECTOR.defenceCore + statBonus(stat(p, 'dexterity'));
   const armour = wornArmour(p);
   if (armour) base += ARMOUR.armour[armour.type].defence + ARMOUR.enchantmentDefence * armour.enchantment;
   const shield = heldShield(p);

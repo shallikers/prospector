@@ -221,7 +221,7 @@ describe('resting', () => {
     expect(g.prospector.health).toBe(8);
   });
 
-  it('snores now and then after four waits in a row', () => {
+  it('snores now and then once four waits have passed', () => {
     const g = testGame(9, MAP, { noLateArrivals: true });
     let snores = 0;
     for (let i = 0; i < 200; i++) snores += g.act({ kind: 'wait' }).filter((e) => e.kind === 'snored').length;

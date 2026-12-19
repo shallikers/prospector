@@ -4,14 +4,15 @@ import { DIRECTIONS, STEP, add, key, stepsBetween, type Point } from '../grid';
 import { shadowcast } from '../shadowcast';
 import type { Action } from './action';
 import { fall, perform } from './actions';
-import { monsterTurn } from './ai';
+import { lineClear, monsterTurn } from './ai';
 import { type Creature, canAct } from './creature';
 import { ITEMS, PROSPECTOR, type SkillName, type StatName } from './data';
 import { chance, roll, tenth } from './dice';
 import type { ConditionName, GameEvent, ItemName, Score } from './events';
 import { Appearances, type Item, ItemFactory } from './items';
 import type { Level } from './level';
-import { type Monster, has, makeMonster, pickMonsterKind } from './monster';
+import { aName } from './fight';
+import { type Monster, has, makeMonster, pickMonsterKind, RULES } from './monster';
 import { itemName, type Knowledge, typeKey } from './names';
 import {
   armourNoise,
@@ -155,7 +156,18 @@ export class Game {
     if (cost > 0) {
       if (action.kind !== 'wait' && action.kind !== 'search') p.waits = 0;
       p.actionPoints -= cost;
-      while (!this.ending && (p.actionPoints < 1 || !canAct(p))) this.#worldTurn();
+      // Run the world until the prospector can act. A turn the prospector
+      // cannot use (asleep, stunned, paralysed) is spent, and counts down the
+      // condition, exactly as for a monster.
+      while (!this.ending) {
+        if (p.actionPoints >= 1) {
+          if (canAct(p)) break;
+          p.actionPoints -= 1;
+          this.#loseTurn(p);
+          continue;
+        }
+        this.#worldTurn();
+      }
     }
     this.updateSight();
     return this.#events;
@@ -166,10 +178,12 @@ export class Game {
     const level = this.level;
     for (const m of [...level.monsters]) {
       if (!m.alive || this.ending) continue;
-      m.actionPoints = Math.min(m.actionPoints + m.speed, Math.max(1, m.speed));
+      // Speed carries over: a speed of 1.5 acts three times in two turns.
+      m.actionPoints += m.speed;
       while (m.alive && m.actionPoints >= 1 && !this.ending) {
         m.actionPoints -= 1;
-        monsterTurn(this, m);
+        if (canAct(m) && m.downed === 0) monsterTurn(this, m);
+        else this.#loseTurn(m);
       }
     }
     if (this.ending) return;
@@ -182,22 +196,37 @@ export class Game {
     this.turn++;
     this.#turnOnLevel++;
     const p = this.prospector;
-    p.actionPoints = Math.min(p.actionPoints + speed(p), speed(p));
+    p.actionPoints += speed(p);
     this.#fights = [];
+    // Between the prospector's actions, monsters still notice the prospector,
+    // by a cheap line check rather than a full sight update.
+    this.#notice((m) => lineClear(this, m.pos, p.pos));
+  }
+
+  /**
+   * A turn a creature cannot use. Sleep, paralysis and stun count down here,
+   * one for each turn lost, so a stun of 1 costs exactly one turn.
+   */
+  #loseTurn(c: Creature): void {
+    const k = c.conditions;
+    for (const name of ['asleep', 'paralysed', 'stunned'] as const) {
+      const left = k[name];
+      if (left > 0 && Number.isFinite(left)) {
+        k[name] = left - 1;
+        if (left - 1 === 0) this.emit({ kind: 'recovered', who: c.id as Monster['id'] | 'prospector', condition: name });
+      }
+    }
   }
 
   #tickConditions(c: Creature): void {
     const k = c.conditions;
+    // Sleep, paralysis and stun count down in #loseTurn; a pit counts down as its victim tries to climb out.
     const counted: [keyof typeof k & ConditionName, number][] = [
-      ['asleep', k.asleep],
-      ['paralysed', k.paralysed],
-      ['stunned', k.stunned],
       ['confused', k.confused],
       ['blind', k.blind],
       ['hallucinating', k.hallucinating],
       ['fleeing', k.fleeing],
       ['levitating', k.levitating],
-      ['inPit', k.inPit],
     ];
     for (const [name, left] of counted) {
       if (left > 0 && Number.isFinite(left)) {
@@ -207,11 +236,13 @@ export class Game {
     }
     if (k.bleeds.length > 0) {
       const total = k.bleeds.reduce((sum, b) => sum + b.amount, 0);
+      // A kill by a bleed the prospector caused counts as the prospector's kill.
+      const byProspector = k.bleeds.some((b) => b.byProspector);
       for (const b of k.bleeds) b.turns--;
       k.bleeds = k.bleeds.filter((b) => b.turns > 0);
       if (k.bleeds.length === 0) this.emit({ kind: 'recovered', who: c.id as Monster['id'] | 'prospector', condition: 'bleeding' });
       if (c.id === 'prospector') this.hurtProspector(total, 'bleeding', null);
-      else this.hurtMonster(c as Monster, total, 'bleeding', false);
+      else this.hurtMonster(c as Monster, total, 'bleeding', byProspector);
     }
   }
 
@@ -236,7 +267,8 @@ export class Game {
     const swallower = this.monster(p.conditions.swallowedBy);
     if (swallower) {
       p.pos = { ...swallower.pos };
-      this.hurtProspector(roll(this.random, swallower.kind === 'purple-worm' ? '2d6' : '1d6'), swallower.def.name, swallower.kind);
+      const digest = has(swallower, 'swallows') ? RULES.swallows : RULES.engulfs;
+      this.hurtProspector(roll(this.random, digest), aName(swallower.def.name), swallower.kind);
       if (this.ending) return;
     } else if (p.conditions.swallowedBy) p.conditions.swallowedBy = null;
     // Held: a holder that has gone away lets go.
@@ -266,7 +298,7 @@ export class Game {
     }
     // Spotting traps, secret doors and hidden monsters next to the prospector.
     this.spot(skillTotal(p, 'intuition'), 'intuition');
-    p.lanternDimmed = this.level.monsters.some((m) => m.alive && has(m, 'dims lantern') && stepsBetween(m.pos, p.pos) <= 10);
+    p.lanternDimmed = this.level.monsters.some((m) => m.alive && has(m, 'dims lantern') && stepsBetween(m.pos, p.pos) <= RULES.dimsLanternRange);
   }
 
   #tickMonster(m: Monster): void {
@@ -286,15 +318,15 @@ export class Game {
           this.emit({ kind: 'effect', code: 'getsUp', who: m.id, value: m.health });
         }
       } else if (m.health < m.maxHealth) {
-        m.health = Math.min(m.maxHealth, tenth(m.health + 3));
+        m.health = Math.min(m.maxHealth, tenth(m.health + RULES.regenerates.perTurn));
       }
     }
     // A clever monster that has slipped away recovers slowly, so it can come back.
-    if (m.conditions.fleeing > 0 && m.def.behaviour === 'clever' && this.turn % 10 === 0) {
+    if (m.conditions.fleeing > 0 && m.def.behaviour === 'clever' && this.turn % RULES.cleverHealEvery === 0) {
       m.health = Math.min(m.maxHealth, m.health + 1);
     }
     // Fleeing from wounds ends when the monster is over half health again.
-    if (m.conditions.fleeing === Number.POSITIVE_INFINITY && m.health > m.maxHealth / 2) {
+    if (m.conditions.fleeing === Number.POSITIVE_INFINITY && m.health > m.maxHealth * RULES.returnAbove) {
       m.conditions.fleeing = 0;
       this.emit({ kind: 'recovered', who: m.id, condition: 'fleeing' });
     }
@@ -324,7 +356,7 @@ export class Game {
     for (const m of this.level.monsters) {
       if (!m.alive || m.conditions.asleep === 0 || has(m, 'guardian')) continue;
       const steps = stepsBetween(m.pos, p.pos);
-      if (has(m, 'never surprised') && steps <= 3) this.wake(m, 'it is never surprised');
+      if (has(m, 'never surprised') && steps <= RULES.neverSurprisedRange) this.wake(m, 'it is never surprised');
       else if (steps <= PROSPECTOR.skills.sneakingRange && chance(this.random, odds)) this.wake(m, 'it heard the prospector');
     }
   }
@@ -370,6 +402,12 @@ export class Game {
     if (goingUp) at = this.#cameDown.get(depth) ?? level.every((sq) => sq === 'stairsDown')[0] ?? level.arrival;
     else if (how === 'stairs') at = (from && leaving.stairsLead.get(key(from))) ?? level.arrival;
     else at = this.randomFreeSquare(level) ?? level.arrival;
+    // A monster standing where the prospector arrives steps aside.
+    const occupant = level.monsterAt(at);
+    if (occupant) {
+      const aside = DIRECTIONS.map((d) => add(at, STEP[d])).find((n) => level.walkable(n) && !level.monsterAt(n));
+      if (aside) occupant.pos = aside;
+    }
     p.pos = { ...at };
     p.conditions.heldBy = null;
     p.conditions.inPit = 0;
@@ -391,7 +429,7 @@ export class Game {
   }
 
   randomFreeSquare(level: Level = this.level): Point | null {
-    const spots = level.every((sq, at) => sq === 'floor' && !level.monsterAt(at));
+    const spots = level.every((sq, at) => sq === 'floor' && !level.monsterAt(at) && !(level === this.level && this.isProspectorAt(at)));
     return spots.length > 0 ? spots[this.random.int(0, spots.length - 1)]! : null;
   }
 
@@ -426,14 +464,30 @@ export class Game {
       }
     }
     for (const at of this.visible) level.seen.add(at);
-    // Awake monsters in line of sight and within 10 squares notice the prospector.
+    this.#notice((m) => this.lineOfSight.has(key(m.pos)));
+  }
+
+  /** Awake monsters within the notice range that can see the prospector notice them. */
+  #notice(inSight: (m: Monster) => boolean): void {
+    const p = this.prospector;
+    const level = this.level;
+    if (p.conditions.swallowedBy) return;
     for (const m of level.monsters) {
       if (!m.alive || m.hidden || !canAct(m) || m.conditions.blind > 0) continue;
-      if (this.lineOfSight.has(key(m.pos)) && stepsBetween(m.pos, p.pos) <= 10) {
+      if (stepsBetween(m.pos, p.pos) <= RULES.noticeRange && inSight(m)) {
         m.lastSeen = { ...p.pos };
         if (!m.noticed) {
           m.noticed = true;
           this.emit({ kind: 'noticed', who: m.id });
+          // A pack moves together: its awake members learn where the prospector is.
+          if (m.def.behaviour === 'pack') {
+            for (const mate of level.monsters) {
+              if (mate !== m && mate.alive && mate.group === m.group && canAct(mate) && !mate.noticed) {
+                mate.noticed = true;
+                mate.lastSeen = { ...p.pos };
+              }
+            }
+          }
         }
       }
     }
@@ -520,8 +574,8 @@ export class Game {
   spawn(kind: string, at: Point, group: number, awake = false, level: Level = this.level): Monster {
     const m = makeMonster(this.random, ++this.#serial, kind, level.depth, at, group);
     if (awake && !has(m, 'guardian')) m.conditions.asleep = 0;
-    if (has(m, 'carries gems') && chance(this.random, 0.5)) {
-      const count = this.random.int(1, 2);
+    if (has(m, 'carries gems') && chance(this.random, RULES.carriesGems.chance)) {
+      const count = roll(this.random, RULES.carriesGems.count);
       for (let i = 0; i < count; i++) m.carried.push(this.factory.randomStone(level.depth));
     }
     level.monsters.push(m);
@@ -573,7 +627,7 @@ export class Game {
     if (m.health > 0) return;
     if (has(m, 'regenerates')) {
       m.health = 0;
-      m.downed = roll(this.random, '1d10');
+      m.downed = roll(this.random, RULES.regenerates.downFor);
       this.emit({ kind: 'condition', who: m.id, condition: 'stunned', turns: m.downed, cause: 'it falls, but it is not dead yet' });
       return;
     }
@@ -611,7 +665,8 @@ export class Game {
   }
 
   /** Poison from a potion, dart or bite: damage and Strength −1 for 200 turns, unless Constitution resists. */
-  poison(damage: string, source: string, byKind: string | null): void {
+  poison(source: string, byKind: string | null): void {
+    const damage = ITEMS.potions.poison.damage;
     const p = this.prospector;
     if (this.resists()) {
       this.emit({ kind: 'effect', code: 'poisonResisted', who: 'prospector' });
@@ -654,9 +709,11 @@ export class Game {
     this.emit({ kind: 'levelledUp', level: p.level, healthGained: gain });
     this.rollSkills();
     const s = PROSPECTOR.stats;
+    // Gains from use stop at 16, counting the roll and earlier use gains only: obelisk gains add on top.
     const useGain = (name: StatName, hits: number): void => {
-      if (hits >= s.useGainHits && p.stats[name] < s.useGainCap && chance(this.random, s.useGainChance)) {
+      if (hits >= s.useGainHits && p.rolled[name] + p.useGains[name] < s.useGainCap && chance(this.random, s.useGainChance)) {
         p.stats[name]++;
+        p.useGains[name]++;
         this.emit({ kind: 'statChanged', stat: name, by: 1, why: 'use' });
       }
     };
@@ -709,10 +766,10 @@ export class Game {
 
   score(won: boolean): Score {
     const p = this.prospector;
-    const depthPoints = 1000 * p.deepest;
+    const depthPoints = PROSPECTOR.score.perLevel * p.deepest;
     let gems = 0;
     for (const it of p.bag) if (it.kind === 'gem') gems += ITEMS.gems[it.type].value * it.count;
-    const amulet = won ? 50000 : 0;
+    const amulet = won ? PROSPECTOR.score.amuletEscape : 0;
     return { deepest: p.deepest, depthPoints, gems, amulet, total: depthPoints + gems + amulet };
   }
 
