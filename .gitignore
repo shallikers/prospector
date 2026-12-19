@@ -160,3 +160,6 @@ vite.config.ts.timestamp-*
 test-results/
 playwright-report/
 screenshots/
+
+# Text play saves and bot output
+saves/
