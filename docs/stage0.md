@@ -751,7 +751,7 @@ The deep monsters are meant to be beaten with wands, terrain and tactics, not a 
 
 ### 9.2 Placing Monsters
 
-- Monsters are placed when a level is made. None appear later, except by summoning.
+- Monsters are placed when a level is made. Later ones come only as late arrivals (below) or by summoning.
 - A level has 4 monster groups on level 1, rising evenly to 9 on level 18, plus 1 to 3 neutral groups.
 - Each group is a monster whose band holds the level. One group in 20 comes from up to 3 levels deeper, as in Hack.
 - Group sizes come from the pack word, growing deeper in the band.
@@ -921,7 +921,7 @@ The frost giant breathes no cold in the data. Its colour variant is kept for sta
 
 ## 10. The Amulet and the End of a Run
 
-A run ends in one of three ways: the prospector escapes through the portal with the amulet, climbs out of the dungeon without it, or dies.
+A run ends in one of two ways: the prospector escapes through the portal with the amulet, or dies.
 
 ### 10.1 The Amulet Escape
 
