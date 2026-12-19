@@ -268,7 +268,7 @@ export class MessageWriter {
       case 'secretDoorFound':
         return `You find a secret door at ${e.at.x} ${e.at.y}.`;
       case 'wellDrunk':
-        return `You drink from the well and heal ${one(e.healed)}. ${e.left > 0 ? `It has ${e.left} more drinks.` : 'It runs dry.'}`;
+        return `You drink from the well and heal ${one(e.healed)}.${e.left > 0 ? '' : ' The well runs dry.'}`;
       case 'snored':
         return 'You snore! Monsters nearby may have heard.';
       case 'leverPulled':

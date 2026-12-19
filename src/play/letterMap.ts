@@ -37,9 +37,10 @@ export function groundLetter(level: Level, at: Point): string {
       return ' ';
     case 'wall':
     case 'secretDoor': {
-      // A wall with walls beside it runs across: '-'. Otherwise it runs up and down: '|'.
-      const across = WALL_LIKE.has(level.square({ x: at.x - 1, y: at.y })) || WALL_LIKE.has(level.square({ x: at.x + 1, y: at.y }));
-      return across ? '-' : '|';
+      // A wall with seen walls beside it runs across: '-'. Otherwise it runs up and down: '|'.
+      // Only seen squares count, so the shape never gives away what lies beyond.
+      const wallAt = (x: number): boolean => level.seen.has(key({ x, y: at.y })) && WALL_LIKE.has(level.square({ x, y: at.y }));
+      return wallAt(at.x - 1) || wallAt(at.x + 1) ? '-' : '|';
     }
     case 'floor':
       return '.';

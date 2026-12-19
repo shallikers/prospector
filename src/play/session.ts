@@ -1,6 +1,6 @@
 import { makeDungeonLevel } from '../rules/game/dungeon';
 import type { GameEvent } from '../rules/game/events';
-import { Game } from '../rules/game/game';
+import { Game, type LevelMaker } from '../rules/game/game';
 import { HELP, parseCommand } from './commands';
 import { letterMap } from './letterMap';
 import { MessageWriter } from './messages';
@@ -12,6 +12,10 @@ import { inventory, lookAt, screen, skills } from './screen';
  * events each one gave, rolls included. Replaying the commands from the seed
  * gives the same run exactly, so the log is also the save file, and the
  * attract plays runs back from logs.
+ *
+ * On disk a log is JSON Lines: a header line with the seed and player, then
+ * one line per command. A save adds one line per command, so saving stays
+ * quick however long the run grows.
  */
 
 export const RUN_LOG_FORMAT = 'prospector-run';
@@ -30,8 +34,38 @@ export interface RunLog {
   /** Who played: "claude", "steve", or a bot's name. */
   readonly player: string;
   readonly entries: readonly LogEntry[];
-  /** How the run ended, once it has. */
-  readonly ending: Game['ending'];
+}
+
+/** The header line of a log file. */
+export function logHeader(log: Pick<RunLog, 'format' | 'version' | 'seed' | 'player'>): string {
+  return JSON.stringify({ format: log.format, version: log.version, seed: log.seed, player: log.player });
+}
+
+/** One command's line in a log file. */
+export function logLine(entry: LogEntry): string {
+  return JSON.stringify(entry);
+}
+
+/** A whole log as the text of a log file. */
+export function writeRunLog(log: RunLog): string {
+  return [logHeader(log), ...log.entries.map(logLine)].join('\n') + '\n';
+}
+
+/** Read the text of a log file. */
+export function readRunLog(text: string): RunLog {
+  const [head, ...rest] = text.split('\n').filter((l) => l.trim());
+  if (!head) throw new Error('The run log is empty');
+  const header = JSON.parse(head) as Omit<RunLog, 'entries'>;
+  return { ...header, entries: rest.map((l) => JSON.parse(l) as LogEntry) };
+}
+
+/** What a batch of commands did, and why it stopped early, if it did. */
+export interface BatchResult {
+  readonly results: readonly TurnResult[];
+  /** Why the batch stopped before its last command, or null if every command ran. */
+  readonly stopped: string | null;
+  /** Commands not run. */
+  readonly left: number;
 }
 
 /** What one command did. */
@@ -52,8 +86,9 @@ export class PlaySession {
   /** The messages from the last command, for the screen. */
   #last: readonly string[] = [];
 
-  constructor(seed: number, player = 'claude') {
-    this.game = new Game({ seed, makeLevel: makeDungeonLevel });
+  /** @param makeLevel The dungeon, unless a test gives small hand-drawn levels. */
+  constructor(seed: number, player = 'claude', makeLevel: LevelMaker = makeDungeonLevel) {
+    this.game = new Game({ seed, makeLevel });
     this.player = player;
     this.#writer = new MessageWriter(this.game);
     this.#last = [`Seed ${this.game.seed}. You start on level 1. Type "help" for the commands.`];
@@ -138,6 +173,31 @@ export class PlaySession {
     return null;
   }
 
+  /**
+   * Run several commands, one per line. Unless told to run them all, the
+   * batch stops early, as a run of moves does, when something needs a look.
+   * After each command, done is called, as to save it.
+   */
+  runBatch(lines: readonly string[], all = false, done: (result: TurnResult) => void = () => {}): BatchResult {
+    const commands = lines.filter((l) => l.trim());
+    const results: TurnResult[] = [];
+    for (let i = 0; i < commands.length; i++) {
+      const before = this.monstersInSight();
+      const result = this.run(commands[i]!);
+      results.push(result);
+      done(result);
+      const left = commands.length - i - 1;
+      const why = this.game.ending ? 'the run is over' : all ? null : this.interruption(result, before);
+      if (why && left > 0) return { results, stopped: why, left };
+    }
+    return { results, stopped: null, left: 0 };
+  }
+
+  /** The last log entry, after a command that was understood. */
+  get lastEntry(): LogEntry | undefined {
+    return this.#entries[this.#entries.length - 1];
+  }
+
   /** The screen now: map, status line, the last messages, and what lies underfoot. */
   screen(): string[] {
     return screen(this.game, this.#last);
@@ -150,7 +210,6 @@ export class PlaySession {
       seed: this.game.seed,
       player: this.player,
       entries: [...this.#entries],
-      ending: this.game.ending,
     };
   }
 }

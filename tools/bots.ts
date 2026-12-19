@@ -12,6 +12,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type BotRun, type BotStyle, playBot } from '../src/play/bots';
+import { writeRunLog } from '../src/play/session';
 
 function options(args: readonly string[]): { styles: BotStyle[]; seeds: number[]; logs: string | null; max: number } {
   let styles: BotStyle[] = ['cautious', 'diver'];
@@ -26,8 +27,11 @@ function options(args: readonly string[]): { styles: BotStyle[]; seeds: number[]
         styles = [value];
         break;
       case '--seeds': {
-        const [from, to] = value.split('-').map(Number) as [number, number | undefined];
-        seeds = Array.from({ length: (to ?? from) - from + 1 }, (_, k) => from + k);
+        const m = /^(\d+)(?:-(\d+))?$/.exec(value);
+        const from = Number(m?.[1]);
+        const to = Number(m?.[2] ?? m?.[1]);
+        if (!m || to < from) throw new Error('--seeds is a seed or a range, such as 7 or 1-50');
+        seeds = Array.from({ length: to - from + 1 }, (_, k) => from + k);
         break;
       }
       case '--logs':
@@ -35,6 +39,7 @@ function options(args: readonly string[]): { styles: BotStyle[]; seeds: number[]
         break;
       case '--max':
         max = Number(value);
+        if (!Number.isInteger(max) || max < 1) throw new Error('--max is a whole number of commands');
         break;
       default:
         throw new Error(`Unknown option ${args[i - 1]}`);
@@ -60,16 +65,21 @@ function summary(runs: readonly BotRun[]): string[] {
   ];
 }
 
-const o = options(process.argv.slice(2));
-if (o.logs) mkdirSync(o.logs, { recursive: true });
-for (const style of o.styles) {
-  const runs: BotRun[] = [];
-  process.stdout.write(`${style} bot\n`);
-  for (const seed of o.seeds) {
-    const run = playBot(style, seed, o.max);
-    runs.push(run);
-    process.stdout.write(`  seed ${String(seed).padStart(5)}  level ${String(run.deepest).padStart(2)}  turn ${String(run.turns).padStart(6)}  score ${String(run.score).padStart(5)}  ${run.cause}\n`);
-    if (o.logs) writeFileSync(join(o.logs, `${style}-${seed}.json`), `${JSON.stringify(run.log)}\n`);
+try {
+  const o = options(process.argv.slice(2));
+  if (o.logs) mkdirSync(o.logs, { recursive: true });
+  for (const style of o.styles) {
+    const runs: BotRun[] = [];
+    process.stdout.write(`${style} bot\n`);
+    for (const seed of o.seeds) {
+      const run = playBot(style, seed, o.max);
+      runs.push(run);
+      process.stdout.write(`  seed ${String(seed).padStart(5)}  level ${String(run.deepest).padStart(2)}  turn ${String(run.turns).padStart(6)}  score ${String(run.score).padStart(5)}  ${run.cause}\n`);
+      if (o.logs) writeFileSync(join(o.logs, `${style}-${seed}.jsonl`), writeRunLog(run.log));
+    }
+    for (const line of summary(runs)) process.stdout.write(`  ${line}\n`);
   }
-  for (const line of summary(runs)) process.stdout.write(`  ${line}\n`);
+} catch (error: unknown) {
+  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+  process.exit(1);
 }

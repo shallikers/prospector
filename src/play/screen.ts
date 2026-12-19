@@ -141,7 +141,8 @@ export function lookAt(game: Game, at: Point): string[] {
   if (game.visible.has(k)) for (const it of level.itemsAt(at)) lines.push(`There is ${game.name(it).shown}.`);
   const trap = level.traps.get(k);
   if (trap?.found) lines.push(`A ${trap.kind} trap.`);
-  if (level.square(at) === 'well') lines.push(`It has ${level.wells.get(k)?.drinks ?? 0} drinks left.`);
+  // How many drinks are left is not known: a well only shows when it has run dry.
+  if (level.square(at) === 'well') lines.push((level.wells.get(k)?.drinks ?? 0) > 0 ? 'It holds clear water.' : 'It is dry.');
   if (level.square(at) === 'obelisk') lines.push(level.obelisks.get(k)?.read ? 'You have read it.' : 'You have not read it yet.');
   return lines;
 }

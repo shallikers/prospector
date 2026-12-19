@@ -47,7 +47,7 @@ export const HELP = [
   '  wield <l> | wield nothing',
   '  wear <l>   takeoff <l>   puton <l>   remove <l>',
   '  drink <l> | drink well',
-  '  read <l> [target l] | read obelisk',
+  '  read <l> [<l>]       read a scroll; name a second item for identify | read obelisk',
   '  zap <l> <dir|down>    throw <l> <dir>    fire <dir> [l]',
   '  dig <dir>             dig sideways with the pick',
   '  down | up             take the stairs',

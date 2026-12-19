@@ -53,6 +53,8 @@ export class Bot {
   /** Where items were last seen, this level. */
   #itemsSeen = new Set<string>();
   #dryWells = new Set<string>();
+  /** Squares where a pickup was refused, this level. */
+  #noPickup = new Set<string>();
   #bagFull = false;
   #lastRestHealed = true;
   #digDirection: Direction | null = null;
@@ -87,6 +89,7 @@ export class Bot {
     this.#searched = new Map();
     this.#itemsSeen = new Set();
     this.#dryWells = new Set();
+    this.#noPickup = new Set();
     this.#digDirection = null;
   }
 
@@ -97,6 +100,8 @@ export class Bot {
     for (const e of events) {
       if (e.kind === 'blocked') {
         if (e.why === 'bagFull') this.#bagFull = true;
+        // A pickup refused for another reason, such as floating, is not tried again on that square.
+        if (last.command === 'pickup' && e.why !== 'bagFull') this.#noPickup.add(last.at);
         if (e.why === 'dry' && e.at) this.#dryWells.add(key(e.at));
         // A rest that could not start is not tried again until the prospector is hurt again.
         if (last.command === 'rest') this.#lastRestHealed = false;
@@ -146,17 +151,17 @@ export class Bot {
     if (share < s.restBelow && !game.level.monsters.some((m) => m.alive && game.sees(m))) {
       for (const d of DIRECTIONS) {
         const at = add(p.pos, STEP[d]);
-        if (level.square(at) === 'well' && !this.#dryWells.has(key(at))) return 'drink well';
+        if (level.seen.has(key(at)) && level.square(at) === 'well' && !this.#dryWells.has(key(at))) return 'drink well';
       }
       const risk = game.restRisk().word;
       if (this.#lastRestHealed && (risk === 'safe' || (s.restWhile === 'risky' && risk === 'risky'))) return 'rest';
       if (risk !== 'safe' && s.restWhile === 'safe') return 'search';
     }
     // Take what lies here, and read an obelisk next door.
-    if (!this.#bagFull && level.itemsAt(p.pos).length > 0) return 'pickup';
+    if (!this.#bagFull && !this.#noPickup.has(key(p.pos)) && level.itemsAt(p.pos).length > 0) return 'pickup';
     for (const d of DIRECTIONS) {
       const at = add(p.pos, STEP[d]);
-      if (level.square(at) === 'obelisk' && level.obelisks.get(key(at))?.read === false) return 'read obelisk';
+      if (level.seen.has(key(at)) && level.square(at) === 'obelisk' && level.obelisks.get(key(at))?.read === false) return 'read obelisk';
     }
     const onStairs = level.square(p.pos) === 'stairsDown';
     const stairs = this.#goals(game, (at) => level.square(at) === 'stairsDown');
@@ -212,7 +217,7 @@ export class Bot {
     if (!this.#digDirection || !next || !level.inside(next) || this.#refused.has(key(next))) this.#digDirection = this.#mostUnseen(game);
     const d = this.#digDirection;
     const to = add(p.pos, STEP[d]);
-    return level.walkable(to) ? `move ${d}` : `dig ${d}`;
+    return level.seen.has(key(to)) && level.walkable(to) ? `move ${d}` : `dig ${d}`;
   }
 
   /** How much a search here could find: unsearched wall around it, more at a dead end. */

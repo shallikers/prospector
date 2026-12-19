@@ -4,8 +4,9 @@ import { parseCommand, parseDirection } from '../../../src/play/commands';
 import { letterMap, squareLetter } from '../../../src/play/letterMap';
 import { MessageWriter, rollText } from '../../../src/play/messages';
 import { inventory, lookAt, statusLine, underfoot } from '../../../src/play/screen';
-import { PlaySession, type RunLog } from '../../../src/play/session';
-import { testGame } from '../game/helpers';
+import { PlaySession, type RunLog, readRunLog, writeRunLog } from '../../../src/play/session';
+import { Level } from '../../../src/rules/game/level';
+import { MAP, testGame } from '../game/helpers';
 
 describe('commands', () => {
   it('reads directions in full, with a dash, or short', () => {
@@ -168,6 +169,120 @@ describe('the run log', () => {
     const tampered: RunLog = { ...log, entries: [log.entries[0]!, { command: 'search', events: [] }] };
     expect(() => PlaySession.replay(tampered)).toThrow(/command 2 "search"/);
     expect(() => PlaySession.replay({ ...log, version: 99 })).toThrow(/version 99/);
+  });
+});
+
+describe('the log file', () => {
+  it('is JSON Lines: a header, then a line per command, and reads back to replay exactly', () => {
+    const s = new PlaySession(4127);
+    for (const line of SCRIPT) s.run(line);
+    const text = writeRunLog(s.toLog());
+    const lines = text.trim().split('\n');
+    expect(lines).toHaveLength(1 + s.commandCount);
+    expect(JSON.parse(lines[0]!)).toEqual({ format: 'prospector-run', version: 1, seed: 4127, player: 'claude' });
+    expect(PlaySession.replay(readRunLog(text)).screen()).toEqual(s.screen());
+  });
+});
+
+/** A session on the small hand-drawn test level: the prospector starts on the stairs up at 4 2 in a lit room. */
+function testSession(): PlaySession {
+  return new PlaySession(1, 'test', (depth) => Level.parse(depth, MAP));
+}
+
+describe('batches of commands', () => {
+  it('stop at a command that cannot be done', () => {
+    const s = testSession();
+    const batch = s.runBatch(['move north', 'move north', 'move north', 'move east']);
+    expect(batch.results).toHaveLength(2);
+    expect(batch.stopped).toBe('a command could not be done');
+    expect(batch.left).toBe(2);
+  });
+
+  it('stop at a command that is not understood', () => {
+    const batch = testSession().runBatch(['dance', 'move east']);
+    expect(batch.stopped).toBe('a command was not understood');
+    expect(batch.left).toBe(1);
+  });
+
+  it('run every command when told to', () => {
+    const s = testSession();
+    const batch = s.runBatch(['move north', 'move north', 'move north', 'move east'], true);
+    expect(batch.stopped).toBeNull();
+    expect(batch.results).toHaveLength(4);
+    expect(s.game.prospector.pos).toEqual({ x: 5, y: 1 });
+  });
+
+  it('stop when the run is over, even when told to run them all', () => {
+    const s = testSession();
+    s.game.die('a test');
+    const batch = s.runBatch(['search', 'search', 'search'], true);
+    expect(batch.stopped).toBe('the run is over');
+  });
+
+  it('stop when the prospector is hurt or a new monster comes into sight', () => {
+    const s = testSession();
+    const quiet = s.run('search');
+    expect(s.interruption(quiet, s.monstersInSight())).toBeNull();
+    s.game.spawn('jackal', { x: 8, y: 1 }, s.game.newGroup());
+    s.game.updateSight();
+    expect(s.interruption(quiet, new Set())).toBe('a monster came into sight');
+    expect(s.interruption(quiet, s.monstersInSight())).toBeNull();
+    const hurt = { ...quiet, events: [{ kind: 'damaged', who: 'prospector', amount: 1, health: 5, cause: 'a test' } as const] };
+    expect(s.interruption(hurt, s.monstersInSight())).toBe('you were hurt');
+  });
+
+  it('call back after each command, as the command line does to save', () => {
+    const seen: string[] = [];
+    testSession().runBatch(['search', 'move east'], false, (r) => seen.push(r.command));
+    expect(seen).toEqual(['search', 'move east']);
+  });
+});
+
+describe('what the player cannot know', () => {
+  const SECRET = MAP.map((row, y) => (y === 2 ? row.replace('+', 'S') : row));
+
+  it('draws and describes a secret door as a wall', () => {
+    const g = testGame(1, SECRET);
+    expect(squareLetter(g, { x: 10, y: 2 })).toBe('|');
+    expect(lookAt(g, { x: 10, y: 2 })[0]).toBe('10 2 (|): a wall.');
+  });
+
+  it('shows a trap only once it is found', () => {
+    const g = testGame();
+    g.level.traps.set('6,3', { kind: 'pit', found: false });
+    expect(squareLetter(g, { x: 6, y: 3 })).toBe('.');
+    expect(lookAt(g, { x: 6, y: 3 }).join(' ')).not.toMatch(/trap/);
+    g.level.traps.get('6,3')!.found = true;
+    expect(squareLetter(g, { x: 6, y: 3 })).toBe('^');
+  });
+
+  it('says nothing of what a monster out of sight does', () => {
+    const g = testGame(1, undefined, { noLateArrivals: true });
+    const hidden = g.spawn('jackal', { x: 13, y: 8 }, g.newGroup());
+    const writer = new MessageWriter(g);
+    writer.noteBefore();
+    expect(writer.describe([
+      { kind: 'woke', who: hidden.id, why: 'a noise' },
+      { kind: 'fled', who: hidden.id },
+      { kind: 'healed', who: hidden.id, amount: 2, health: 5, cause: 'rest' },
+      { kind: 'damaged', who: hidden.id, amount: 2, health: 3, cause: 'a trap' },
+    ])).toEqual([]);
+  });
+
+  it('does not tell how many drinks a well has left, only whether it is dry', () => {
+    const g = testGame();
+    expect(lookAt(g, { x: 5, y: 4 })).toEqual(['5 4 ({): a health well.', 'It holds clear water.']);
+    g.level.wells.get('5,4')!.drinks = 0;
+    expect(lookAt(g, { x: 5, y: 4 })[1]).toBe('It is dry.');
+  });
+
+  it('does not let a wall\'s shape hint at unseen squares beyond it', () => {
+    const g = testGame();
+    // The room's top right corner runs across, as the wall beside it is seen.
+    expect(squareLetter(g, { x: 10, y: 0 })).toBe('-');
+    // Had that wall not been seen, the corner would not show it was there.
+    g.level.seen.delete('9,0');
+    expect(squareLetter(g, { x: 10, y: 0 })).toBe('|');
   });
 });
 
