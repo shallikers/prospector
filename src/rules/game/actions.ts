@@ -23,11 +23,12 @@ export function perform(game: Game, action: Action): number {
     case 'attack':
       return attack(game, action.direction);
     case 'wait':
-      return wait(game);
-    case 'search':
-      // Searching is work, not rest: it does not count towards snoring.
+      // Waiting is searching. It does not heal and never snores.
       game.spot(skillTotal(game.prospector, 'intuition') + PROSPECTOR.skills.searchBonus, 'search');
       return 1;
+    case 'rest':
+      // The game runs a rest itself, as it takes several turns.
+      return 0;
     case 'pickUp':
       return pickUp(game, action.item);
     case 'drop':
@@ -208,27 +209,6 @@ function attack(game: Game, direction: Direction): number {
     }
   }
   return blocked(game, 'nothingHere', near);
-}
-
-/** Wait a turn. After 4 waits in a row, each wait may bring a snore. */
-function wait(game: Game): number {
-  const p = game.prospector;
-  p.waits++;
-  const s = PROSPECTOR.health.snore;
-  if (p.waits > s.afterWaits) {
-    const percent = Math.max(s.min, s.chance - s.lessPer10Sneaking * Math.floor(skillTotal(p, 'sneaking') / 10));
-    if (chance(game.random, percent / 100)) {
-      game.emit({ kind: 'snored' });
-      game.wakeAround(p.pos, s.wakeRange, 'a loud snore');
-      for (const m of game.level.monsters) {
-        if (m.alive && m.conditions.asleep === 0 && Math.max(Math.abs(m.pos.x - p.pos.x), Math.abs(m.pos.y - p.pos.y)) <= s.hearRange) {
-          m.lastSeen = { ...p.pos };
-          m.noticed = true;
-        }
-      }
-    }
-  }
-  return 1;
 }
 
 // ---- The bag ----

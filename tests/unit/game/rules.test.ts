@@ -205,9 +205,7 @@ describe('waking', () => {
     for (let i = 0; i < n; i++) {
       m.conditions.asleep = Number.POSITIVE_INFINITY;
       m.pos = { x: 8, y: 3 };
-      // No snoring: only the Sneaking chance is measured here.
-      g.prospector.waits = 0;
-      woke += g.act({ kind: 'search' }).filter((e) => e.kind === 'woke' && e.who === m.id).length;
+      woke += g.act({ kind: 'wait' }).filter((e) => e.kind === 'woke' && e.who === m.id).length;
     }
     expect(woke / n).toBeGreaterThan(0.19);
     expect(woke / n).toBeLessThan(0.29);
@@ -218,7 +216,7 @@ describe('waking', () => {
     quiet.prospector.pos = { x: 2, y: 1 };
     const far = quiet.spawn('hill-orc', { x: 38, y: 3 }, quiet.newGroup());
     far.conditions.asleep = Number.POSITIVE_INFINITY;
-    for (let i = 0; i < 40; i++) quiet.act({ kind: 'search' });
+    for (let i = 0; i < 40; i++) quiet.act({ kind: 'wait' });
     expect(far.conditions.asleep).toBe(Number.POSITIVE_INFINITY);
 
     const loud = hall(12);
@@ -237,21 +235,52 @@ describe('waking', () => {
 });
 
 describe('snoring', () => {
-  it('never comes in the first four waits in a row', () => {
-    for (const seed of [1, 2, 3, 4, 5]) {
+  it('never comes on the first rest in a row', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const g = testGame(seed, MAP, { noLateArrivals: true });
-      for (let i = 1; i <= 4; i++) expect(g.act({ kind: 'wait' }).some((e) => e.kind === 'snored')).toBe(false);
+      g.prospector.health = 1;
+      expect(g.restRisk()).toEqual({ percent: 0, word: 'safe' });
+      expect(g.act({ kind: 'rest' }).some((e) => e.kind === 'snored')).toBe(false);
     }
+  });
+
+  it('rises by 10% a rest in a row, less 1% per 10 Sneaking, and is safe again after 20 turns of anything else', () => {
+    const g = testGame(1, MAP, { noLateArrivals: true });
+    g.prospector.health = 1;
+    g.prospector.maxHealth = 1000;
+    g.prospector.skills.sneaking = { ...g.prospector.skills.sneaking, base: 12, learned: 0 };
+    g.act({ kind: 'rest' });
+    expect(g.restRisk()).toEqual({ percent: 9, word: 'risky' });
+    g.act({ kind: 'rest' });
+    expect(g.restRisk()).toEqual({ percent: 19, word: 'risky' });
+    g.act({ kind: 'rest' });
+    expect(g.restRisk()).toEqual({ percent: 29, word: 'risky' });
+    g.act({ kind: 'rest' });
+    expect(g.restRisk()).toEqual({ percent: 39, word: 'veryRisky' });
+    for (let i = 0; i < 19; i++) g.act({ kind: 'wait' });
+    expect(g.restRisk().word).toBe('veryRisky');
+    g.act({ kind: 'wait' });
+    expect(g.restRisk()).toEqual({ percent: 0, word: 'safe' });
+  });
+
+  it('comes now and then when resting again and again', () => {
+    const g = testGame(9, MAP, { noLateArrivals: true });
+    g.prospector.maxHealth = 1000;
+    let snores = 0;
+    for (let i = 0; i < 20; i++) {
+      g.prospector.health = 1;
+      snores += g.act({ kind: 'rest' }).filter((e) => e.kind === 'snored').length;
+    }
+    expect(snores).toBeGreaterThan(0);
   });
 });
 
-describe('searching', () => {
-  it('does not count towards snoring, and resets the count of waits', () => {
+describe('waiting', () => {
+  it('searches, never heals and never snores', () => {
     const g = testGame(1, MAP, { noLateArrivals: true });
-    for (let i = 0; i < 300; i++) expect(g.act({ kind: 'search' }).some((e) => e.kind === 'snored')).toBe(false);
-    for (let i = 0; i < 4; i++) g.act({ kind: 'wait' });
-    g.act({ kind: 'search' });
-    expect(g.prospector.waits).toBe(0);
+    g.prospector.health = 1;
+    for (let i = 0; i < 300; i++) expect(g.act({ kind: 'wait' }).some((e) => e.kind === 'snored')).toBe(false);
+    expect(g.prospector.health).toBe(1);
   });
 });
 

@@ -20,7 +20,6 @@ import {
   lanternRadius,
   newProspector,
   type Prospector,
-  regenEvery,
   skillTotal,
   speed,
   stat,
@@ -151,26 +150,126 @@ export class Game {
       return this.#events;
     }
     this.monstersDetected = false;
-    const p = this.prospector;
-    const cost = perform(this, action);
-    if (cost > 0) {
-      if (action.kind !== 'wait') p.waits = 0;
-      p.actionPoints -= cost;
-      // Run the world until the prospector can act. A turn the prospector
-      // cannot use (asleep, stunned, paralysed) is spent, and counts down the
-      // condition, exactly as for a monster.
-      while (!this.ending) {
-        if (p.actionPoints >= 1) {
-          if (canAct(p)) break;
-          p.actionPoints -= 1;
-          this.#loseTurn(p);
-          continue;
-        }
-        this.#worldTurn();
+    if (action.kind === 'rest') {
+      this.#rest();
+    } else {
+      const cost = perform(this, action);
+      if (cost > 0) {
+        this.prospector.actionPoints -= cost;
+        this.#runWorld();
       }
     }
     this.updateSight();
     return this.#events;
+  }
+
+  /**
+   * Run the world until the prospector can act. A turn the prospector cannot
+   * use (asleep, stunned, paralysed) is spent, and counts down the condition,
+   * exactly as for a monster.
+   */
+  #runWorld(): void {
+    const p = this.prospector;
+    while (!this.ending) {
+      if (p.actionPoints >= 1) {
+        if (canAct(p)) break;
+        p.actionPoints -= 1;
+        this.#loseTurn(p);
+        continue;
+      }
+      this.#worldTurn();
+    }
+  }
+
+  // ---- Resting ----
+
+  /**
+   * The chance in percent that the next rest brings a snore, and the word the
+   * Rest button shows for it. The first rest in a row is safe.
+   */
+  restRisk(): { readonly percent: number; readonly word: 'safe' | 'risky' | 'veryRisky' } {
+    const p = this.prospector;
+    const r = PROSPECTOR.rest;
+    const inARow = this.turn - p.lastRestTurn >= r.safeAfter ? 0 : p.restsInARow;
+    if (inARow === 0) return { percent: 0, word: 'safe' };
+    const s = r.snore;
+    const percent = Math.max(s.min, s.step * inARow - s.lessPer10Sneaking * Math.floor(skillTotal(p, 'sneaking') / 10));
+    return { percent, word: percent < r.veryRiskyFrom ? 'risky' : 'veryRisky' };
+  }
+
+  /**
+   * Rest for up to 10 turns, healing Constitution% of maximum health, never
+   * above half. A monster coming into view or a hit ends the rest early.
+   */
+  #rest(): void {
+    const p = this.prospector;
+    const r = PROSPECTOR.rest;
+    const cap = p.maxHealth * r.cap;
+    if (p.health >= cap) {
+      this.emit({ kind: 'blocked', why: 'notHurt' });
+      return;
+    }
+    if (this.#monsterInView()) {
+      this.emit({ kind: 'blocked', why: 'monsterInView' });
+      return;
+    }
+    const risk = this.restRisk();
+    p.restsInARow = risk.percent === 0 ? 1 : p.restsInARow + 1;
+    if (risk.percent > 0 && chance(this.random, risk.percent / 100)) this.#snore();
+    const perTurn = (p.maxHealth * stat(p, 'constitution') * r.healPercentPerConstitution) / 100 / r.turns;
+    let turns = 0;
+    let healed = 0;
+    // Healing is paid out in tenths, carrying the remainder, so ten turns heal the full share.
+    let owed = 0;
+    let ended: 'done' | 'healed' | 'monster' | 'hit' = 'done';
+    while (turns < r.turns && !this.ending) {
+      const before = p.health;
+      p.actionPoints -= 1;
+      this.#runWorld();
+      turns++;
+      if (this.ending) break;
+      if (p.health < before) {
+        ended = 'hit';
+        break;
+      }
+      owed += perTurn;
+      const gained = Math.min(Math.floor(owed * 10 + 1e-9), Math.floor((cap - p.health) * 10 + 1e-9)) / 10;
+      if (gained > 0) {
+        owed -= gained;
+        p.health = tenth(p.health + gained);
+        healed = tenth(healed + gained);
+      }
+      if (p.health >= tenth(cap) || cap - p.health < 0.1) {
+        ended = 'healed';
+        break;
+      }
+      this.updateSight();
+      if (this.#monsterInView()) {
+        ended = 'monster';
+        break;
+      }
+    }
+    p.lastRestTurn = this.turn;
+    if (healed > 0) this.emit({ kind: 'healed', who: 'prospector', amount: healed, health: p.health, cause: 'rest' });
+    this.emit({ kind: 'rested', turns, healed, ended });
+  }
+
+  #monsterInView(): boolean {
+    return this.level.monsters.some((m) => m.alive && this.sees(m));
+  }
+
+  /** A snore wakes sleepers near by, and awake monsters further off head for the sound. */
+  #snore(): void {
+    const p = this.prospector;
+    const s = PROSPECTOR.rest.snore;
+    this.emit({ kind: 'snored' });
+    this.wakeAround(p.pos, s.wakeRange, 'a loud snore');
+    for (const m of this.level.monsters) {
+      if (m.alive && m.conditions.asleep === 0 && stepsBetween(m.pos, p.pos) <= s.hearRange) {
+        m.lastSeen = { ...p.pos };
+        m.noticed = true;
+      }
+    }
   }
 
   /** One turn of the world: monsters act, then conditions, bleeding, healing and arrivals tick. */
@@ -280,20 +379,12 @@ export class Game {
         this.emit({ kind: 'recovered', who: 'prospector', condition: 'held' });
       }
     }
-    // Healing.
-    const regeneration = wornRings(p).some((r) => r.type === 'regeneration');
-    if (regeneration) {
+    // Health does not come back by itself. Only the ring of regeneration heals every few turns.
+    if (wornRings(p).some((r) => r.type === 'regeneration')) {
       p.regenCounter++;
       if (p.regenCounter >= ITEMS.rings.regeneration.every) {
         p.regenCounter = 0;
         this.heal(p, 1, 'ring of regeneration');
-      }
-    } else if (p.health < p.maxHealth * PROSPECTOR.health.regenCap) {
-      p.regenCounter++;
-      if (p.regenCounter >= regenEvery(p)) {
-        p.regenCounter = 0;
-        const cap = p.maxHealth * PROSPECTOR.health.regenCap;
-        this.heal(p, Math.min(1, cap - p.health), 'rest');
       }
     }
     // Spotting traps, secret doors and hidden monsters next to the prospector.

@@ -227,18 +227,43 @@ describe('features', () => {
 });
 
 describe('resting', () => {
-  it('heals only up to half health by waiting', () => {
+  it('takes 10 turns and heals Constitution as a percentage of maximum health', () => {
     const g = testGame(1, MAP, { noLateArrivals: true });
     g.prospector.health = 1;
-    for (let i = 0; i < 300; i++) g.act({ kind: 'wait' });
-    expect(g.prospector.health).toBe(8);
+    const turn = g.turn;
+    const events = g.act({ kind: 'rest' });
+    // Constitution 10 heals 10% of 16.
+    expect(events.find((e) => e.kind === 'rested')).toEqual({ kind: 'rested', turns: 10, healed: 1.6, ended: 'done' });
+    expect(g.prospector.health).toBe(2.6);
+    expect(g.turn - turn).toBe(10);
   });
 
-  it('snores now and then once four waits have passed', () => {
-    const g = testGame(9, MAP, { noLateArrivals: true });
-    let snores = 0;
-    for (let i = 0; i < 200; i++) snores += g.act({ kind: 'wait' }).filter((e) => e.kind === 'snored').length;
-    expect(snores).toBeGreaterThan(0);
+  it('heals only up to half health, then refuses', () => {
+    const g = testGame(1, MAP, { noLateArrivals: true });
+    g.prospector.health = 1;
+    for (let i = 0; i < 20; i++) g.act({ kind: 'rest' });
+    expect(g.prospector.health).toBe(8);
+    expect(g.act({ kind: 'rest' })).toEqual([{ kind: 'blocked', why: 'notHurt' }]);
+  });
+
+  it('refuses with a monster in view, and stops early when one comes into view', () => {
+    const g = testGame(3, MAP, { noLateArrivals: true });
+    g.prospector.health = 1;
+    const near = g.spawn('jackal', { x: 6, y: 3 }, g.newGroup());
+    near.conditions.asleep = Number.POSITIVE_INFINITY;
+    g.updateSight();
+    expect(g.act({ kind: 'rest' })).toEqual([{ kind: 'blocked', why: 'monsterInView' }]);
+    near.alive = false;
+    g.level.monsters.splice(g.level.monsters.indexOf(near), 1);
+
+    const coming = g.spawn('jackal', { x: 14, y: 6 }, g.newGroup(), true);
+    coming.noticed = true;
+    coming.lastSeen = { ...g.prospector.pos };
+    g.updateSight();
+    expect(g.sees(coming)).toBe(false);
+    const rested = g.act({ kind: 'rest' }).find((e) => e.kind === 'rested');
+    expect(rested).toMatchObject({ ended: 'monster' });
+    expect(rested?.kind === 'rested' && rested.turns).toBeLessThan(10);
   });
 });
 
@@ -277,7 +302,7 @@ describe('late arrivals', () => {
     const g = testGame(12);
     let arrivals = 0;
     for (let i = 0; i < 400 && !g.ending; i++) {
-      for (const e of g.act({ kind: 'search' })) {
+      for (const e of g.act({ kind: 'wait' })) {
         if (e.kind === 'appeared' && e.why === 'arrived') {
           arrivals++;
           expect(g.lineOfSight.has(`${e.at.x},${e.at.y}`)).toBe(false);
@@ -292,7 +317,7 @@ describe('replays', () => {
   const plan: Action[] = [
     { kind: 'move', direction: 'east' },
     { kind: 'move', direction: 'east' },
-    { kind: 'search' },
+    { kind: 'rest' },
     { kind: 'move', direction: 'south' },
     { kind: 'wait' },
     { kind: 'move', direction: 'west' },

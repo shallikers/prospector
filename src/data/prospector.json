@@ -27,16 +27,17 @@
   "health": {
     "startBase": 6,
     "perLevel": "1d8",
-    "perLevelConstitution": 0.5,
-    "regenEvery": {
-      "about": "Turns per point of health, by experience level. Levels between are filled in evenly.",
-      "1": 10,
-      "10": 3
-    },
-    "regenCap": 0.5,
+    "perLevelConstitution": 0.5
+  },
+  "rest": {
+    "about": "Resting (stage 0 spec, section 5.2). A rest heals Constitution x healPercentPerConstitution percent of maximum health, spread over its turns, never above cap x maximum. The first rest in a row is safe; the nth further rest snores at snore.step x n percent, less lessPer10Sneaking per 10 Sneaking, at least min. safeAfter turns without resting resets the count. The button says Risky below veryRiskyFrom percent and Very risky from it.",
+    "turns": 10,
+    "healPercentPerConstitution": 1,
+    "cap": 0.5,
+    "safeAfter": 20,
+    "veryRiskyFrom": 30,
     "snore": {
-      "afterWaits": 4,
-      "chance": 10,
+      "step": 10,
       "lessPer10Sneaking": 1,
       "min": 2,
       "wakeRange": 10,

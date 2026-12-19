@@ -14,9 +14,10 @@ export type Action =
   | { readonly kind: 'move'; readonly direction: Direction }
   /** Attack in a direction without moving: a spear reaches 2 squares. */
   | { readonly kind: 'attack'; readonly direction: Direction }
+  /** Wait a turn and search the squares around for traps, secret doors and hidden monsters. */
   | { readonly kind: 'wait' }
-  /** Search the squares around for traps, secret doors and hidden monsters. */
-  | { readonly kind: 'search' }
+  /** Rest up to 10 turns to heal, up to half health. Later rests in a row may bring a snore. */
+  | { readonly kind: 'rest' }
   /** Pick up one thing here, or everything here if no item is named. */
   | { readonly kind: 'pickUp'; readonly item?: number }
   | { readonly kind: 'drop'; readonly item: number; readonly count?: number }
