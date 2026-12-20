@@ -35,8 +35,19 @@ export interface Marks {
   readonly focus?: Point | null;
 }
 
+/** Preview only: other ways to make items stand out, for Steve to compare. */
+export interface ItemLook {
+  /** A dark halo drawn round each item. */
+  readonly halo?: string;
+  /** A dark disc drawn behind each item. */
+  readonly disc?: string;
+  /** A different colour for lit room floors. */
+  readonly litFloor?: string;
+}
+
 export class TileView {
   readonly canvas: HTMLCanvasElement;
+  readonly #look: ItemLook;
   readonly #ctx: CanvasRenderingContext2D;
   /** The size of a tile in CSS pixels, and the map square at the view's top left. */
   #tile = 24;
@@ -48,8 +59,9 @@ export class TileView {
   #pan = { x: 0, y: 0 };
   #followed: Point | null = null;
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, look: ItemLook = {}) {
     this.canvas = canvas;
+    this.#look = look;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('This browser cannot draw the map');
     this.#ctx = ctx;
@@ -176,7 +188,7 @@ export class TileView {
     const ctx = this.#ctx;
     const t = this.#tile;
     const { x, y } = this.#at(at);
-    const floor = level.room(at) >= 0 && level.lit(at) ? S.litFloor : square === 'corridor' ? S.passage : S.darkFloor;
+    const floor = level.room(at) >= 0 && level.lit(at) ? (this.#look.litFloor ?? S.litFloor) : square === 'corridor' ? S.passage : S.darkFloor;
     const tile = (hex: string, line = true): void => {
       ctx.fillStyle = colour(hex);
       ctx.fillRect(x, y, t, t);
@@ -370,6 +382,27 @@ export class TileView {
 
   /** An item as a simple flat shape in its colour. */
   #item(at: Point, item: Item, colour: string): void {
+    const ctx = this.#ctx;
+    const t = this.#tile;
+    const { x, y } = this.#at(at);
+    ctx.save();
+    if (this.#look.disc) {
+      ctx.fillStyle = this.#look.disc;
+      ctx.beginPath();
+      ctx.arc(x + t / 2, y + t / 2, t * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (this.#look.halo) {
+      ctx.shadowColor = this.#look.halo;
+      ctx.shadowBlur = Math.max(3, t * 0.18);
+    }
+    this.#itemShape(at, item, colour);
+    // A second pass deepens the halo.
+    if (this.#look.halo) this.#itemShape(at, item, colour);
+    ctx.restore();
+  }
+
+  #itemShape(at: Point, item: Item, colour: string): void {
     const ctx = this.#ctx;
     const t = this.#tile;
     const { x, y } = this.#at(at);

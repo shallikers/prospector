@@ -6,7 +6,7 @@ export default defineConfig({
   // Two pages: the stage 0 game, and the look lab where the 3D look is settled.
   build: {
     rollupOptions: {
-      input: { main: 'index.html', lab: 'lab.html' },
+      input: { main: 'index.html', lab: 'lab.html', itemPreview: 'itemPreview.html' },
     },
   },
   test: {
