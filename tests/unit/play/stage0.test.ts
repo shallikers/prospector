@@ -164,6 +164,12 @@ describe('colours', () => {
     expect(colourOfWords('plain', '#123456')).toBe('#123456');
   });
 
+  it('gives items a dark halo, its colour and size from the data file', () => {
+    expect(tiles.marks.itemHalo).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(tiles.marks.itemHaloSize).toBeGreaterThan(0);
+    expect(tiles.marks.itemHaloSize).toBeLessThan(0.5);
+  });
+
   it('dims remembered squares to grey', () => {
     const r = remembered('#ff0000');
     const [red, green] = [parseInt(r.slice(1, 3), 16), parseInt(r.slice(3, 5), 16)];
