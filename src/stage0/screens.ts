@@ -41,6 +41,7 @@ export const HOW_TO_PLAY: readonly string[] = [
   'Go down through the dungeon. Gather gems on the way. The Amulet of Yoblled waits on the deepest level: bring it back up to win.',
   'Tap a square next to you to step there, or to attack what is there. Tap a square further off to walk to it by the way you know. A walk stops when a monster comes into view.',
   'The middle key of the pad does what suits your square, and its picture shows what: pick up, take the stairs, read an obelisk next to you, or search. Tapping yourself does the same. Hold it, or hold a finger on any square, or right-click it, for more choices: look, walk, throw or zap.',
+  'Autopickup picks up what lies where you stop, after a step, a walk or a run, but not what you dropped yourself. Things you throw or fire are picked up again. Turn it off in Options.',
   'Look moves a cursor with the pad, so you can see the whole map without touching it. The middle key looks at the square under the cursor; hold it to walk, throw or zap there. Press Look again to stop. Zoom in and out from the menu.',
   'The keys under the map use the item they show. Hold one to choose from all of that kind; the one you choose is shown from then on. Throw, fire and wands then ask for a square or a direction.',
   'Search looks for traps, hidden doors and hidden monsters. Rest heals. The first rest is safe; rest again soon after and you may snore and wake what is near. The Rest key shows the risk.',
@@ -54,6 +55,12 @@ export function showHowToPlay(layer: Layer): void {
 export function showOptions(layer: Layer, options: Options, change: (options: Options) => void): void {
   const body = document.createElement('div');
   body.className = 'options';
+  // Each choice changes the options as they stand now, so one choice does not undo another.
+  let current = options;
+  const set = (next: Options): void => {
+    current = next;
+    change(current);
+  };
   const row = document.createElement('div');
   row.className = 'row';
   const label = document.createElement('span');
@@ -63,7 +70,7 @@ export function showOptions(layer: Layer, options: Options, change: (options: Op
   const speeds: WalkSpeed[] = ['slow', 'normal', 'fast'];
   const buttons = speeds.map((speed) => {
     const b = button(speed, () => {
-      change({ ...options, walkSpeed: speed });
+      set({ ...current, walkSpeed: speed });
       buttons.forEach((x, i) => x.classList.toggle('selected', speeds[i] === speed));
     });
     b.classList.toggle('selected', options.walkSpeed === speed);
@@ -71,6 +78,22 @@ export function showOptions(layer: Layer, options: Options, change: (options: Op
   });
   row.append(...buttons);
   body.append(row);
+  const pickRow = document.createElement('div');
+  pickRow.className = 'row';
+  const pickLabel = document.createElement('span');
+  pickLabel.className = 'label';
+  pickLabel.textContent = 'AUTOPICKUP';
+  pickRow.append(pickLabel);
+  const onOff = [true, false].map((on) => {
+    const b = button(on ? 'on' : 'off', () => {
+      set({ ...current, autopickup: on });
+      onOff.forEach((x, i) => x.classList.toggle('selected', (i === 0) === on));
+    });
+    b.classList.toggle('selected', options.autopickup === on);
+    return b;
+  });
+  pickRow.append(...onOff);
+  body.append(pickRow);
   layer.panel('Options', 'KEPT IN THIS BROWSER', body);
 }
 

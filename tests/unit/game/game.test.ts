@@ -125,6 +125,28 @@ describe('items', () => {
     expect(g.prospector.bag.find((i) => i.kind === 'rock')?.count).toBe(5);
   });
 
+  it('autopickup takes everything but what the prospector dropped; thrown things are not dropped', () => {
+    const g = testGame(1, MAP, { noKit: true, noLateArrivals: true });
+    const scroll = g.factory.scroll('light');
+    g.prospector.bag.push(scroll, g.factory.rock(2));
+    g.act({ kind: 'drop', item: scroll.uid });
+    expect(g.level.itemsAt(g.prospector.pos)[0]!.dropped).toBe(true);
+    const gem = g.factory.gem('ruby');
+    g.level.addItem(g.prospector.pos, gem);
+    g.act({ kind: 'pickUp', auto: true });
+    expect(g.prospector.bag.some((i) => i.uid === gem.uid)).toBe(true);
+    expect(g.level.itemsAt(g.prospector.pos).map((i) => i.uid)).toEqual([scroll.uid]);
+    // Picked up by hand, it is the prospector's again, and no longer counts as dropped.
+    g.act({ kind: 'pickUp' });
+    expect(scroll.dropped).toBe(false);
+    // A thrown rock lands as an ordinary thing, for autopickup to collect.
+    const rock = g.prospector.bag.find((i) => i.kind === 'rock')!;
+    g.act({ kind: 'throw', item: rock.uid, direction: 'east' });
+    const landed = [...g.level.items.values()].flat().find((i) => i.kind === 'rock');
+    expect(landed).toBeDefined();
+    expect(landed!.dropped).toBeFalsy();
+  });
+
   it('refuses when the bag is full', () => {
     const g = testGame(1, MAP, { noKit: true, noLateArrivals: true });
     for (let i = 0; i < 30; i++) g.prospector.bag.push(g.factory.wand('light'));

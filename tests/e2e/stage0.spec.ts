@@ -248,3 +248,62 @@ test('the whole game plays from the console: the middle key suits the square, an
   await page.keyboard.press('Escape');
   expect(errors).toEqual([]);
 });
+
+
+/** Throw one rock by the text command, and give the square where it landed, as "x,y". */
+async function throwRock(page: import('@playwright/test').Page, letter: string, direction: string): Promise<string> {
+  return page.evaluate(
+    ({ l, d }) => {
+      type Floor = { level: { items: Map<string, { kind: string; uid: number }[]> } };
+      const g = window.stage0.session!.game as unknown as Floor;
+      const before = new Set([...g.level.items.values()].flat().map((i) => i.uid));
+      window.stage0.command(`throw ${l} ${d}`);
+      for (const [k, list] of g.level.items) if (list.some((i) => i.kind === 'rock' && !before.has(i.uid))) return k;
+      throw new Error('The thrown rock landed nowhere');
+    },
+    { l: letter, d: direction },
+  );
+}
+
+test('autopickup picks up where a move stops, but not what you dropped, and can be turned off', async ({ page }) => {
+  const errors = await openGame(page, 4127);
+  const rocks = () => page.evaluate(() => (window.stage0.session!.game.prospector.bag as readonly { kind: string; count: number }[]).find((i) => i.kind === 'rock')?.count ?? 0);
+  const letterOf = () => page.evaluate(() => 'abcdefghijklmnopqrstuvwxyz'.charAt((window.stage0.session!.game.prospector.bag as readonly { kind: string }[]).findIndex((i) => i.kind === 'rock')));
+  const next = await openNeighbour(page);
+  const start = await where(page);
+  const name = next.x > start.x ? 'Move east' : next.x < start.x ? 'Move west' : next.y > start.y ? 'Move south' : 'Move north';
+  const back = { 'Move east': 'Move west', 'Move west': 'Move east', 'Move south': 'Move north', 'Move north': 'Move south' }[name]!;
+  const all = await rocks();
+  // Turned off in the options, a walk that stops on a thrown rock leaves it.
+  await page.locator('#actions [data-key="menu"]').click();
+  await page.getByRole('menuitem', { name: 'Options' }).click();
+  await page.getByRole('dialog', { name: 'Options' }).getByRole('button', { name: 'off' }).click();
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('prospector.stage0.options') ?? '{}').autopickup)).toBe(false);
+  const landed = await throwRock(page, await letterOf(), name.replace('Move ', ''));
+  const [lx, ly] = landed.split(',').map(Number);
+  const spot = { x: lx!, y: ly! };
+  expect(spot).not.toEqual(start);
+  await tapSquare(page, spot);
+  await expect.poll(() => where(page)).toEqual(spot);
+  expect(await rocks()).toBe(all - 1);
+  // Turned on again, stepping off and back onto it is a stop, and picks it up.
+  await page.locator('#actions [data-key="menu"]').click();
+  await page.getByRole('menuitem', { name: 'Options' }).click();
+  await page.getByRole('dialog', { name: 'Options' }).getByRole('button', { name: 'on' }).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: back }).click();
+  await page.getByRole('button', { name }).click();
+  await expect.poll(() => where(page)).toEqual(spot);
+  await expect.poll(() => rocks()).toBe(all);
+  // A rock dropped here stays when the prospector steps off and back.
+  await page.evaluate((l) => window.stage0.command(`drop ${l} 1`), await letterOf());
+  await page.getByRole('button', { name: back }).click();
+  await page.getByRole('button', { name }).click();
+  await expect.poll(() => where(page)).toEqual(spot);
+  expect(await rocks()).toBe(all - 1);
+  // The middle key still picks it up by hand.
+  await page.locator('#pad [data-direction="here"]').click();
+  await expect.poll(() => rocks()).toBe(all);
+  expect(errors).toEqual([]);
+});

@@ -20,6 +20,8 @@ export type WalkSpeed = 'slow' | 'normal' | 'fast';
 
 export interface Options {
   readonly walkSpeed: WalkSpeed;
+  /** Pick up what is on the square where a step, walk or run stops, except what the prospector dropped. */
+  readonly autopickup: boolean;
 }
 
 export interface SavedRun {
@@ -32,7 +34,7 @@ export const WALK_MS: Readonly<Record<WalkSpeed, number>> = browser.walkMs;
 
 const KEEP = 10;
 const KEYS = { scores: 'prospector.stage0.scores', options: 'prospector.stage0.options', run: 'prospector.stage0.run' } as const;
-const DEFAULT_OPTIONS: Options = { walkSpeed: 'normal' };
+const DEFAULT_OPTIONS: Options = { walkSpeed: 'normal', autopickup: true };
 
 /** The part of the browser's Storage used here, so tests can give a stand-in. */
 export type KeyValue = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -60,7 +62,8 @@ export class Store {
   options(): Options {
     const o = this.#read<Partial<Options>>(KEYS.options);
     const walkSpeed = o?.walkSpeed && o.walkSpeed in WALK_MS ? o.walkSpeed : DEFAULT_OPTIONS.walkSpeed;
-    return { walkSpeed };
+    const autopickup = typeof o?.autopickup === 'boolean' ? o.autopickup : DEFAULT_OPTIONS.autopickup;
+    return { walkSpeed, autopickup };
   }
 
   setOptions(options: Options): void {

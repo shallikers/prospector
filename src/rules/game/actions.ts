@@ -30,7 +30,7 @@ export function perform(game: Game, action: Action): number {
       // The game runs a rest itself, as it takes several turns.
       return 0;
     case 'pickUp':
-      return pickUp(game, action.item);
+      return pickUp(game, action.item, action.auto);
     case 'drop':
       return drop(game, action.item, action.count);
     case 'wield':
@@ -236,6 +236,7 @@ function attack(game: Game, direction: Direction): number {
 /** Put an item in the bag. Returns its letter, or null if the bag is full. */
 export function addToBag(game: Game, it: Item): string | null {
   const p = game.prospector;
+  it.dropped = false;
   const stack = p.bag.find((b) => stacks(b, it));
   if (stack) {
     stack.count += it.count;
@@ -246,11 +247,12 @@ export function addToBag(game: Game, it: Item): string | null {
   return slotLetter(p.bag.length - 1);
 }
 
-function pickUp(game: Game, uid?: number): number {
+/** Pick up one thing, or everything here; or, for autopickup, everything the prospector did not drop. */
+function pickUp(game: Game, uid?: number, auto = false): number {
   const p = game.prospector;
   if (p.conditions.levitating > 0) return blocked(game, 'levitating');
   const here = game.level.itemsAt(p.pos);
-  const chosen = uid === undefined ? [...here] : here.filter((i) => i.uid === uid);
+  const chosen = auto ? here.filter((i) => !i.dropped) : uid === undefined ? [...here] : here.filter((i) => i.uid === uid);
   if (chosen.length === 0) return blocked(game, 'nothingHere');
   let took = 0;
   for (const it of chosen) {
@@ -319,6 +321,7 @@ function drop(game: Game, uid: number, count?: number): number {
     it.count -= n;
     dropped = { ...it, uid: game.factory.uid(), count: n };
   }
+  dropped.dropped = true;
   game.level.addItem(p.pos, dropped);
   game.emit({ kind: 'dropped', item: name, count: n });
   return 1;

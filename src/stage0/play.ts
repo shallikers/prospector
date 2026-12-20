@@ -193,7 +193,7 @@ export class Play {
     switch (intent.kind) {
       case 'move':
         if (intent.run) this.run(intent.direction);
-        else this.act({ kind: 'move', direction: intent.direction });
+        else this.step(intent.direction);
         return;
       case 'wait':
         this.act({ kind: 'wait' });
@@ -312,7 +312,7 @@ export class Play {
       const square = level.seen.has(key(at)) ? level.square(at) : 'floor';
       if (square === 'obelisk') this.act({ kind: 'readObelisk' });
       else if (square === 'well') this.act({ kind: 'drinkWell' });
-      else this.act({ kind: 'move', direction });
+      else this.step(direction);
       return;
     }
     this.walkTo(at);
@@ -331,24 +331,30 @@ export class Play {
     }
     const goals = new Set([k]);
     let steps = 0;
-    const step = (): void => {
-      this.#walk = null;
-      if (this.#over || steps++ >= MOST_WALK) return;
+    const start = { ...game.prospector.pos };
+    // Each step says whether the walk goes on. Where it stops, autopickup may pick up.
+    const go = (): boolean => {
+      if (this.#over || steps++ >= MOST_WALK) return false;
       const pos = game.prospector.pos;
-      if (samePoint(pos, goal)) return;
+      if (samePoint(pos, goal)) return false;
       // Walking up to a monster stops beside it: the attack is the player's choice.
-      if (monster && stepsBetween(pos, goal) <= 1) return;
+      if (monster && stepsBetween(pos, goal) <= 1) return false;
       const direction = firstStep(game, goals, undefined, true);
       if (!direction) {
         this.#parts.console.say([{ text: 'You know no way there.', tone: 'plain' }]);
-        return;
+        return false;
       }
       const before = this.session.monstersInSight();
       const result = this.act({ kind: 'move', direction });
-      if (!result || this.session.interruption(result, before)) return;
+      if (!result || this.session.interruption(result, before)) return false;
       // A step that went nowhere, as when held or swallowed, ends the walk.
-      if (samePoint(game.prospector.pos, pos)) return;
-      this.#walk = window.setTimeout(step, WALK_MS[this.#parts.store.options().walkSpeed]);
+      if (samePoint(game.prospector.pos, pos)) return false;
+      return true;
+    };
+    const step = (): void => {
+      this.#walk = null;
+      if (go()) this.#walk = window.setTimeout(step, WALK_MS[this.#parts.store.options().walkSpeed]);
+      else this.#autopickup(start);
     };
     step();
   }
@@ -358,23 +364,46 @@ export class Play {
     this.stopWalk();
     const game = this.game;
     let steps = 0;
-    const step = (): void => {
-      this.#walk = null;
-      if (this.#over || steps++ >= MOST_RUN) return;
+    const start = { ...game.prospector.pos };
+    const go = (): boolean => {
+      if (this.#over || steps++ >= MOST_RUN) return false;
       const next = add(game.prospector.pos, STEP[direction]);
-      if (!knownWalkable(game, next) && steps > 1) return;
+      if (!knownWalkable(game, next) && steps > 1) return false;
       const before = this.session.monstersInSight();
       const from = game.prospector.pos;
       const result = this.act({ kind: 'move', direction });
-      if (!result || this.session.interruption(result, before)) return;
+      if (!result || this.session.interruption(result, before)) return false;
       const pos = game.prospector.pos;
-      if (samePoint(pos, from)) return;
+      if (samePoint(pos, from)) return false;
       // Stop on anything worth a look: things on the floor, a doorway, stairs.
       const square = game.level.square(pos);
-      if (game.level.itemsAt(pos).length > 0 || square !== 'floor' && square !== 'corridor') return;
-      this.#walk = window.setTimeout(step, WALK_MS[this.#parts.store.options().walkSpeed]);
+      return !(game.level.itemsAt(pos).length > 0 || (square !== 'floor' && square !== 'corridor'));
+    };
+    const step = (): void => {
+      this.#walk = null;
+      if (go()) this.#walk = window.setTimeout(step, WALK_MS[this.#parts.store.options().walkSpeed]);
+      else this.#autopickup(start);
     };
     step();
+  }
+
+  /** One step, or an attack if a monster is in the way. A step that lands is a stop, so autopickup may pick up. */
+  step(direction: Direction): void {
+    const from = { ...this.game.prospector.pos };
+    this.act({ kind: 'move', direction });
+    this.#autopickup(from);
+  }
+
+  /**
+   * With autopickup on, pick up what lies where the prospector has stopped,
+   * if they moved: everything but what they dropped themselves.
+   */
+  #autopickup(from: Point): void {
+    const game = this.game;
+    const pos = game.prospector.pos;
+    if (this.#over || !this.#parts.store.options().autopickup || samePoint(pos, from)) return;
+    if (game.prospector.conditions.levitating > 0) return;
+    if (game.level.itemsAt(pos).some((it) => !it.dropped)) this.act({ kind: 'pickUp', auto: true });
   }
 
   pickUp(): void {
