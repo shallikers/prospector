@@ -3,7 +3,7 @@ import { intentForKey } from '../../../src/input/gameInput';
 import { commandText, parseCommand } from '../../../src/play/commands';
 import { toneOf } from '../../../src/play/messages';
 import { aimAt, firstStep, knownWalkable } from '../../../src/play/paths';
-import { describeSquare, knownScore } from '../../../src/play/screen';
+import { describeSquare } from '../../../src/play/screen';
 import { PlaySession } from '../../../src/play/session';
 import type { Action } from '../../../src/rules/game/action';
 import { key } from '../../../src/rules/grid';
@@ -16,7 +16,7 @@ import { type KeyValue, Store, parseSeed } from '../../../src/stage0/store';
 import { follow } from '../../../src/stage0/tileView';
 import monsters from '../../../src/data/monsters.json';
 import tiles from '../../../src/data/tiles.json';
-import type { WeaponId } from '../../../src/rules/game/data';
+import { ITEMS, type WeaponId } from '../../../src/rules/game/data';
 import { MAP, testGame } from '../game/helpers';
 
 const SWORD: WeaponId = 'shortSword';
@@ -185,15 +185,16 @@ describe('letters', () => {
 });
 
 describe('score', () => {
-  it('counts only gems already identified until the run ends', () => {
+  it('jumps by a gem\'s true value as soon as it is picked up, known or not: a clue for sharp players', () => {
     const g = testGame(1, MAP, { noKit: true });
-    const base = knownScore(g);
+    const base = g.score(false).total;
     const ruby = g.factory.gem('ruby');
     g.prospector.bag.push(ruby);
-    expect(knownScore(g)).toBe(base);
-    expect(g.score(false).total).toBeGreaterThan(base);
-    g.identify(ruby, 'a test');
-    expect(knownScore(g)).toBe(g.score(false).total);
+    expect(g.isKnown(ruby)).toBe(false);
+    expect(g.score(false).total - base).toBe(ITEMS.gems.ruby.value);
+    // Glass is worth nothing, so the score does not move.
+    g.prospector.bag.push(g.factory.glass('red'));
+    expect(g.score(false).total - base).toBe(ITEMS.gems.ruby.value);
   });
 });
 

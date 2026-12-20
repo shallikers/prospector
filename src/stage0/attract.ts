@@ -1,6 +1,5 @@
 import browser from '../data/browser.json';
 import recordings from '../data/attract.json';
-import { knownScore } from '../play/screen';
 import { PlaySession } from '../play/session';
 import type { Console } from './console';
 import { ItemKeys } from './itemKeys';
@@ -70,7 +69,7 @@ export class Attract {
     if (!s) return;
     this.#parts.view.draw(s.game);
     this.#parts.console.update(s.game, this.#items);
-    this.#parts.frame(s.game.ending?.score.total ?? knownScore(s.game), s.game.depth);
+    this.#parts.frame(s.game.ending?.score.total ?? s.game.score(false).total, s.game.depth);
     this.#parts.foot.textContent = `TURN ${s.game.turn}   SEED ${s.game.seed}`;
   }
 

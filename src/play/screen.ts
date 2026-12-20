@@ -1,6 +1,6 @@
 import { scaleFor } from '../rules/game/combat';
 import { shownHealth } from '../rules/game/creature';
-import { ITEMS, SKILL_NAMES, STAT_NAMES } from '../rules/game/data';
+import { SKILL_NAMES, STAT_NAMES } from '../rules/game/data';
 import type { Game } from '../rules/game/game';
 import { inUse } from '../rules/game/actions';
 import type { Square } from '../rules/game/level';
@@ -185,15 +185,3 @@ export function screen(game: Game, messages: readonly string[]): string[] {
 }
 
 export { HELP };
-
-/**
- * The score as the prospector can know it during a run: depth points, and
- * only the gems already identified. The full score, with every gem, waits
- * for the end of the run, so the score never gives away what a gem is.
- */
-export function knownScore(game: Game): number {
-  const s = game.score(false);
-  let gems = 0;
-  for (const it of game.prospector.bag) if (it.kind === 'gem' && game.isKnown(it)) gems += ITEMS.gems[it.type].value * it.count;
-  return s.depthPoints + gems;
-}

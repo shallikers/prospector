@@ -1,7 +1,7 @@
 import browser from '../data/browser.json';
 import type { Intent, Press } from '../input/gameInput';
 import { aimAt, firstStep, knownWalkable } from '../play/paths';
-import { describeSquare, knownScore } from '../play/screen';
+import { describeSquare } from '../play/screen';
 import type { PlaySession, TurnResult } from '../play/session';
 import type { Action, Aim } from '../rules/game/action';
 import { inUse } from '../rules/game/actions';
@@ -86,7 +86,8 @@ export class Play {
     const target = this.#mode.kind !== 'normal' ? this.#hover : null;
     p.view.draw(game, { hover: this.#hover, target });
     p.console.update(game, this.items);
-    p.frame(game.ending?.score.total ?? knownScore(game), game.depth);
+    // The full score, unknown gems and all: a sharp player can tell a gem by how much the score jumps.
+    p.frame(game.ending?.score.total ?? game.score(false).total, game.depth);
     p.foot.textContent = `TURN ${game.turn}   SEED ${game.seed}`;
     p.hoverLine.textContent = this.#hover ? describeSquare(game, this.#hover).replace(/^\d+ \d+: /, '') : '';
   }
