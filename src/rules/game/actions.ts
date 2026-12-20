@@ -236,13 +236,15 @@ function attack(game: Game, direction: Direction): number {
 /** Put an item in the bag. Returns its letter, or null if the bag is full. */
 export function addToBag(game: Game, it: Item): string | null {
   const p = game.prospector;
-  it.dropped = false;
   const stack = p.bag.find((b) => stacks(b, it));
   if (stack) {
+    it.dropped = false;
     stack.count += it.count;
     return slotLetter(p.bag.indexOf(stack));
   }
+  // A full bag leaves the item on the floor as it was, dropped or not.
   if (p.bag.length >= bagSlots(p)) return null;
+  it.dropped = false;
   p.bag.push(it);
   return slotLetter(p.bag.length - 1);
 }

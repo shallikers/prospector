@@ -139,8 +139,12 @@ describe('items', () => {
     // Picked up by hand, it is the prospector's again, and no longer counts as dropped.
     g.act({ kind: 'pickUp' });
     expect(scroll.dropped).toBe(false);
-    // A thrown rock lands as an ordinary thing, for autopickup to collect.
+    // A rock dropped and picked up again, then thrown, lands as an ordinary thing for autopickup to collect.
     const rock = g.prospector.bag.find((i) => i.kind === 'rock')!;
+    g.act({ kind: 'drop', item: rock.uid });
+    expect(rock.dropped).toBe(true);
+    g.act({ kind: 'pickUp', item: rock.uid });
+    expect(rock.dropped).toBe(false);
     g.act({ kind: 'throw', item: rock.uid, direction: 'east' });
     const landed = [...g.level.items.values()].flat().find((i) => i.kind === 'rock');
     expect(landed).toBeDefined();
@@ -153,6 +157,17 @@ describe('items', () => {
     g.level.addItem(g.prospector.pos, g.factory.scroll('light'));
     expect(kinds(g.act({ kind: 'pickUp' }))).toContain('blocked');
     expect(g.prospector.bag).toHaveLength(30);
+  });
+
+  it('keeps an item marked as dropped when a full bag refuses it', () => {
+    const g = testGame(1, MAP, { noKit: true, noLateArrivals: true });
+    for (let i = 0; i < 30; i++) g.prospector.bag.push(g.factory.wand('light'));
+    const scroll = g.factory.scroll('light');
+    scroll.dropped = true;
+    g.level.addItem(g.prospector.pos, scroll);
+    g.act({ kind: 'pickUp' });
+    expect(g.level.itemsAt(g.prospector.pos)).toContain(scroll);
+    expect(scroll.dropped).toBe(true);
   });
 
   it('keeps an unknown gem and glass of one colour in two slots, and stacks each with its own kind', () => {
