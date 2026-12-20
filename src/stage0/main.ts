@@ -7,10 +7,10 @@
  *                └→ tile view, console, overlays
  */
 import './style.css';
-import { GameInput } from '../input/gameInput';
+import { GameInput, browserKey } from '../input/gameInput';
 import { PlaySession, writeRunLog } from '../play/session';
 import { Attract } from './attract';
-import { Console } from './console';
+import { Console, consoleButton } from './console';
 import { letters } from './letters';
 import { Layer, button } from './overlays';
 import { Play } from './play';
@@ -41,11 +41,7 @@ let play: Play | null = null;
 
 const gameConsole = new Console(
   { status: find('#status'), log: find('#log'), messages: find('#messages'), actions: find('#actions'), pad: find('#pad') },
-  {
-    bar: (k, long) => play?.bar(k, long),
-    pad: (d, long) => play?.pad(d, long),
-    log: () => play && play.intent({ kind: 'history' }),
-  },
+  input,
 );
 
 /** The score and depth in the frame's top corners, in the display letters. */
@@ -114,6 +110,8 @@ function showStart(): void {
     field.addEventListener('keydown', (event) => {
       event.stopPropagation();
       if (event.key === 'Enter') {
+        // Keep the Enter, or it would press the button that takes focus next.
+        event.preventDefault();
         chosenSeed = field.value.trim() === '' ? null : parseSeed(field.value);
         if (field.value.trim() !== '' && chosenSeed === null) {
           field.value = '';
@@ -131,21 +129,22 @@ function showStart(): void {
   const select = (i: number): void => {
     selected = (i + items.length) % items.length;
     items.forEach((b, j) => b.classList.toggle('selected', j === selected));
+    if (startEl.contains(document.activeElement) || document.activeElement === document.body) items[selected]!.focus({ preventScroll: true });
   };
-  select(0);
   input.capture = (event) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       select(selected + (event.key === 'ArrowDown' ? 1 : -1));
-      return true;
+      return 'used';
     }
     if (event.key === 'Enter' || event.key === ' ') {
-      items[selected]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-      return true;
+      items[selected]!.click();
+      return 'used';
     }
-    return false;
+    return browserKey(event) ? 'browser' : 'used';
   };
 
   startEl.append(title, tagline, high, menu, replay);
+  select(0);
   attract.start();
 }
 
@@ -186,6 +185,13 @@ function carryOn(): void {
   for (const command of saved.commands) {
     if (session.game.ending) break;
     if (session.run(command).ok) kept.push(command);
+  }
+  if (session.game.ending) {
+    // The run ended before it was forgotten: show its end, once.
+    store.endRun();
+    begin(session, `Your run on seed ${saved.seed} is over.`);
+    ended();
+    return;
   }
   store.startRun(saved.seed, kept);
   begin(session, `Your run on seed ${saved.seed} carries on from where you left it.`);
@@ -236,6 +242,23 @@ input.pressed.connect((press) => {
 });
 input.hovered.connect((at) => {
   if (root.dataset.screen === 'play' && play) play.hover(at);
+});
+input.button.connect((press) => {
+  const b = consoleButton(press.button);
+  if (!b || root.dataset.screen !== 'play' || !play) return;
+  if (b.kind === 'bar') play.bar(b.key, press.long);
+  else if (b.kind === 'pad') play.pad(b.direction, press.long);
+  else play.intent({ kind: 'history' });
+});
+input.panned.connect(({ dx, dy }) => {
+  view.pan(dx, dy);
+  if (play) play.draw();
+  else attract.draw();
+});
+input.zoomed.connect((by) => {
+  view.zoom(by);
+  if (play) play.draw();
+  else attract.draw();
 });
 input.interrupted.connect(() => play?.stopWalk());
 

@@ -1,3 +1,5 @@
+import browser from '../data/browser.json';
+
 /**
  * What the browser keeps between visits: the high scores, the options and
  * the run in progress. The run is kept as its commands, the same as a run
@@ -25,8 +27,8 @@ export interface SavedRun {
   readonly commands: readonly string[];
 }
 
-/** Milliseconds between steps of a walk, for each speed. */
-export const WALK_MS: Readonly<Record<WalkSpeed, number>> = { slow: 140, normal: 70, fast: 25 };
+/** Milliseconds between steps of a walk, for each speed, from the browser data file. */
+export const WALK_MS: Readonly<Record<WalkSpeed, number>> = browser.walkMs;
 
 const KEEP = 10;
 const KEYS = { scores: 'prospector.stage0.scores', options: 'prospector.stage0.options', run: 'prospector.stage0.run' } as const;

@@ -3,7 +3,7 @@ import { intentForKey } from '../../../src/input/gameInput';
 import { commandText, parseCommand } from '../../../src/play/commands';
 import { toneOf } from '../../../src/play/messages';
 import { aimAt, firstStep, knownWalkable } from '../../../src/play/paths';
-import { describeSquare } from '../../../src/play/screen';
+import { describeSquare, knownScore } from '../../../src/play/screen';
 import { PlaySession } from '../../../src/play/session';
 import type { Action } from '../../../src/rules/game/action';
 import { key } from '../../../src/rules/grid';
@@ -16,7 +16,11 @@ import { type KeyValue, Store, parseSeed } from '../../../src/stage0/store';
 import { follow } from '../../../src/stage0/tileView';
 import monsters from '../../../src/data/monsters.json';
 import tiles from '../../../src/data/tiles.json';
+import type { WeaponId } from '../../../src/rules/game/data';
 import { MAP, testGame } from '../game/helpers';
+
+const SWORD: WeaponId = 'shortSword';
+const SLING: WeaponId = 'sling';
 
 /** A keyboard event as the input layer reads it. */
 function press(k: string, extra: { code?: string; shiftKey?: boolean; ctrlKey?: boolean } = {}) {
@@ -180,6 +184,19 @@ describe('letters', () => {
   });
 });
 
+describe('score', () => {
+  it('counts only gems already identified until the run ends', () => {
+    const g = testGame(1, MAP, { noKit: true });
+    const base = knownScore(g);
+    const ruby = g.factory.gem('ruby');
+    g.prospector.bag.push(ruby);
+    expect(knownScore(g)).toBe(base);
+    expect(g.score(false).total).toBeGreaterThan(base);
+    g.identify(ruby, 'a test');
+    expect(knownScore(g)).toBe(g.score(false).total);
+  });
+});
+
 describe('view', () => {
   it('follows the prospector but stops at the level edge, and centres a small level', () => {
     expect(follow(40, 20, 80)).toBeCloseTo(30.5);
@@ -197,7 +214,7 @@ describe('item keys', () => {
     g.prospector.bag.push(a, b);
     const keys = new ItemKeys();
     expect(keys.shown('potion', g)!.uid).toBe(g.prospector.bag.find((i) => i.kind === 'potion')!.uid);
-    keys.remember('potion', b.uid);
+    keys.remember('potion', b.uid, g);
     expect(keys.shown('potion', g)).toBe(b);
     expect(countFor('potion', g)).toBe(itemsFor('potion', g).reduce((n, i) => n + i.count, 0));
     expect(useFor('potion', b, g)).toEqual({ kind: 'now', action: { kind: 'drink', item: b.uid } });
@@ -212,11 +229,21 @@ describe('item keys', () => {
   it('swaps weapons, and takes off what is worn', () => {
     const g = testGame();
     const p = g.prospector;
-    const sword = g.factory.weapon('shortSword' as never, 1);
+    const pick = p.bag.find((i) => i.uid === p.wielded)!;
+    const sword = g.factory.weapon(SWORD, 1);
     p.bag.push(sword);
     const keys = new ItemKeys();
     expect(keys.shown('weapon', g)).toBe(sword);
     expect(useFor('weapon', sword, g)).toEqual({ kind: 'now', action: { kind: 'wield', item: sword.uid } });
+    // Two taps in a row swap and swap back: the old weapon takes the key.
+    keys.remember('weapon', sword.uid, g);
+    g.act({ kind: 'wield', item: sword.uid });
+    expect(p.wielded).toBe(sword.uid);
+    expect(keys.shown('weapon', g)).toBe(pick);
+    keys.remember('weapon', pick.uid, g);
+    g.act({ kind: 'wield', item: pick.uid });
+    expect(p.wielded).toBe(pick.uid);
+    expect(keys.shown('weapon', g)).toBe(sword);
     const worn = p.bag.find((i) => i.uid === p.armour)!;
     expect(useFor('armour', worn, g)).toEqual({ kind: 'now', action: { kind: 'takeOff', item: worn.uid } });
   });
@@ -240,7 +267,7 @@ describe('item keys', () => {
   it('fires only what the wielded launcher takes', () => {
     const g = testGame();
     const p = g.prospector;
-    const sling = g.factory.weapon('sling' as never, 1);
+    const sling = g.factory.weapon(SLING, 1);
     const shot = g.factory.ammo('shot', 5);
     const arrows = g.factory.ammo('arrow', 5);
     p.bag.push(sling, shot, arrows);
@@ -313,6 +340,8 @@ describe('attract recordings', () => {
     for (const r of RECORDINGS) {
       const s = new PlaySession(r.seed, r.player);
       for (const line of r.commands.split('\n')) expect(s.run(line).ok, `${r.player} seed ${r.seed}: ${line}`).toBe(true);
+      // The label shows how the run ends, so the replay must still end that way.
+      expect(s.game.ending?.cause, `${r.player} seed ${r.seed}`).toBe(r.cause);
     }
   });
 });

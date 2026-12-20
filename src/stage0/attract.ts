@@ -1,4 +1,6 @@
+import browser from '../data/browser.json';
 import recordings from '../data/attract.json';
+import { knownScore } from '../play/screen';
 import { PlaySession } from '../play/session';
 import type { Console } from './console';
 import { ItemKeys } from './itemKeys';
@@ -22,8 +24,8 @@ export interface Recording {
 export const RECORDINGS: readonly Recording[] = recordings.recordings;
 
 /** Milliseconds between commands, and the pause on a run's last screen. */
-const STEP_MS = 110;
-const END_PAUSE_MS = 3500;
+const STEP_MS = browser.attract.stepMs;
+const END_PAUSE_MS = browser.attract.endPauseMs;
 
 export interface AttractParts {
   readonly view: TileView;
@@ -68,7 +70,7 @@ export class Attract {
     if (!s) return;
     this.#parts.view.draw(s.game);
     this.#parts.console.update(s.game, this.#items);
-    this.#parts.frame(s.game.score(false).total, s.game.depth);
+    this.#parts.frame(s.game.ending?.score.total ?? knownScore(s.game), s.game.depth);
     this.#parts.foot.textContent = `TURN ${s.game.turn}   SEED ${s.game.seed}`;
   }
 

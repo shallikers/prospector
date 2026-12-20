@@ -15,7 +15,7 @@ const WORDS = tiles.colourWords as Readonly<Record<string, string>>;
 const MONSTERS = tiles.monsters as Readonly<Record<string, string>>;
 
 /** The colour a few words name, such as "fizzy blue" or "twisted silver". The last colour word wins. */
-export function colourOfWords(words: string, fallback = '#f2ecff'): string {
+export function colourOfWords(words: string, fallback = tiles.itemDefault): string {
   const found = words
     .toLowerCase()
     .split(/[\s-]+/)
@@ -43,7 +43,7 @@ export function itemColour(item: Item, game: Game): string {
     case 'glass':
       return colourOfWords(item.type);
     default:
-      return items[item.kind] ?? '#f2ecff';
+      return items[item.kind] ?? tiles.itemDefault;
   }
 }
 

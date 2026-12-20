@@ -77,8 +77,14 @@ export class ItemKeys {
     return items[0];
   }
 
-  remember(key: ItemKey, uid: number): void {
-    this.#last.set(key, uid);
+  /**
+   * Show this item on its key from now on. Call it before the item is
+   * used. The weapon key swaps: once a weapon is taken in hand, the one it
+   * replaces takes its place on the key, so the next tap swaps back.
+   */
+  remember(key: ItemKey, uid: number, game: Game): void {
+    const held = game.prospector.wielded;
+    this.#last.set(key, key === 'weapon' && held !== null && held !== uid ? held : uid);
   }
 
   forget(): void {

@@ -1,6 +1,7 @@
+import browser from '../data/browser.json';
 import type { Intent, Press } from '../input/gameInput';
 import { aimAt, firstStep, knownWalkable } from '../play/paths';
-import { describeSquare } from '../play/screen';
+import { describeSquare, knownScore } from '../play/screen';
 import type { PlaySession, TurnResult } from '../play/session';
 import type { Action, Aim } from '../rules/game/action';
 import { inUse } from '../rules/game/actions';
@@ -31,8 +32,9 @@ type Mode =
   | { readonly kind: 'aim'; readonly verb: string; readonly down: boolean; readonly make: (aim: Aim) => Action; readonly key: BarKey | null }
   | { readonly kind: 'look' };
 
-/** Steps a run goes at most, so it always ends. */
-const MOST_RUN = 80;
+/** Steps a run or a walk goes at most, so each always ends. */
+const MOST_RUN = browser.mostRunSteps;
+const MOST_WALK = browser.mostWalkSteps;
 
 export interface PlayParts {
   readonly view: TileView;
@@ -84,7 +86,7 @@ export class Play {
     const target = this.#mode.kind !== 'normal' ? this.#hover : null;
     p.view.draw(game, { hover: this.#hover, target });
     p.console.update(game, this.items);
-    p.frame(game.ending?.score.total ?? game.score(false).total, game.depth);
+    p.frame(game.ending?.score.total ?? knownScore(game), game.depth);
     p.foot.textContent = `TURN ${game.turn}   SEED ${game.seed}`;
     p.hoverLine.textContent = this.#hover ? describeSquare(game, this.#hover).replace(/^\d+ \d+: /, '') : '';
   }
@@ -107,6 +109,8 @@ export class Play {
     this.draw();
     if (this.game.ending && !this.#over) {
       this.#over = true;
+      // Forget the kept run at once, so a reload cannot carry on a run that is over.
+      this.#parts.store.endRun();
       this.stopWalk();
       this.#setMode({ kind: 'normal' });
       this.#handlers.ended();
@@ -210,6 +214,11 @@ export class Play {
       case 'newGame':
         this.#confirmNewRun();
         return;
+      case 'zoomIn':
+      case 'zoomOut':
+        this.#parts.view.zoom(intent.kind === 'zoomIn' ? 1.25 : 0.8);
+        this.draw();
+        return;
       case 'confirm':
         return;
     }
@@ -262,7 +271,8 @@ export class Play {
     }
     const direction = directionTo(pos, at);
     if (direction) {
-      const square = level.square(at);
+      // Only a square the prospector has seen counts as an obelisk or a well.
+      const square = level.seen.has(key(at)) ? level.square(at) : 'floor';
       if (square === 'obelisk') this.act({ kind: 'readObelisk' });
       else if (square === 'well') this.act({ kind: 'drinkWell' });
       else this.act({ kind: 'move', direction });
@@ -283,14 +293,15 @@ export class Play {
       return;
     }
     const goals = new Set([k]);
+    let steps = 0;
     const step = (): void => {
       this.#walk = null;
-      if (this.#over) return;
+      if (this.#over || steps++ >= MOST_WALK) return;
       const pos = game.prospector.pos;
       if (samePoint(pos, goal)) return;
       // Walking up to a monster stops beside it: the attack is the player's choice.
       if (monster && stepsBetween(pos, goal) <= 1) return;
-      const direction = firstStep(game, goals);
+      const direction = firstStep(game, goals, undefined, true);
       if (!direction) {
         this.#parts.console.say([{ text: 'You know no way there.', tone: 'plain' }]);
         return;
@@ -298,6 +309,8 @@ export class Play {
       const before = this.session.monstersInSight();
       const result = this.act({ kind: 'move', direction });
       if (!result || this.session.interruption(result, before)) return;
+      // A step that went nowhere, as when held or swallowed, ends the walk.
+      if (samePoint(game.prospector.pos, pos)) return;
       this.#walk = window.setTimeout(step, WALK_MS[this.#parts.store.options().walkSpeed]);
     };
     step();
@@ -351,7 +364,9 @@ export class Play {
       if (level.square(pos) === 'stairsDown') choices.push({ label: 'Go down the stairs', pick: () => this.act({ kind: 'descend' }) });
       if (level.square(pos) === 'stairsUp') choices.push({ label: 'Go up the stairs', pick: () => this.act({ kind: 'climb' }) });
       for (const d of DIRECTIONS) {
-        const square = level.square(add(pos, STEP[d]));
+        const next = add(pos, STEP[d]);
+        if (!level.seen.has(key(next))) continue;
+        const square = level.square(next);
         if (square === 'well') choices.push({ label: 'Drink from the well', pick: () => this.act({ kind: 'drinkWell' }) });
         if (square === 'obelisk') choices.push({ label: 'Read the obelisk', pick: () => this.act({ kind: 'readObelisk' }) });
       }
@@ -430,7 +445,7 @@ export class Play {
 
   /** Use an item by a key's rules, and show it on that key from now on. */
   useItem(k: ItemKey, it: Item): void {
-    this.items.remember(k, it.uid);
+    this.items.remember(k, it.uid, this.game);
     this.#use(useFor(k, it, this.game), k);
   }
 
@@ -450,7 +465,7 @@ export class Play {
   }
 
   #useAt(it: Item, k: ItemKey, aim: Aim): void {
-    this.items.remember(k, it.uid);
+    this.items.remember(k, it.uid, this.game);
     const use = useFor(k, it, this.game);
     if (use.kind === 'aim') this.act(use.make(aim));
     else this.#use(use, k);

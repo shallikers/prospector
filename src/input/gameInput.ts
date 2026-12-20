@@ -1,3 +1,4 @@
+import browser from '../data/browser.json';
 import { Signal } from '../core/signal';
 import type { Direction } from '../rules/grid';
 
@@ -30,7 +31,9 @@ export type Intent =
         | 'history'
         | 'newGame'
         | 'cancel'
-        | 'confirm';
+        | 'confirm'
+        | 'zoomIn'
+        | 'zoomOut';
     };
 
 /** The intents that need nothing more than their kind. */
@@ -44,7 +47,7 @@ export interface Press {
 }
 
 /** How long a press must be held to count as a long press, in milliseconds. */
-export const LONG_PRESS_MS = 450;
+export const LONG_PRESS_MS = browser.longPressMs;
 /** How far a finger may drift and still count as a press, in CSS pixels. */
 const DRIFT = 12;
 
@@ -98,6 +101,9 @@ const KEYS: Readonly<Record<string, IntentKind>> = {
   N: 'newGame',
   Escape: 'cancel',
   Enter: 'confirm',
+  '+': 'zoomIn',
+  '=': 'zoomIn',
+  '-': 'zoomOut',
 };
 
 /** The intent a key press asks for, or null if none. */
@@ -109,6 +115,20 @@ export function intentForKey(event: Pick<KeyboardEvent, 'key' | 'code' | 'shiftK
   if (event.code === 'Numpad5' || event.code === 'NumpadDecimal') return { kind: 'wait' };
   const kind = KEYS[event.key];
   return kind ? { kind } : null;
+}
+
+/** A press on an on-screen key, such as a console key: which one, and whether it was held. */
+export interface ButtonPress {
+  readonly button: string;
+  readonly long: boolean;
+}
+
+/** What a key capture does with a key: uses it, passes it on to the game, or leaves it to the browser. */
+export type Captured = 'used' | 'game' | 'browser';
+
+/** Keys an open pop-up leaves to the browser: Tab to move between buttons, and shortcuts such as reload. */
+export function browserKey(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'>): boolean {
+  return event.key === 'Tab' || event.ctrlKey || event.metaKey || event.altKey || /^F\d+$/.test(event.key);
 }
 
 /** Whether a key press is typing into a text box, which is not meant for the game. */
@@ -133,8 +153,14 @@ export class GameInput {
   readonly hovered = new Signal<{ x: number; y: number } | null>();
   /** Any key or press: used to stop a walk part way. */
   readonly interrupted = new Signal();
-  /** Keys go here first while set. Return true if the key was used. */
-  capture: ((event: KeyboardEvent) => boolean) | null = null;
+  /** An on-screen key was pressed. */
+  readonly button = new Signal<ButtonPress>();
+  /** The map was dragged, by this many CSS pixels. */
+  readonly panned = new Signal<{ dx: number; dy: number }>();
+  /** The map was zoomed by a factor: more than 1 is closer. */
+  readonly zoomed = new Signal<number>();
+  /** Keys go here first while set. */
+  capture: ((event: KeyboardEvent) => Captured) | null = null;
 
   readonly #stop = new AbortController();
 
@@ -144,7 +170,11 @@ export class GameInput {
       'keydown',
       (event) => {
         if (typingInControl(event.target)) return;
-        if (this.capture?.(event)) {
+        // Enter or Space on a focused button presses it, as the browser does.
+        if (event.target instanceof HTMLButtonElement && (event.key === 'Enter' || event.key === ' ')) return;
+        const captured = this.capture?.(event) ?? 'game';
+        if (captured === 'browser') return;
+        if (captured === 'used') {
           event.preventDefault();
           return;
         }
@@ -165,6 +195,63 @@ export class GameInput {
       if (event.pointerType === 'mouse') this.hovered.emit({ x: event.clientX, y: event.clientY });
     }, { signal });
     map.addEventListener('pointerleave', () => this.hovered.emit(null), { signal });
+    this.#panAndZoom(map, signal);
+  }
+
+  /** Make an element an on-screen key: a tap or hold on it is reported as a button press. */
+  key(element: HTMLElement, button: string): void {
+    holdable(element, {
+      tap: () => this.pressButton(button, false),
+      long: () => this.pressButton(button, true),
+      signal: this.#stop.signal,
+    });
+  }
+
+  pressButton(button: string, long: boolean): void {
+    this.interrupted.emit();
+    this.button.emit({ button, long });
+  }
+
+  /** Drag with one finger or the mouse to pan; pinch with two fingers, or turn the wheel, to zoom. */
+  #panAndZoom(map: HTMLElement, signal: AbortSignal): void {
+    const down = new Map<number, { x: number; y: number }>();
+    let dragging = false;
+    let spread = 0;
+    const gap = (): number => {
+      const [a, b] = [...down.values()];
+      return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+    };
+    map.addEventListener('pointerdown', (event) => {
+      down.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      dragging = false;
+      spread = gap();
+    }, { signal });
+    map.addEventListener('pointermove', (event) => {
+      const last = down.get(event.pointerId);
+      if (!last) return;
+      const now = { x: event.clientX, y: event.clientY };
+      if (down.size >= 2) {
+        down.set(event.pointerId, now);
+        const g = gap();
+        if (spread > 0 && g > 0) this.zoomed.emit(g / spread);
+        spread = g;
+        return;
+      }
+      if (!dragging && Math.hypot(now.x - last.x, now.y - last.y) <= DRIFT) return;
+      dragging = true;
+      down.set(event.pointerId, now);
+      this.panned.emit({ dx: now.x - last.x, dy: now.y - last.y });
+    }, { signal });
+    const up = (event: PointerEvent): void => {
+      down.delete(event.pointerId);
+      spread = gap();
+    };
+    map.addEventListener('pointerup', up, { signal });
+    map.addEventListener('pointercancel', up, { signal });
+    map.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      this.zoomed.emit(event.deltaY < 0 ? 1.12 : 1 / 1.12);
+    }, { signal, passive: false });
   }
 
   /** Report an intent asked for by an on-screen key. */
@@ -200,9 +287,19 @@ export function holdable(
     timer = null;
   };
   const options = handlers.signal ? { signal: handlers.signal } : {};
+  const cancel = (): void => {
+    element.classList.remove('pressed');
+    clear();
+    start = null;
+  };
   element.addEventListener('pointerdown', (event) => {
     if (event.button === 2) return;
     if (event.button !== 0) return;
+    // A second finger is a pinch, not a press.
+    if (start) {
+      cancel();
+      return;
+    }
     start = { x: event.clientX, y: event.clientY, id: event.pointerId };
     held = false;
     element.classList.add('pressed');
@@ -230,13 +327,14 @@ export function holdable(
     if (start && event.pointerId === start.id && !held) handlers.tap(event.clientX, event.clientY);
     start = null;
   }, options);
-  const cancel = (): void => {
-    element.classList.remove('pressed');
-    clear();
-    start = null;
-  };
   element.addEventListener('pointercancel', cancel, options);
   element.addEventListener('pointerleave', cancel, options);
+  // A click with no pointer behind it, from a screen reader or the keyboard, is a tap.
+  element.addEventListener('click', (event) => {
+    if (event.detail !== 0) return;
+    const r = element.getBoundingClientRect();
+    handlers.tap(r.left + r.width / 2, r.top + r.height / 2);
+  }, options);
   element.addEventListener('contextmenu', (event) => {
     event.preventDefault();
     cancel();

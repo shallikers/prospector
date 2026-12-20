@@ -1,4 +1,6 @@
+import { skillWords } from '../play/messages';
 import { inUse } from '../rules/game/actions';
+import { ARMOUR, weapon } from '../rules/game/data';
 import type { Game } from '../rules/game/game';
 import type { Item } from '../rules/game/items';
 import { bagSlots, slotLetter } from '../rules/game/prospector';
@@ -101,6 +103,7 @@ export function openBag(layer: Layer, game: Game, handlers: BagHandlers, chosenU
       input.setAttribute('aria-label', 'Name for this kind of item');
       input.addEventListener('keydown', (event) => {
         event.stopPropagation();
+        if (event.key === 'Enter') event.preventDefault();
         if (event.key === 'Enter' && input.value.trim()) {
           const named = input.value.trim();
           layer.close();
@@ -151,6 +154,23 @@ function detailLines(game: Game, it: Item): string[] {
     const called = game.called.get(`${it.kind}:${it.type}`);
     lines.push(called ? `Unknown. You call it "${called}".` : 'Unknown. Not yet tried.');
   }
-  if ((it.kind === 'weapon' || it.kind === 'armour' || it.kind === 'shield') && !it.known) lines.push('How good it is, you do not yet know.');
+  const plus = (n: number): string => (n >= 0 ? `+${n}` : String(n));
+  if (it.kind === 'weapon') {
+    const def = weapon(it.type);
+    const hands = def.hands === 2 ? 'Two hands' : 'One hand';
+    lines.push(`${skillWords(def.family).charAt(0).toUpperCase()}${skillWords(def.family).slice(1)}. ${hands}.`);
+    lines.push(`Damage ${def.damage ?? 'none'} (${def.kind}). Weight ${def.weight}. Sharpness ${it.sharpness}. Balance ${it.balance}.`);
+    lines.push(it.known ? `Quality ${it.quality}, enchantment ${plus(it.enchantment)}.` : 'Its quality and enchantment you do not yet know.');
+  }
+  if (it.kind === 'armour') {
+    const def = ARMOUR.armour[it.type];
+    lines.push(`Defence ${def.defence}. Takes ${def.reduction} off each hit. Noise ${def.noise}.`);
+    lines.push(it.known ? `Enchantment ${plus(it.enchantment)}.` : 'Its enchantment you do not yet know.');
+  }
+  if (it.kind === 'shield') {
+    const def = ARMOUR.shields[it.type];
+    lines.push(`Defence ${def.defence}. Blocks ${def.block}% of blows.${def.attackPenalty ? ` Attack ${-def.attackPenalty}.` : ''}`);
+    lines.push(it.known ? `Enchantment ${plus(it.enchantment)}.` : 'Its enchantment you do not yet know.');
+  }
   return lines;
 }

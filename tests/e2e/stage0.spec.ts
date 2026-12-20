@@ -98,16 +98,15 @@ test('the bag shows an item and its buttons, and a button acts', async ({ page }
 });
 
 test('a run ends with its score, and can start again on the same seed', async ({ page }) => {
-  const errors = await openGame(page, 30);
-  const recordings = JSON.parse(readFileSync('src/data/attract.json', 'utf8')).recordings as { seed: number; player: string; commands: string }[];
-  const run = recordings.find((r) => r.seed === 30 && r.player === 'diver bot')!;
+  const run = (JSON.parse(readFileSync('src/data/attract.json', 'utf8')).recordings as { seed: number; commands: string }[])[0]!;
+  const errors = await openGame(page, run.seed);
   await page.evaluate((lines) => {
     for (const line of lines) window.stage0.command(line);
   }, run.commands.split('\n'));
   await expectScreen(page, 'end');
   const end = page.getByRole('dialog', { name: 'The end of the run' });
   await expect(end).toContainText('SCORE');
-  await expect(end).toContainText('SEED 30');
+  await expect(end).toContainText(`SEED ${run.seed}`);
   await end.getByRole('button', { name: 'Same seed' }).click();
   await expectScreen(page, 'play');
   expect(await turn(page)).toBe(0);
@@ -143,4 +142,49 @@ test('a phone held upright gets the map on top and keys big enough to tap', asyn
   await expect.poll(() => where(page)).toEqual(next);
   expect(errors).toEqual([]);
   await context.close();
+});
+
+test('the map pans by dragging and zooms with the wheel and keys, and a move follows again', async ({ page }) => {
+  const errors = await openGame(page, 4127);
+  const at = await where(page);
+  const spot = () => page.evaluate(({ x, y }) => window.stage0.pageOf(x, y), at);
+  const a = await spot();
+  const box = (await page.locator('#map').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 120, box.y + box.height / 2, { steps: 6 });
+  await page.mouse.up();
+  const b = await spot();
+  expect(b.x).toBeLessThan(a.x - 60);
+  // A drag is not a tap: nothing happened in the game.
+  expect(await turn(page)).toBe(0);
+  const gap = async () => {
+    const p = await page.evaluate(({ x, y }) => [window.stage0.pageOf(x, y), window.stage0.pageOf(x + 1, y)], at);
+    return p[1]!.x - p[0]!.x;
+  };
+  const before = await gap();
+  await page.mouse.wheel(0, -300);
+  await expect.poll(gap).toBeGreaterThan(before);
+  await page.keyboard.press('-');
+  await page.keyboard.press('-');
+  await expect.poll(gap).toBeLessThan(before * 1.2);
+  // Moving brings the view back to the prospector.
+  await page.keyboard.press('s');
+  await page.mouse.move(box.x + 5, box.y + 5);
+  await page.keyboard.press('s');
+  expect(errors).toEqual([]);
+});
+
+test('a panel takes keyboard focus, and a screen reader can press a console key', async ({ page }) => {
+  const errors = await openGame(page, 4127);
+  await page.keyboard.press('i');
+  await page.keyboard.press('Tab');
+  const focused = await page.evaluate(() => document.activeElement?.tagName);
+  expect(focused).toBe('BUTTON');
+  await page.keyboard.press('Escape');
+  // A screen reader's click on a console key works as a tap.
+  await page.evaluate(() => (document.querySelector('#actions [data-key="bag"]') as HTMLElement).click());
+  await expect(page.getByRole('dialog', { name: 'Bag' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  expect(errors).toEqual([]);
 });

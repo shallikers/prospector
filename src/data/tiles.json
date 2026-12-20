@@ -21,7 +21,9 @@
     "altar": "#c9a24a",
     "lever": "#c9a24a",
     "scenery": "#6a5a8a",
-    "web": "#c9d2e0"
+    "web": "#c9d2e0",
+    "obeliskRead": "#8f78c4",
+    "dryWell": "#5e586c"
   },
   "remembered": {
     "brightness": 0.42,
@@ -163,5 +165,15 @@
     "elder-dragon": "#FFE08A",
     "the-collector": "#FF6A9A"
   },
-  "monsterDefault": "#f2ecff"
+  "monsterDefault": "#f2ecff",
+  "marks": {
+    "hover": "rgba(255,224,138,0.55)",
+    "target": "#ff6a9a",
+    "detectedStone": "#c9d2e0",
+    "badge": "#0d0618",
+    "prospectorBadge": "#1c1040",
+    "lanternGlow": "rgba(255,214,140,0.16)",
+    "lanternEdge": "rgba(255,214,140,0)"
+  },
+  "itemDefault": "#f2ecff"
 }

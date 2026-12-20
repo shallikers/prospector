@@ -20,6 +20,11 @@ const S = TILES.squares;
 const MOST_TILES = 34;
 const FEWEST_PX = 14;
 const MOST_PX = 40;
+/** How far the player can zoom, and the smallest and largest tiles that allows. */
+const MOST_ZOOMED_OUT = 0.5;
+const MOST_ZOOMED_IN = 2.5;
+const SMALLEST_PX = 8;
+const LARGEST_PX = 80;
 
 /** Something extra to mark on the map: the square under the pointer, or the target being chosen. */
 export interface Marks {
@@ -35,6 +40,10 @@ export class TileView {
   #origin = { x: 0, y: 0 };
   #width = 0;
   #height = 0;
+  /** How far the player has zoomed, and panned in squares. A move of the prospector ends a pan. */
+  #zoom = 1;
+  #pan = { x: 0, y: 0 };
+  #followed: Point | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -61,6 +70,16 @@ export class TileView {
     return { x: box.left + (at.x - this.#origin.x + 0.5) * this.#tile, y: box.top + (at.y - this.#origin.y + 0.5) * this.#tile };
   }
 
+  /** Move the view by a drag of this many CSS pixels. */
+  pan(dx: number, dy: number): void {
+    this.#pan = { x: this.#pan.x - dx / this.#tile, y: this.#pan.y - dy / this.#tile };
+  }
+
+  /** Zoom in (more than 1) or out (less than 1). */
+  zoom(by: number): void {
+    this.#zoom = Math.max(MOST_ZOOMED_OUT, Math.min(MOST_ZOOMED_IN, this.#zoom * by));
+  }
+
   draw(game: Game, marks: Marks = {}): void {
     this.#fit();
     const ctx = this.#ctx;
@@ -68,7 +87,16 @@ export class TileView {
     const t = this.#tile;
     const cols = this.#width / t;
     const rows = this.#height / t;
-    this.#origin = { x: follow(game.prospector.pos.x, cols, level.width), y: follow(game.prospector.pos.y, rows, level.height) };
+    const pos = game.prospector.pos;
+    // The view follows the prospector: a pan lasts until they move.
+    if (!this.#followed || this.#followed.x !== pos.x || this.#followed.y !== pos.y) this.#pan = { x: 0, y: 0 };
+    this.#followed = { ...pos };
+    // A pan may not take the level wholly out of view.
+    const panned = (start: number, span: number, size: number, by: number): number => Math.max(-span / 2, Math.min(size - span / 2, start + by));
+    this.#origin = {
+      x: panned(follow(pos.x, cols, level.width), cols, level.width, this.#pan.x),
+      y: panned(follow(pos.y, rows, level.height), rows, level.height, this.#pan.y),
+    };
     ctx.fillStyle = S.rock;
     ctx.fillRect(0, 0, this.#width, this.#height);
     const x0 = Math.floor(this.#origin.x);
@@ -80,8 +108,8 @@ export class TileView {
       }
     }
     this.#glow(game);
-    if (marks.hover) this.#outline(marks.hover, 'rgba(255,224,138,0.55)', 1.5);
-    if (marks.target) this.#outline(marks.target, '#FF6A9A', 2.5);
+    if (marks.hover) this.#outline(marks.hover, TILES.marks.hover, 1.5);
+    if (marks.target) this.#outline(marks.target, TILES.marks.target, 2.5);
   }
 
   /** Size the canvas to its box, at the screen's pixel density, and pick the tile size. */
@@ -97,7 +125,8 @@ export class TileView {
     this.#width = w;
     this.#height = h;
     this.#ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    this.#tile = Math.max(FEWEST_PX, Math.min(MOST_PX, Math.floor(Math.min(w, h * 1.6) / MOST_TILES)));
+    const fitted = Math.max(FEWEST_PX, Math.min(MOST_PX, Math.floor(Math.min(w, h * 1.6) / MOST_TILES)));
+    this.#tile = Math.max(SMALLEST_PX, Math.min(LARGEST_PX, Math.round(fitted * this.#zoom)));
   }
 
   /** Where a square's top left is on the canvas. */
@@ -123,7 +152,7 @@ export class TileView {
         if (top) this.#item(at, top, itemColour(top, game));
       }
     }
-    if (level.detectedStones.has(k) && !(inSight && level.itemsAt(at).length > 0)) this.#gem(at, remembered('#c9d2e0'));
+    if (level.detectedStones.has(k) && !(inSight && level.itemsAt(at).length > 0)) this.#gem(at, remembered(TILES.marks.detectedStone));
     if (isProspector) {
       this.#badge(at, '@', TILES.prospector, true);
       return;
@@ -239,7 +268,7 @@ export class TileView {
         ctx.fill();
         const read = level.obelisks.get(key(at))?.read ?? false;
         if (read) {
-          ctx.fillStyle = colour('#8f78c4');
+          ctx.fillStyle = colour(S.obeliskRead);
           ctx.fillRect(x + t * 0.44, y + t * 0.3, t * 0.12, t * 0.4);
         }
         return;
@@ -247,11 +276,11 @@ export class TileView {
       case 'well': {
         tile(floor);
         const dry = (level.wells.get(key(at))?.drinks ?? 0) <= 0;
-        ctx.fillStyle = colour(dry ? '#5e586c' : S.well);
+        ctx.fillStyle = colour(dry ? S.dryWell : S.well);
         ctx.beginPath();
         ctx.arc(x + t / 2, y + t / 2, t * 0.34, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = colour(shade(dry ? '#5e586c' : S.well, 0.4));
+        ctx.strokeStyle = colour(shade(dry ? S.dryWell : S.well, 0.4));
         ctx.lineWidth = Math.max(1, t * 0.06);
         ctx.stroke();
         return;
@@ -407,7 +436,7 @@ export class TileView {
     const ctx = this.#ctx;
     const t = this.#tile;
     const { x, y } = this.#at(at);
-    ctx.fillStyle = prospector ? '#1c1040' : '#0d0618';
+    ctx.fillStyle = prospector ? TILES.marks.prospectorBadge : TILES.marks.badge;
     ctx.strokeStyle = colour;
     ctx.lineWidth = Math.max(1.5, t * 0.08);
     ctx.beginPath();
@@ -429,8 +458,8 @@ export class TileView {
     const cx = p.x + t / 2;
     const cy = p.y + t / 2;
     const g = ctx.createRadialGradient(cx, cy, t * 0.5, cx, cy, t * 4);
-    g.addColorStop(0, 'rgba(255,214,140,0.16)');
-    g.addColorStop(1, 'rgba(255,214,140,0)');
+    g.addColorStop(0, TILES.marks.lanternGlow);
+    g.addColorStop(1, TILES.marks.lanternEdge);
     ctx.fillStyle = g;
     ctx.fillRect(cx - t * 4, cy - t * 4, t * 8, t * 8);
   }

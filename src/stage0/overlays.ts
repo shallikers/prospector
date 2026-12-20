@@ -1,4 +1,4 @@
-import { holdable, type GameInput } from '../input/gameInput';
+import { browserKey, holdable, type GameInput } from '../input/gameInput';
 import { letters } from './letters';
 
 /**
@@ -23,6 +23,8 @@ export class Layer {
   #onClose: (() => void) | null = null;
   /** The key capture from before this layer opened, such as the start menu's, given back on close. */
   #before: GameInput['capture'] = null;
+  /** Where keyboard focus was before this layer opened, given back on close. */
+  #focusBefore: HTMLElement | null = null;
 
   constructor(root: HTMLElement, input: GameInput) {
     this.#root = root;
@@ -46,15 +48,17 @@ export class Layer {
     this.#root.hidden = false;
     this.#onClose = options.onClose ?? null;
     this.#before = this.#input.capture;
+    this.#focusBefore = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const onKey = options.onKey;
     this.#input.capture = (event) => {
+      if (browserKey(event)) return 'browser';
       if (event.key === 'Escape') {
         this.close();
-        return true;
+        return 'used';
       }
-      if (onKey?.(event)) return true;
-      // While something is open, the game takes no keys.
-      return true;
+      onKey?.(event);
+      // While something is open, the game takes no other keys.
+      return 'used';
     };
   }
 
@@ -64,6 +68,8 @@ export class Layer {
     this.#root.replaceChildren();
     this.#input.capture = this.#before;
     this.#before = null;
+    if (this.#focusBefore?.isConnected) this.#focusBefore.focus({ preventScroll: true });
+    this.#focusBefore = null;
     const done = this.#onClose;
     this.#onClose = null;
     done?.();
@@ -97,9 +103,9 @@ export class Layer {
     const select = (i: number): void => {
       selected = i;
       buttons.forEach((b, j) => b.classList.toggle('selected', j === i));
+      buttons[i]?.focus({ preventScroll: true });
       buttons[i]?.scrollIntoView({ block: 'nearest' });
     };
-    select(selected);
     this.show(box, {
       dim: false,
       ...(onClose ? { onClose } : {}),
@@ -127,6 +133,7 @@ export class Layer {
       },
     });
     place(box, near);
+    select(selected);
   }
 
   /** A panel in the middle of the screen, with a title in the series' letters. */
@@ -151,6 +158,8 @@ export class Layer {
     wrap.append(body);
     panel.append(head, wrap);
     this.show(panel, { dim: true, ...(onKey ? { onKey } : {}), ...(onClose ? { onClose } : {}) });
+    // Keyboard focus moves into the panel, so Tab reaches its buttons.
+    (wrap.querySelector<HTMLElement>('button, input') ?? close).focus({ preventScroll: true });
     return panel;
   }
 }
@@ -177,13 +186,7 @@ export function button(word: string, onTap: () => void, primary = false): HTMLBu
   b.type = 'button';
   b.className = `button${primary ? ' primary' : ''}`;
   b.textContent = word;
+  // The keyboard and screen readers press it with a click, which holdable takes as a tap.
   holdable(b, { tap: onTap });
-  b.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      event.stopPropagation();
-      onTap();
-    }
-  });
   return b;
 }

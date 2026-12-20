@@ -25,10 +25,16 @@ export function knownWalkable(game: Game, at: Point): boolean {
 
 /**
  * The first step of a shortest known path to any goal square, or null if
- * none can be reached. A goal may hold a monster, so a walk can end in an
- * attack. Extra tests can rule out more squares.
+ * none can be reached. Extra tests can rule out more squares. Goals must
+ * pass the tests too, unless goalMayBeBlocked is set: then a goal ends the
+ * path even if it cannot be walked on, as a tapped monster can.
  */
-export function firstStep(game: Game, goals: ReadonlySet<string>, passable: (at: Point) => boolean = (at) => knownWalkable(game, at)): Direction | null {
+export function firstStep(
+  game: Game,
+  goals: ReadonlySet<string>,
+  passable: (at: Point) => boolean = (at) => knownWalkable(game, at),
+  goalMayBeBlocked = false,
+): Direction | null {
   if (goals.size === 0) return null;
   const start = game.prospector.pos;
   const startKey = key(start);
@@ -44,9 +50,9 @@ export function firstStep(game: Game, goals: ReadonlySet<string>, passable: (at:
       if (visited.has(nk) || doorwayBlocks(game, at, n)) continue;
       visited.add(nk);
       const step = k === startKey ? d : first.get(k)!;
-      // A goal ends the path, even one that could not be walked through, such as a monster.
-      if (goals.has(nk)) return step;
+      if (goalMayBeBlocked && goals.has(nk)) return step;
       if (!passable(n)) continue;
+      if (goals.has(nk)) return step;
       first.set(nk, step);
       queue.push(n);
     }

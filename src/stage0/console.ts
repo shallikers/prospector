@@ -1,4 +1,4 @@
-import { holdable } from '../input/gameInput';
+import type { GameInput } from '../input/gameInput';
 import type { Message } from '../play/messages';
 import { shownHealth } from '../rules/game/creature';
 import { STAT_NAMES } from '../rules/game/data';
@@ -59,10 +59,17 @@ const PAD: readonly { readonly direction: Direction | null; readonly letter: str
 const SHOWN = 5;
 const RISK_WORDS = { safe: 'Safe', risky: 'Risky', veryRisky: 'Very risky' } as const;
 
-export interface ConsoleHandlers {
-  bar(key: BarKey, long: boolean): void;
-  pad(direction: Direction | null, long: boolean): void;
-  log(): void;
+/** What a console key reports through the input layer: "bar:<key>", "pad:<direction>", "pad:here" or "log". */
+export type ConsoleButton = { readonly kind: 'bar'; readonly key: BarKey } | { readonly kind: 'pad'; readonly direction: Direction | null } | { readonly kind: 'log' };
+
+export function consoleButton(name: string): ConsoleButton | null {
+  const [kind, which = ''] = name.split(':');
+  if (kind === 'bar' && BAR.some((b) => b.id === which)) return { kind: 'bar', key: which as BarKey };
+  if (kind === 'pad') {
+    const spec = PAD.find((p) => (p.direction ?? 'here') === which);
+    return spec ? { kind: 'pad', direction: spec.direction } : null;
+  }
+  return kind === 'log' ? { kind: 'log' } : null;
 }
 
 export class Console {
@@ -73,13 +80,14 @@ export class Console {
   readonly #keys = new Map<BarKey, HTMLElement>();
   #newFrom = 0;
 
-  constructor(root: { status: HTMLElement; log: HTMLElement; messages: HTMLElement; actions: HTMLElement; pad: HTMLElement }, handlers: ConsoleHandlers) {
+  /** The console's keys report their presses through the input layer, as every other input does. */
+  constructor(root: { status: HTMLElement; log: HTMLElement; messages: HTMLElement; actions: HTMLElement; pad: HTMLElement }, input: GameInput) {
     this.#status = root.status;
     this.#messages = root.messages;
     for (const spec of BAR) {
       const key = consoleKey(spec.word, spec.icon, spec.letter);
       key.dataset.key = spec.id;
-      holdable(key, { tap: () => handlers.bar(spec.id, false), long: () => handlers.bar(spec.id, true) });
+      input.key(key, `bar:${spec.id}`);
       root.actions.append(key);
       this.#keys.set(spec.id, key);
     }
@@ -89,10 +97,13 @@ export class Console {
       key.setAttribute('aria-label', spec.direction ? `Move ${spec.direction}` : 'Search');
       const svg = key.querySelector<SVGElement>('.icon');
       if (svg && spec.direction) svg.style.transform = `rotate(${spec.turn}deg)`;
-      holdable(key, { tap: () => handlers.pad(spec.direction, false), long: () => handlers.pad(spec.direction, true) });
+      input.key(key, `pad:${spec.direction ?? 'here'}`);
       root.pad.append(key);
     }
-    root.log.addEventListener('click', () => handlers.log());
+    root.log.tabIndex = 0;
+    root.log.setAttribute('role', 'button');
+    root.log.setAttribute('aria-label', 'Message log: open the full history');
+    input.key(root.log, 'log');
   }
 
   /** Start a new run's log. */
