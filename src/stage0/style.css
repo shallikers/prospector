@@ -296,3 +296,24 @@ button { font: inherit; color: inherit; }
   .bag .list { max-height: 40vh; }
   .bag .detail { border-left: 0; border-top: 1px solid var(--purple-deep); padding: 0.6rem 0 0; }
 }
+
+/* Preview only: smaller phone consoles to compare (?phone=b, ?phone=c). */
+@media (max-aspect-ratio: 4/5) {
+  #game[data-phone='b'] #console { grid-template-rows: auto 3.3rem auto; gap: 0.25rem; }
+  #game[data-phone='b'] #status { font-size: 0.62rem; gap: 0.1rem; padding: 0.3rem 0.5rem; }
+  #game[data-phone='b'] #messages { font-size: 0.7rem; }
+  #game[data-phone='b'] .keys { padding: 0.25rem; gap: 0.2rem; }
+  #game[data-phone='b'] .key, #game[data-phone='b'] #pad .key { min-height: 2.55rem; }
+  #game[data-phone='b'] #pad { grid-template-columns: repeat(3, 2.6rem); }
+  #game[data-phone='b'] .key .word { font-size: 0.46rem; }
+
+  #game[data-phone='c'] #console { grid-template-rows: auto 2.8rem auto; gap: 0.25rem; }
+  #game[data-phone='c'] #status { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-content: center; column-gap: 0.9rem; row-gap: 0.15rem; font-size: 0.6rem; padding: 0.3rem 0.5rem; }
+  #game[data-phone='c'] #status .row:first-child { flex-basis: 100%; }
+  #game[data-phone='c'] #messages { font-size: 0.68rem; }
+  #game[data-phone='c'] .keys { padding: 0.25rem; gap: 0.2rem; }
+  #game[data-phone='c'] #actions { grid-template-columns: repeat(5, minmax(2.4rem, 1fr)); }
+  #game[data-phone='c'] .key .word { display: none; }
+  #game[data-phone='c'] .key, #game[data-phone='c'] #pad .key { min-height: 2.6rem; }
+  #game[data-phone='c'] #pad { grid-template-columns: repeat(3, 2.6rem); }
+}

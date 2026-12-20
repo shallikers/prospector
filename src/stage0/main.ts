@@ -271,6 +271,9 @@ window.addEventListener('resize', () => {
 
 /** A seed in the address, as ?seed=4127, starts a run straight away: for sharing a run, and for the browser tests. */
 const params = new URLSearchParams(window.location.search);
+// Preview only: ?phone=b or c tries a smaller phone console.
+const phone = params.get('phone');
+if (phone) find('#game').dataset.phone = phone;
 const urlSeed = parseSeed(params.get('seed') ?? '');
 void document.fonts.ready.then(() => {
   shownFrame = '';
