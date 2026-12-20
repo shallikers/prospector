@@ -73,6 +73,7 @@ describe('command text', () => {
       { kind: 'wait' },
       { kind: 'rest' },
       { kind: 'pickUp' },
+      { kind: 'pickUp', auto: true },
       { kind: 'pickUp', item: g.level.itemsAt(g.prospector.pos)[0]!.uid },
       { kind: 'drop', item: potion!.uid },
       { kind: 'drop', item: potion!.uid, count: 1 },
@@ -357,6 +358,13 @@ describe('store', () => {
     expect(store.savedRun()).toEqual({ seed: 42, commands: ['move east', 'search'] });
     store.endRun();
     expect(store.savedRun()).toBeNull();
+  });
+
+  it('turns autopickup on by default, and keeps it off once turned off', () => {
+    const store = new Store(memory());
+    expect(store.options()).toEqual({ walkSpeed: 'normal', autopickup: true });
+    store.setOptions({ walkSpeed: 'fast', autopickup: false });
+    expect(store.options()).toEqual({ walkSpeed: 'fast', autopickup: false });
   });
 
   it('still plays with no storage', () => {

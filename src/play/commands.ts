@@ -43,6 +43,7 @@ export const HELP = [
   '  wait | search         one turn, searching around you',
   '  rest                  rest up to 10 turns to heal',
   '  pickup [n]            pick up everything here, or the nth thing listed under "Here"',
+  '  pickup auto           pick up everything here that you did not drop yourself',
   '  drop <l> [count]      drop an item',
   '  wield <l> | wield nothing',
   '  wear <l>   takeoff <l>   puton <l>   remove <l>',
@@ -98,6 +99,7 @@ export function parseCommand(line: string, game: Game): Parsed {
     case 'pick': {
       const args = verb === 'pick' && rest[0] === 'up' ? rest.slice(1) : rest;
       if (args.length === 0) return act({ kind: 'pickUp' });
+      if (args[0] === 'auto') return act({ kind: 'pickUp', auto: true });
       const n = Number(args[0]);
       const here = game.level.itemsAt(game.prospector.pos);
       const it = Number.isInteger(n) ? here[n - 1] : undefined;
@@ -203,6 +205,7 @@ export function commandText(action: Action, game: Game): string {
     case 'rest':
       return 'rest';
     case 'pickUp': {
+      if (action.auto) return 'pickup auto';
       if (action.item === undefined) return 'pickup';
       const index = game.level.itemsAt(game.prospector.pos).findIndex((it) => it.uid === action.item);
       return `pickup ${index + 1}`;

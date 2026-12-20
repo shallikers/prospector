@@ -19,7 +19,7 @@ export type Action =
   /** Rest up to 10 turns to heal, up to half health. Later rests in a row may bring a snore. */
   | { readonly kind: 'rest' }
   /** Pick up one thing here, or everything here if no item is named. */
-  | { readonly kind: 'pickUp'; readonly item?: number }
+  | { readonly kind: 'pickUp'; readonly item?: number; readonly auto?: boolean }
   | { readonly kind: 'drop'; readonly item: number; readonly count?: number }
   /** Wield a weapon, or nothing for bare hands. */
   | { readonly kind: 'wield'; readonly item: number | null }

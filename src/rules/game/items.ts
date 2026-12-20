@@ -49,6 +49,8 @@ interface ItemBase {
   /** Unique within a game. */
   readonly uid: number;
   count: number;
+  /** The prospector put it down. Autopickup leaves it; picking it up again clears this. */
+  dropped?: boolean;
 }
 
 export interface WeaponItem extends ItemBase {
