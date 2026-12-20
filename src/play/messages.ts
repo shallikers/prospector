@@ -108,6 +108,53 @@ export function rollText(name: string, r: Roll): string {
   return `${name} d100 ${dice} → ${one(r.total)}${notes ? ` (${notes})` : ''}`;
 }
 
+/** How a message reads: good news, bad news, a discovery, or plain. */
+export type Tone = 'good' | 'bad' | 'found' | 'plain';
+
+export interface Message {
+  readonly text: string;
+  readonly tone: Tone;
+}
+
+/** The tone of an event's message. */
+export function toneOf(e: GameEvent): Tone {
+  switch (e.kind) {
+    case 'attacked':
+      if (e.attacker === 'prospector') return e.exchange.hit && !e.exchange.selfHit ? 'good' : 'plain';
+      return e.exchange.hit ? 'bad' : 'plain';
+    case 'damaged':
+    case 'died':
+    case 'ended':
+      return e.kind === 'ended' ? (e.how === 'won' ? 'good' : 'bad') : e.who === 'prospector' ? 'bad' : 'good';
+    case 'condition':
+    case 'stolen':
+    case 'trapSprung':
+    case 'snored':
+    case 'cursedStuck':
+      return 'bad';
+    case 'levelledUp':
+    case 'skillImproved':
+    case 'statChanged':
+    case 'healed':
+    case 'wellDrunk':
+    case 'rested':
+    case 'newDeepest':
+    case 'experience':
+      return 'good';
+    case 'pickedUp':
+    case 'identified':
+    case 'gemSorted':
+    case 'trapFound':
+    case 'secretDoorFound':
+    case 'obeliskRead':
+    case 'appeared':
+    case 'noticed':
+      return 'found';
+    default:
+      return 'plain';
+  }
+}
+
 /** Writes a turn's events as lines for the message log. */
 export class MessageWriter {
   readonly #game: Game;
@@ -127,6 +174,11 @@ export class MessageWriter {
   }
 
   describe(events: readonly GameEvent[]): string[] {
+    return this.describeWithTone(events).map((m) => m.text);
+  }
+
+  /** The messages with a tone each, so the message log can colour them. */
+  describeWithTone(events: readonly GameEvent[]): Message[] {
     this.#involved = new Set();
     for (const e of events) {
       if (e.kind === 'attacked' && (e.attacker === 'prospector' || e.defender === 'prospector')) {
@@ -134,10 +186,10 @@ export class MessageWriter {
         this.#involved.add(e.defender);
       }
     }
-    const lines: string[] = [];
+    const lines: Message[] = [];
     for (const e of events) {
-      const line = this.#line(e);
-      if (line) lines.push(line);
+      const text = this.#line(e);
+      if (text) lines.push({ text, tone: toneOf(e) });
     }
     return lines;
   }

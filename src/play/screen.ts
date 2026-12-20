@@ -147,6 +147,38 @@ export function lookAt(game: Game, at: Point): string[] {
   return lines;
 }
 
+/**
+ * One line describing a square, for hovering the mouse over the map. It
+ * never rolls Monster Lore, so hovering does not change the game: it shows
+ * what lore has already taught, if anything.
+ */
+export function describeSquare(game: Game, at: Point): string {
+  const level = game.level;
+  const k = key(at);
+  if (!level.inside(at) || (!level.seen.has(k) && !game.visible.has(k))) return '';
+  const parts: string[] = [];
+  const p = game.prospector;
+  if (at.x === p.pos.x && at.y === p.pos.y) parts.push('you');
+  const m = level.monsterAt(at);
+  if (m && game.sees(m)) {
+    const s = m.stats;
+    let text = `${aWord(m.def.name)}: attack ${s.attackBase}+${s.attackLearned}, defence ${s.defenceBase}+${s.defenceLearned}`;
+    if (m.lore) text += `, health ${shownHealth(m.health)}/${shownHealth(m.maxHealth)}`;
+    if (m.conditions.asleep > 0) text += ', asleep';
+    if (!m.hostile) text += ', not hostile';
+    parts.push(text);
+  }
+  if (game.visible.has(k)) for (const it of level.itemsAt(at)) parts.push(game.name(it).shown);
+  const trap = level.traps.get(k);
+  if (trap?.found) parts.push(`a ${trap.kind} trap`);
+  parts.push(SQUARE_WORDS[level.square(at)]);
+  return `${at.x} ${at.y}: ${parts.join('; ')}`;
+}
+
+function aWord(name: string): string {
+  return /^[aeiou]/i.test(name) ? `an ${name}` : `a ${name}`;
+}
+
 /** The whole screen after a turn: map, status, messages, and what lies underfoot. */
 export function screen(game: Game, messages: readonly string[]): string[] {
   return [...letterMap(game), '', statusLine(game), ...messages, ...underfoot(game)];

@@ -561,13 +561,17 @@ export function throwItem(game: Game, uid: number, direction: Direction): number
   return 1;
 }
 
+/** Whether an item can be shot from a launcher: arrows from a bow; shot, rocks, glass or gems from a sling. */
+export function fitsLauncher(fires: 'shot' | 'arrow', i: Item): boolean {
+  return fires === 'arrow' ? i.kind === 'ammo' && i.type === 'arrow' : (i.kind === 'ammo' && i.type === 'shot') || i.kind === 'rock' || i.kind === 'glass' || i.kind === 'gem';
+}
+
 export function fire(game: Game, direction: Direction, uid?: number): number {
   const p = game.prospector;
   const w = wielding(p);
   const fires = w.def.fires;
   if (!fires || !w.item) return blocked(game, 'cannot');
-  const fits = (i: Item): boolean =>
-    fires === 'arrow' ? i.kind === 'ammo' && i.type === 'arrow' : (i.kind === 'ammo' && i.type === 'shot') || i.kind === 'rock' || i.kind === 'glass' || i.kind === 'gem';
+  const fits = (i: Item): boolean => fitsLauncher(fires, i);
   const ammo =
     uid !== undefined
       ? p.bag.find((i) => i.uid === uid && fits(i))

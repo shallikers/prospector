@@ -1,9 +1,10 @@
 import { makeDungeonLevel } from '../rules/game/dungeon';
 import type { GameEvent } from '../rules/game/events';
 import { Game, type LevelMaker } from '../rules/game/game';
-import { HELP, parseCommand } from './commands';
+import type { Action } from '../rules/game/action';
+import { HELP, commandText, parseCommand } from './commands';
 import { letterMap } from './letterMap';
-import { MessageWriter } from './messages';
+import { type Message, MessageWriter } from './messages';
 import { inventory, lookAt, screen, skills } from './screen';
 
 /**
@@ -75,6 +76,8 @@ export interface TurnResult {
   readonly ok: boolean;
   /** The lines to show: messages, or the bag, or a look. */
   readonly lines: readonly string[];
+  /** The same lines, each with a tone for the message log's colours. */
+  readonly messages: readonly Message[];
   readonly events: readonly GameEvent[];
 }
 
@@ -127,16 +130,18 @@ export class PlaySession {
     const parsed = parseCommand(command, this.game);
     if (!parsed.ok) {
       this.#last = [parsed.error];
-      return { command, ok: false, lines: this.#last, events: [] };
+      return { command, ok: false, lines: this.#last, messages: [{ text: parsed.error, tone: 'plain' }], events: [] };
     }
     const c = parsed.command;
     let events: GameEvent[] = [];
     let lines: string[];
+    let messages: Message[] | null = null;
     if (c.kind === 'act') {
       this.#writer.noteBefore();
       events = this.game.act(c.action);
-      lines = this.#writer.describe(events);
-      if (lines.length === 0 && c.action.kind === 'wait') lines = ['You search around you.'];
+      messages = this.#writer.describeWithTone(events);
+      if (messages.length === 0 && c.action.kind === 'wait') messages = [{ text: 'You search around you.', tone: 'plain' }];
+      lines = messages.map((m) => m.text);
     } else if (c.kind === 'look') {
       lines = lookAt(this.game, c.at);
     } else if (c.what === 'inventory') {
@@ -150,7 +155,12 @@ export class PlaySession {
     }
     this.#entries.push({ command, events });
     this.#last = lines;
-    return { command, ok: true, lines, events };
+    return { command, ok: true, lines, messages: messages ?? lines.map((text) => ({ text, tone: 'plain' as const })), events };
+  }
+
+  /** Do an action, as taps and keys ask for it: it is logged as the text command a player could type. */
+  act(action: Action): TurnResult {
+    return this.run(commandText(action, this.game));
   }
 
   /** The monsters in sight now, by id. */

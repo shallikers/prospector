@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#000000" />
+    <title>Prospector: Look Lab</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+      body { font: 15px/1.35 system-ui, "Segoe UI", sans-serif; }
+
+      /* The HUD's colours come from the chosen palette. */
+      #app { --panel: #1a120cdd; --text: #f2e2c4; --dim: #a8916c; --accent: #ffc21f;
+        position: fixed; inset: 0; color: var(--text); }
+      #view { position: relative; min-width: 0; min-height: 0; }
+      #game { display: block; width: 100%; height: 100%; touch-action: none; }
+
+      #status .label { color: var(--dim); }
+      .heart { font-size: 1.25em; margin-right: 0.05em; }
+      .heart.full { color: var(--accent); }
+      .heart.empty { color: var(--dim); opacity: 0.45; }
+      #messages { list-style: none; margin: 0; padding: 0; }
+
+      /* Classic: a side panel on the right and a message log along the bottom, as in Rogue. */
+      #app.hud-classic { display: grid; grid-template-columns: 1fr 15rem; grid-template-rows: 1fr 7.6rem; }
+      .hud-classic #view { grid-column: 1; grid-row: 1; }
+      .hud-classic #status { grid-column: 2; grid-row: 1 / span 2; background: var(--panel); padding: 1rem 1.1rem;
+        border-left: 2px solid var(--dim); font-family: ui-monospace, Menlo, Consolas, monospace; }
+      .hud-classic #status .block { margin-bottom: 1rem; }
+      .hud-classic #status .label { display: block; font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.1em; }
+      .hud-classic #status .name { color: var(--accent); font-weight: 700; font-size: 1.1em; }
+      .hud-classic #log { grid-column: 1; grid-row: 2; background: var(--panel); border-top: 2px solid var(--dim);
+        padding: 0.45rem 1rem; overflow: hidden; font-family: ui-monospace, Menlo, Consolas, monospace; display: flex; flex-direction: column; justify-content: flex-end; }
+      .hud-classic #messages li { color: var(--dim); }
+      .hud-classic #messages li[data-age="0"] { color: var(--text); }
+
+      /* Modern: the view fills the screen, with light overlays in its corners and messages that fade. */
+      .hud-modern #view, .hud-hybrid #view { position: absolute; inset: 0; }
+      .hud-modern #status { position: absolute; inset: 0; pointer-events: none; }
+      .hud-modern #status .name { display: none; }
+      .hud-modern #status .vitals { position: absolute; left: 1.2rem; top: 1rem; padding: 0.5rem 0.9rem; border-radius: 0.8rem;
+        background: color-mix(in srgb, var(--panel) 60%, transparent); }
+      .hud-modern #status .vitals .heart { font-size: 1.7em; }
+      .hud-modern #status .gear { position: absolute; right: 1.2rem; bottom: 1rem; padding: 0.5rem 0.9rem; border-radius: 0.8rem;
+        background: color-mix(in srgb, var(--panel) 60%, transparent); text-align: right; }
+      .hud-modern #status .label { display: none; }
+      .hud-modern #status .block { display: block; }
+      .hud-modern #log { position: absolute; left: 50%; bottom: 1.2rem; transform: translateX(-50%); width: min(36rem, 60vw);
+        text-align: center; pointer-events: none; }
+      .hud-modern #messages li { display: none; margin-top: 0.25rem; padding: 0.25rem 0.8rem; border-radius: 0.6rem;
+        background: color-mix(in srgb, var(--panel) 70%, transparent); text-shadow: 0 1px 2px #000; }
+      .hud-modern #messages li[data-age="0"] { display: block; }
+      .hud-modern #messages li[data-age="1"] { display: block; opacity: 0.6; }
+      .hud-modern #messages li[data-age="2"] { display: block; opacity: 0.3; }
+
+      /* Hybrid: a slim bar along the top, and a short log over the view's lower left. */
+      .hud-hybrid #status { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 2rem; align-items: center;
+        padding: 0.4rem 1.2rem; background: var(--panel); border-bottom: 1px solid var(--dim); font-family: ui-monospace, Menlo, Consolas, monospace; }
+      .hud-hybrid #status .block { display: flex; gap: 0.5rem; align-items: baseline; }
+      .hud-hybrid #status .vitals, .hud-hybrid #status .gear { display: flex; gap: 2rem; align-items: baseline; }
+      .hud-hybrid #status .name { color: var(--accent); font-weight: 700; }
+      .hud-hybrid #status .label { font-size: 0.85em; }
+      .hud-hybrid #log { position: absolute; left: 1rem; bottom: 1rem; max-width: min(34rem, 55vw); pointer-events: none;
+        padding: 0.5rem 0.8rem; border-radius: 0.4rem; background: color-mix(in srgb, var(--panel) 75%, transparent);
+        font-family: ui-monospace, Menlo, Consolas, monospace; text-shadow: 0 1px 2px #000; }
+      .hud-hybrid #messages li { display: none; color: var(--dim); }
+      .hud-hybrid #messages li[data-age="0"] { display: block; color: var(--text); }
+      .hud-hybrid #messages li[data-age="1"], .hud-hybrid #messages li[data-age="2"], .hud-hybrid #messages li[data-age="3"] { display: block; }
+
+      /* The look lab's settings panel, over the left of the view. */
+      #look-button { position: absolute; right: 0.8rem; top: 0.8rem; z-index: 3; font: inherit; color: var(--text);
+        background: var(--panel); border: 1px solid var(--dim); border-radius: 0.4rem; padding: 0.3rem 0.7rem; cursor: pointer; }
+      .hud-hybrid #look-button { top: 2.9rem; }
+      #panel { position: absolute; left: 0.8rem; top: 0.8rem; bottom: 0.8rem; width: 19rem; z-index: 2; overflow-y: auto;
+        background: #0d0b0aee; color: #eee4d6; border: 1px solid #5a4e42; border-radius: 0.5rem; padding: 0.6rem 0.9rem; font-size: 13px; }
+      .hud-hybrid #panel { top: 2.9rem; }
+      #panel[hidden] { display: none; }
+      #panel h2 { margin: 0.2rem 0 0.2rem; font-size: 1.15rem; color: #ffc21f; }
+      #panel h3 { margin: 0.9rem 0 0.3rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.1em; color: #b8a890; }
+      #panel .note { margin: 0.2rem 0 0.4rem; color: #a89a86; font-size: 12px; }
+      #panel .row { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 0.5rem; align-items: center; margin: 0.3rem 0; }
+      #panel .row input[type=range] { grid-column: 1 / span 2; width: 100%; }
+      #panel .row.toggle { grid-template-columns: auto 1fr; cursor: pointer; }
+      #panel .row.inline { display: flex; gap: 0.4rem; }
+      #panel .row.inline select, #panel .row.inline input[type=text] { flex: 1; min-width: 0; }
+      #panel .value { color: #ffc21f; font-variant-numeric: tabular-nums; }
+      #panel select, #panel input[type=text], #panel button { font: inherit; color: #eee4d6; background: #221d18; border: 1px solid #5a4e42;
+        border-radius: 0.3rem; padding: 0.2rem 0.35rem; }
+      #panel button { cursor: pointer; }
+      #panel button:hover { border-color: #ffc21f; }
+      #panel .pair { display: flex; gap: 0.3rem; align-items: center; flex: 1; min-width: 0; }
+      #panel .pair select { flex: 1; min-width: 0; }
+      #compare-flip { width: 100%; margin-top: 0.3rem; }
+    </style>
+  </head>
+  <body>
+    <div id="app" class="hud-hybrid">
+      <main id="view">
+        <canvas id="game" aria-label="The look lab's test level"></canvas>
+        <button id="look-button" type="button">Look lab</button>
+        <div id="panel" aria-label="Look lab settings"></div>
+      </main>
+      <aside id="status">
+        <div class="vitals">
+          <div class="block name">The Prospector</div>
+          <div class="block"><span class="label">Health</span> <span id="hearts"></span> <span id="health-words"></span></div>
+          <div class="block"><span class="label">Where</span> <span id="depth"></span></div>
+        </div>
+        <div class="gear">
+          <div class="block"><span class="label">Weapon</span> <span id="weapon"></span></div>
+          <div class="block"><span class="label">Armour</span> <span id="armour"></span></div>
+        </div>
+      </aside>
+      <section id="log" aria-live="polite"><ol id="messages"></ol></section>
+    </div>
+    <script type="module" src="/src/lab.ts"></script>
+  </body>
+</html>

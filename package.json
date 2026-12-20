@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test --trace off",
     "play": "tsx tools/play.ts",
-    "bots": "tsx tools/bots.ts"
+    "bots": "tsx tools/bots.ts",
+    "attract": "tsx tools/attract.ts"
   },
   "dependencies": {
     "three": "^0.187.0"

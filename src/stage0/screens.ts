@@ -1,0 +1,172 @@
+import type { Message } from '../play/messages';
+import { skills } from '../play/screen';
+import type { Game } from '../rules/game/game';
+import { letters } from './letters';
+import { button, type Layer } from './overlays';
+import type { HighScore, Options, WalkSpeed } from './store';
+
+/** The panels opened from the menu, and the end of a run. */
+
+function textBlock(lines: readonly string[]): HTMLElement {
+  const div = document.createElement('div');
+  div.className = 'text';
+  for (const line of lines) {
+    const p = document.createElement('p');
+    p.textContent = line;
+    div.append(p);
+  }
+  return div;
+}
+
+export function showSkills(layer: Layer, game: Game): void {
+  layer.panel('Skills', 'STATS, SKILLS AND FIGHTING NUMBERS', textBlock(skills(game)));
+}
+
+export function showHistory(layer: Layer, history: readonly Message[]): void {
+  const list = document.createElement('ol');
+  list.className = 'history';
+  list.style.listStyle = 'none';
+  list.style.padding = '0';
+  for (const m of history) {
+    const li = document.createElement('li');
+    li.className = m.tone;
+    li.textContent = m.text;
+    list.append(li);
+  }
+  layer.panel('Messages', `${history.length} THIS RUN`, list);
+  list.lastElementChild?.scrollIntoView({ block: 'end' });
+}
+
+export const HOW_TO_PLAY: readonly string[] = [
+  'Go down through the dungeon. Gather gems on the way. The Amulet of Yoblled waits on the deepest level: bring it back up to win.',
+  'Tap a square next to you to step there, or to attack what is there. Tap a square further off to walk to it by the way you know. A walk stops when a monster comes into view.',
+  'Tap yourself to pick up what is here, take the stairs you stand on, or search. Hold a finger on a square, or right-click it, for more choices: look, walk, throw or zap.',
+  'The keys under the map use the item they show. Hold one to choose from all of that kind; the one you choose is shown from then on. Throw, fire and wands then ask for a square or a direction.',
+  'Search looks for traps, hidden doors and hidden monsters. Rest heals. The first rest is safe; rest again soon after and you may snore and wake what is near. The Rest key shows the risk.',
+  'Keys: arrows, the number pad, or q w e a d z x c to move; Shift with them to run. Space, s or . to search. h rest. g or comma to pick up. u use. t throw. f fire. Shift W wield or wear, Shift T take off, Shift D drop, Shift C name. i the bag. > and < the stairs. ; or l look. Shift K skills. Ctrl P messages. Shift N new run. Escape to cancel.',
+];
+
+export function showHowToPlay(layer: Layer): void {
+  layer.panel('How to play', 'TAP, HOLD, OR USE THE KEYS', textBlock(HOW_TO_PLAY));
+}
+
+export function showOptions(layer: Layer, options: Options, change: (options: Options) => void): void {
+  const body = document.createElement('div');
+  body.className = 'options';
+  const row = document.createElement('div');
+  row.className = 'row';
+  const label = document.createElement('span');
+  label.className = 'label';
+  label.textContent = 'WALK SPEED';
+  row.append(label);
+  const speeds: WalkSpeed[] = ['slow', 'normal', 'fast'];
+  const buttons = speeds.map((speed) => {
+    const b = button(speed, () => {
+      change({ ...options, walkSpeed: speed });
+      buttons.forEach((x, i) => x.classList.toggle('selected', speeds[i] === speed));
+    });
+    b.classList.toggle('selected', options.walkSpeed === speed);
+    return b;
+  });
+  row.append(...buttons);
+  body.append(row);
+  layer.panel('Options', 'KEPT IN THIS BROWSER', body);
+}
+
+export function showHighScores(layer: Layer, scores: readonly HighScore[]): void {
+  const body = document.createElement('div');
+  if (scores.length === 0) body.append(textBlock(['No runs yet. Yours will be the first.']));
+  else {
+    const table = document.createElement('table');
+    table.className = 'scores';
+    table.innerHTML = '<tr><th></th><th>SCORE</th><th>DEPTH</th><th>HOW IT ENDED</th><th>SEED</th></tr>';
+    scores.forEach((s, i) => {
+      const tr = document.createElement('tr');
+      const cells = [String(i + 1), s.score.toLocaleString('en-GB'), String(s.depth), s.how === 'won' ? `Won: ${s.cause}` : s.cause, String(s.seed)];
+      cells.forEach((text, j) => {
+        const td = document.createElement('td');
+        td.textContent = text;
+        if (j === 1 || j === 2) td.className = 'num';
+        tr.append(td);
+      });
+      table.append(tr);
+    });
+    body.append(table);
+  }
+  layer.panel('High scores', 'BEST IN THIS BROWSER', body);
+}
+
+/** The end of a run: how it ended, the score, and what next. */
+export function showEnd(layer: Layer, game: Game, place: number, actions: { again: () => void; same: () => void; title: () => void; save: () => void }): void {
+  const ending = game.ending;
+  if (!ending) return;
+  const body = document.createElement('div');
+  body.className = 'end';
+  const cause = document.createElement('div');
+  cause.className = 'cause';
+  cause.append(letters(ending.how === 'won' ? 'YOU GOT RICH' : headline(ending.cause)));
+  const where = document.createElement('div');
+  where.className = 'where';
+  where.textContent = `ON DEPTH ${game.depth}, TURN ${game.turn}, SEED ${game.seed}`.toUpperCase();
+  const s = ending.score;
+  const r = game.record;
+  const kills = [...r.kills.values()].reduce((a, b) => a + b, 0);
+  const rows: [string, string][] = [
+    [`Deepest level ${s.deepest}`, s.depthPoints.toLocaleString('en-GB')],
+    ['Gems', s.gems.toLocaleString('en-GB')],
+    ...(s.amulet > 0 ? ([['The Amulet of Yoblled', s.amulet.toLocaleString('en-GB')]] as [string, string][]) : []),
+    ['Experience level', String(game.prospector.level)],
+    ['Kills', String(kills)],
+    ['Obelisks read', String(r.obelisksRead)],
+    ['Skills improved', String(r.skillsImproved)],
+  ];
+  const table = document.createElement('table');
+  for (const [label, value] of rows) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<td></td><td></td>';
+    tr.children[0]!.textContent = label;
+    tr.children[1]!.textContent = value;
+    table.append(tr);
+  }
+  const total = document.createElement('tr');
+  total.className = 'total';
+  total.innerHTML = '<td>SCORE</td><td></td>';
+  total.children[1]!.textContent = s.total.toLocaleString('en-GB');
+  table.append(total);
+  const note = document.createElement('div');
+  note.className = 'where';
+  note.textContent = place > 0 ? `NUMBER ${place} IN THE HIGH SCORES` : '';
+  const buttons = document.createElement('div');
+  buttons.className = 'buttons';
+  // Closing the panel any other way goes back to the title screen.
+  let leaving = false;
+  const go = (then: () => void) => (): void => {
+    leaving = true;
+    then();
+  };
+  buttons.append(
+    button('Play again', go(actions.again), true),
+    button('Same seed', go(actions.same)),
+    button('Save run log', actions.save),
+    button('Title', go(actions.title)),
+  );
+  body.append(cause, where, table, note, buttons);
+  const panel = layer.panel('', '', body, (event) => {
+    if (event.key === 'Enter') {
+      go(actions.again)();
+      return true;
+    }
+    return false;
+  }, () => {
+    if (!leaving) actions.title();
+  });
+  panel.setAttribute('aria-label', 'The end of the run');
+}
+
+/** The cause of death as a short headline in the display letters, which have no small letters or marks. */
+export function headline(cause: string): string {
+  return cause
+    .replace(/ on level \d+$/i, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9 .,-]/g, '');
+}
