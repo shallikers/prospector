@@ -173,7 +173,9 @@
     "badge": "#0d0618",
     "prospectorBadge": "#1c1040",
     "lanternGlow": "rgba(255,214,140,0.16)",
-    "lanternEdge": "rgba(255,214,140,0)"
+    "lanternEdge": "rgba(255,214,140,0)",
+    "itemHalo": "#0b0516",
+    "itemHaloSize": 0.18
   },
   "itemDefault": "#f2ecff"
 }

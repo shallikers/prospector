@@ -369,7 +369,19 @@ export class TileView {
   }
 
   /** An item as a simple flat shape in its colour. */
+  /** An item, with a dark halo so it stands out on light floors as well as dark ones. */
   #item(at: Point, item: Item, colour: string): void {
+    const ctx = this.#ctx;
+    ctx.save();
+    ctx.shadowColor = TILES.marks.itemHalo;
+    ctx.shadowBlur = Math.max(3, this.#tile * TILES.marks.itemHaloSize);
+    // Drawn twice, so the halo is dark enough to see on the lightest floor.
+    this.#itemShape(at, item, colour);
+    this.#itemShape(at, item, colour);
+    ctx.restore();
+  }
+
+  #itemShape(at: Point, item: Item, colour: string): void {
     const ctx = this.#ctx;
     const t = this.#tile;
     const { x, y } = this.#at(at);
