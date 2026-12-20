@@ -52,9 +52,29 @@ export function showHowToPlay(layer: Layer): void {
   layer.panel('How to play', 'TAP, HOLD, OR USE THE KEYS', textBlock(HOW_TO_PLAY));
 }
 
-export function showOptions(layer: Layer, options: Options, change: (options: Options) => void): void {
+/** The options screen. During a run it also shows the run's seed, with a button to copy it. */
+export function showOptions(layer: Layer, options: Options, change: (options: Options) => void, seed?: number): void {
   const body = document.createElement('div');
   body.className = 'options';
+  if (seed !== undefined) {
+    const seedRow = document.createElement('div');
+    seedRow.className = 'row';
+    const seedLabel = document.createElement('span');
+    seedLabel.className = 'label';
+    seedLabel.textContent = 'SEED';
+    const value = document.createElement('span');
+    value.className = 'seed num';
+    value.textContent = String(seed);
+    const copy = button('copy', () => {
+      // The clipboard can be refused, as on a page not served securely; the seed is still on screen.
+      navigator.clipboard?.writeText(String(seed)).then(
+        () => (copy.textContent = 'copied'),
+        () => (copy.textContent = 'not copied'),
+      );
+    });
+    seedRow.append(seedLabel, value, copy);
+    body.append(seedRow);
+  }
   // Each choice changes the options as they stand now, so one choice does not undo another.
   let current = options;
   const set = (next: Options): void => {
