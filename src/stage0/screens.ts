@@ -40,10 +40,11 @@ export function showHistory(layer: Layer, history: readonly Message[]): void {
 export const HOW_TO_PLAY: readonly string[] = [
   'Go down through the dungeon. Gather gems on the way. The Amulet of Yoblled waits on the deepest level: bring it back up to win.',
   'Tap a square next to you to step there, or to attack what is there. Tap a square further off to walk to it by the way you know. A walk stops when a monster comes into view.',
-  'Tap yourself to pick up what is here, take the stairs you stand on, or search. Hold a finger on a square, or right-click it, for more choices: look, walk, throw or zap.',
+  'The middle key of the pad does what suits your square, and its picture shows what: pick up, take the stairs, read an obelisk next to you, or search. Tapping yourself does the same. Hold it, or hold a finger on any square, or right-click it, for more choices: look, walk, throw or zap.',
+  'Look moves a cursor with the pad, so you can see the whole map without touching it. The middle key looks at the square under the cursor; hold it to walk, throw or zap there. Press Look again to stop. Zoom in and out from the menu.',
   'The keys under the map use the item they show. Hold one to choose from all of that kind; the one you choose is shown from then on. Throw, fire and wands then ask for a square or a direction.',
   'Search looks for traps, hidden doors and hidden monsters. Rest heals. The first rest is safe; rest again soon after and you may snore and wake what is near. The Rest key shows the risk.',
-  'Keys: arrows, the number pad, or q w e a d z x c to move; Shift with them to run. Space, s or . to search. h rest. g or comma to pick up. u use. t throw. f fire. Shift W wield or wear, Shift T take off, Shift D drop, Shift C name. i the bag. > and < the stairs. ; or l look. Shift K skills. Ctrl P messages. Shift N new run. Escape to cancel.',
+  'Keys: arrows, the number pad, or q w e a d z x c to move; Shift with them to run. Space, s or . to search. Enter does what the middle key does. h rest. g or comma to pick up. u use. t throw. f fire. Shift W wield or wear, Shift T take off, Shift D drop, Shift C name. i the bag. > and < the stairs. ; or l look; while looking, Enter looks and Space gives more choices. + and - zoom. Shift K skills. Ctrl P messages. Shift N new run. Escape to cancel.',
 ];
 
 export function showHowToPlay(layer: Layer): void {

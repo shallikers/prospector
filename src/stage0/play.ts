@@ -12,6 +12,7 @@ import { openBag } from './bag';
 import { itemColour } from './colours';
 import type { BarKey, Console } from './console';
 import { icon, itemIcon } from './icons';
+import { hereAction, hereStep } from './here';
 import { ITEM_KEYS, type ItemKey, ItemKeys, itemsFor, useFor, type Use } from './itemKeys';
 import type { Choice, Layer } from './overlays';
 import { showHistory, showHowToPlay, showOptions, showSkills } from './screens';
@@ -30,11 +31,13 @@ import type { TileView } from './tileView';
 type Mode =
   | { readonly kind: 'normal' }
   | { readonly kind: 'aim'; readonly verb: string; readonly down: boolean; readonly make: (aim: Aim) => Action; readonly key: BarKey | null }
-  | { readonly kind: 'look' };
+  | { readonly kind: 'look'; readonly cursor: Point };
 
 /** Steps a run or a walk goes at most, so each always ends. */
 const MOST_RUN = browser.mostRunSteps;
 const MOST_WALK = browser.mostWalkSteps;
+/** How far the look cursor jumps on a run key or a held pad key. */
+const LOOK_FAST = browser.look.fastStep;
 
 export interface PlayParts {
   readonly view: TileView;
@@ -83,13 +86,33 @@ export class Play {
   draw(): void {
     const game = this.game;
     const p = this.#parts;
-    const target = this.#mode.kind !== 'normal' ? this.#hover : null;
-    p.view.draw(game, { hover: this.#hover, target });
+    const mode = this.#mode;
+    const cursor = mode.kind === 'look' ? mode.cursor : null;
+    const target = cursor ?? (mode.kind !== 'normal' ? this.#hover : null);
+    p.view.draw(game, { hover: this.#hover, target, focus: cursor });
     p.console.update(game, this.items);
+    p.console.setHere(this.#middleKey());
     // The full score, unknown gems and all: a sharp player can tell a gem by how much the score jumps.
     p.frame(game.ending?.score.total ?? game.score(false).total, game.depth);
     p.foot.textContent = `TURN ${game.turn}   SEED ${game.seed}`;
-    p.hoverLine.textContent = this.#hover ? describeSquare(game, this.#hover).replace(/^\d+ \d+: /, '') : '';
+    const described = cursor ?? this.#hover;
+    p.hoverLine.textContent = described ? describeSquare(game, described).replace(/^\d+ \d+: /, '') : '';
+  }
+
+  /** What the middle pad key shows: looking, aiming down, or what suits the square. */
+  #middleKey(): { icon: string; label: string } {
+    const mode = this.#mode;
+    if (mode.kind === 'look') return { icon: 'look', label: 'Look here' };
+    if (mode.kind === 'aim' && mode.down) return { icon: 'aimDown', label: `${mode.verb} down` };
+    return hereAction(this.game);
+  }
+
+  /** The middle key's own action: pick up, take the stairs, read an obelisk or search. */
+  doHere(): void {
+    const here = hereAction(this.game);
+    const action = hereStep(here);
+    if (action) this.act(action);
+    else this.pickUp();
   }
 
   /** Do one action, as a tap or key asks. */
@@ -148,6 +171,22 @@ export class Play {
       this.#aim('down');
       return;
     }
+    if (mode.kind === 'look') {
+      switch (intent.kind) {
+        case 'move':
+          this.#moveCursor(intent.direction, intent.run ? LOOK_FAST : 1);
+          return;
+        case 'confirm':
+          this.#lookAt(mode.cursor);
+          return;
+        case 'wait':
+          this.#optionsAtCursor(mode.cursor);
+          return;
+        case 'look':
+          this.#setMode({ kind: 'normal' });
+          return;
+      }
+    }
     if (mode.kind !== 'normal') this.#setMode({ kind: 'normal' });
     switch (intent.kind) {
       case 'move':
@@ -204,7 +243,7 @@ export class Play {
         this.act({ kind: 'climb' });
         return;
       case 'look':
-        this.#setMode({ kind: 'look' });
+        this.#startLook();
         return;
       case 'skills':
         showSkills(this.#parts.layer, this.game);
@@ -221,6 +260,7 @@ export class Play {
         this.draw();
         return;
       case 'confirm':
+        this.doHere();
         return;
     }
   }
@@ -264,10 +304,7 @@ export class Play {
     const level = game.level;
     const pos = game.prospector.pos;
     if (samePoint(at, pos)) {
-      if (level.itemsAt(pos).length > 0) this.pickUp();
-      else if (level.square(pos) === 'stairsDown') this.act({ kind: 'descend' });
-      else if (level.square(pos) === 'stairsUp') this.act({ kind: 'climb' });
-      else this.act({ kind: 'wait' });
+      this.doHere();
       return;
     }
     const direction = directionTo(pos, at);
@@ -398,13 +435,15 @@ export class Play {
       this.#itemKey(id as ItemKey, long);
       return;
     }
+    const looking = this.#mode.kind === 'look';
     this.#setMode({ kind: 'normal' });
     switch (id) {
       case 'bag':
         this.openBag();
         return;
       case 'look':
-        this.#setMode({ kind: 'look' });
+        // The look key starts looking, and a second press stops.
+        if (!looking) this.#startLook();
         return;
       case 'wait':
         this.act({ kind: 'wait' });
@@ -420,12 +459,60 @@ export class Play {
 
   pad(direction: Direction | null, long: boolean): void {
     if (this.#over) return;
+    const mode = this.#mode;
     if (direction === null) {
-      if (long) this.squareOptions(this.game.prospector.pos, this.#parts.view.pageOf(this.game.prospector.pos));
-      else this.intent({ kind: 'wait' });
+      if (mode.kind === 'look') {
+        if (long) this.#optionsAtCursor(mode.cursor);
+        else this.#lookAt(mode.cursor);
+        return;
+      }
+      if (long) {
+        this.stopWalk();
+        this.#setMode({ kind: 'normal' });
+        this.squareOptions(this.game.prospector.pos, this.#parts.view.pageOf(this.game.prospector.pos));
+        return;
+      }
+      if (mode.kind === 'aim' && mode.down) {
+        this.#aim('down');
+        return;
+      }
+      this.stopWalk();
+      this.#setMode({ kind: 'normal' });
+      this.doHere();
       return;
     }
     this.intent({ kind: 'move', direction, run: long });
+  }
+
+  // ---- Looking ----
+
+  #startLook(): void {
+    this.stopWalk();
+    this.#setMode({ kind: 'look', cursor: { ...this.game.prospector.pos } });
+  }
+
+  #moveCursor(direction: Direction, by: number): void {
+    const mode = this.#mode;
+    if (mode.kind !== 'look') return;
+    let cursor = mode.cursor;
+    for (let i = 0; i < by; i++) {
+      const next = add(cursor, STEP[direction]);
+      if (!this.game.level.inside(next)) break;
+      cursor = next;
+    }
+    this.#setMode({ kind: 'look', cursor });
+  }
+
+  /** The choices for the cursor's square, such as walk or throw there. Looking stops, as the choice is about to act. */
+  #optionsAtCursor(cursor: Point): void {
+    const near = this.#parts.view.pageOf(cursor);
+    this.#setMode({ kind: 'normal' });
+    this.squareOptions(cursor, near);
+  }
+
+  /** Look at a square, and say what is there in the log. Looking carries on. */
+  #lookAt(at: Point): void {
+    this.command(`look ${at.x} ${at.y}`);
   }
 
   #itemKey(k: ItemKey, long: boolean): void {
@@ -487,7 +574,7 @@ export class Play {
       prompt.hidden = false;
       this.#parts.console.setActive(mode.key);
     } else if (mode.kind === 'look') {
-      prompt.textContent = 'Look at what? Tap a square. Esc to cancel.';
+      prompt.textContent = 'Look: move with the pad. The middle key looks; hold it for more. Esc to stop.';
       prompt.hidden = false;
       this.#parts.console.setActive('look');
     } else {
@@ -542,6 +629,8 @@ export class Play {
     const choices: Choice[] = [
       { label: 'Skills', letter: 'K', pick: () => showSkills(layer, this.game) },
       { label: 'Message history', pick: () => showHistory(layer, this.#parts.console.history) },
+      { label: 'Zoom in', letter: '+', pick: () => this.intent({ kind: 'zoomIn' }) },
+      { label: 'Zoom out', letter: '-', pick: () => this.intent({ kind: 'zoomOut' }) },
       { label: 'How to play', pick: () => showHowToPlay(layer) },
       {
         label: 'Options',

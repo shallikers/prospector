@@ -1,3 +1,4 @@
+import browser from '../data/browser.json';
 import type { Game } from '../rules/game/game';
 import type { Item } from '../rules/game/items';
 import type { Level, Square } from '../rules/game/level';
@@ -30,6 +31,8 @@ const LARGEST_PX = 80;
 export interface Marks {
   readonly hover?: Point | null;
   readonly target?: Point | null;
+  /** The square the view follows instead of the prospector, such as the look cursor. */
+  readonly focus?: Point | null;
 }
 
 export class TileView {
@@ -88,8 +91,16 @@ export class TileView {
     const cols = this.#width / t;
     const rows = this.#height / t;
     const pos = game.prospector.pos;
-    // The view follows the prospector: a pan lasts until they move.
-    if (!this.#followed || this.#followed.x !== pos.x || this.#followed.y !== pos.y) this.#pan = { x: 0, y: 0 };
+    if (marks.focus) {
+      // The look cursor pans the view, only as far as it takes to keep the cursor in view.
+      this.#pan = {
+        x: keepInView(this.#origin.x, marks.focus.x, cols) - follow(pos.x, cols, level.width),
+        y: keepInView(this.#origin.y, marks.focus.y, rows) - follow(pos.y, rows, level.height),
+      };
+    } else if (!this.#followed || this.#followed.x !== pos.x || this.#followed.y !== pos.y) {
+      // The view follows the prospector: a pan lasts until they move.
+      this.#pan = { x: 0, y: 0 };
+    }
     this.#followed = { ...pos };
     // A pan may not take the level wholly out of view.
     const panned = (start: number, span: number, size: number, by: number): number => Math.max(-span / 2, Math.min(size - span / 2, start + by));
@@ -481,4 +492,15 @@ export class TileView {
 export function follow(pos: number, span: number, size: number): number {
   if (size <= span) return (size - span) / 2;
   return Math.max(0, Math.min(size - span, pos + 0.5 - span / 2));
+}
+
+/** Squares kept between the look cursor and the view's edge. */
+const CURSOR_MARGIN = browser.look.edgeMargin;
+
+/** Where the view's edge goes so a square stays in view: where it is, unless the square is near or past an edge. */
+export function keepInView(start: number, at: number, span: number): number {
+  const margin = Math.min(CURSOR_MARGIN, Math.max(0, (span - 1) / 2));
+  if (at < start + margin) return at - margin;
+  if (at + 1 > start + span - margin) return at + 1 - span + margin;
+  return start;
 }
