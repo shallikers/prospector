@@ -181,3 +181,65 @@ export function parseCommand(line: string, game: Game): Parsed {
     }
   }
 }
+
+/**
+ * The command line for an action, so that taps and clicks are logged and
+ * replayed as the same text a player could type. parseCommand reads it back
+ * to the same action.
+ */
+export function commandText(action: Action, game: Game): string {
+  const letter = (uid: number): string => {
+    const index = game.prospector.bag.findIndex((it) => it.uid === uid);
+    if (index < 0) throw new Error(`No item ${uid} in the bag`);
+    return slotLetter(index);
+  };
+  switch (action.kind) {
+    case 'move':
+      return `move ${action.direction}`;
+    case 'attack':
+      return `attack ${action.direction}`;
+    case 'wait':
+      return 'search';
+    case 'rest':
+      return 'rest';
+    case 'pickUp': {
+      if (action.item === undefined) return 'pickup';
+      const index = game.level.itemsAt(game.prospector.pos).findIndex((it) => it.uid === action.item);
+      return `pickup ${index + 1}`;
+    }
+    case 'drop':
+      return action.count === undefined ? `drop ${letter(action.item)}` : `drop ${letter(action.item)} ${action.count}`;
+    case 'wield':
+      return action.item === null ? 'wield nothing' : `wield ${letter(action.item)}`;
+    case 'wear':
+      return `wear ${letter(action.item)}`;
+    case 'takeOff':
+      return `takeoff ${letter(action.item)}`;
+    case 'putOn':
+      return `puton ${letter(action.item)}`;
+    case 'remove':
+      return `remove ${letter(action.item)}`;
+    case 'drink':
+      return `drink ${letter(action.item)}`;
+    case 'read':
+      return action.target === undefined ? `read ${letter(action.item)}` : `read ${letter(action.item)} ${letter(action.target)}`;
+    case 'zap':
+      return `zap ${letter(action.item)} ${action.aim}`;
+    case 'throw':
+      return `throw ${letter(action.item)} ${action.direction}`;
+    case 'fire':
+      return action.item === undefined ? `fire ${action.direction}` : `fire ${action.direction} ${letter(action.item)}`;
+    case 'descend':
+      return 'down';
+    case 'climb':
+      return 'up';
+    case 'readObelisk':
+      return 'read obelisk';
+    case 'drinkWell':
+      return 'drink well';
+    case 'dig':
+      return `dig ${action.direction}`;
+    case 'call':
+      return `call ${letter(action.item)} ${action.name}`;
+  }
+}

@@ -4,6 +4,7 @@ import type { GameEvent } from '../rules/game/events';
 import type { Game } from '../rules/game/game';
 import { DIRECTIONS, type Direction, STEP, add, directionTo, key, type Point, stepsBetween } from '../rules/grid';
 import { slotLetter } from '../rules/game/prospector';
+import { doorwayBlocks, firstStep } from './paths';
 import { PlaySession, type RunLog } from './session';
 
 /**
@@ -138,7 +139,7 @@ export class Bot {
     // Fight anything next to the prospector, whatever the doorway allows.
     for (const m of adjacent) {
       const d = directionTo(p.pos, m.pos)!;
-      if (!this.#doorwayBlocks(game, p.pos, m.pos)) return `attack ${d}`;
+      if (!doorwayBlocks(game, p.pos, m.pos)) return `attack ${d}`;
     }
     // The amulet is the way out: carry it to the portal.
     const hasAmulet = p.bag.some((i) => i.kind === 'amulet');
@@ -307,11 +308,6 @@ export class Bot {
     return out;
   }
 
-  #doorwayBlocks(game: Game, from: Point, to: Point): boolean {
-    if (from.x === to.x || from.y === to.y) return false;
-    return game.level.square(from) === 'door' || game.level.square(to) === 'door';
-  }
-
   /** Whether the bot will step on a square: known, walkable, no found trap, and no monster it would not fight. */
   #passable(game: Game, at: Point): boolean {
     const level = game.level;
@@ -325,26 +321,7 @@ export class Bot {
 
   /** The first step of a shortest known path to any goal, or null if none can be reached. */
   #stepToward(game: Game, goals: ReadonlySet<string>): Direction | null {
-    if (goals.size === 0) return null;
-    const p = game.prospector;
-    const start = key(p.pos);
-    const first = new Map<string, Direction>();
-    const queue: Point[] = [p.pos];
-    const seen = new Set([start]);
-    for (let i = 0; i < queue.length; i++) {
-      const at = queue[i]!;
-      const k = key(at);
-      if (k !== start && goals.has(k)) return first.get(k)!;
-      for (const d of DIRECTIONS) {
-        const n = add(at, STEP[d]);
-        const nk = key(n);
-        if (seen.has(nk) || !this.#passable(game, n) || this.#doorwayBlocks(game, at, n)) continue;
-        seen.add(nk);
-        first.set(nk, k === start ? d : first.get(k)!);
-        queue.push(n);
-      }
-    }
-    return null;
+    return firstStep(game, goals, (at) => this.#passable(game, at));
   }
 }
 

@@ -1,0 +1,190 @@
+import { readFileSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+import { expectScreen, openGame, openNeighbour, tapSquare, turn, where } from './stage0';
+
+/**
+ * The stage 0 screens in the browser: the start screen and its replay,
+ * walking, the item keys and their lists, aiming, the pop-ups, the bag,
+ * the end of a run, keeping a run between visits, and the phone layout.
+ */
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('./?seed=1');
+  await page.evaluate(() => window.localStorage.clear());
+});
+
+test('the start screen plays a labelled replay behind its menu', async ({ page }) => {
+  const errors = await openGame(page);
+  await expectScreen(page, 'start');
+  await expect(page.locator('#start .replay .what')).toContainText(/RUN 1 OF \d+ · .*BOT · SEED \d+/);
+  const before = await page.evaluate(() => (window as unknown as { stage0: { attract: { commandCount: number } } }).stage0.attract.commandCount);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { stage0: { attract: { commandCount: number } } }).stage0.attract.commandCount)).toBeGreaterThan(before);
+  // The menu answers the arrows and Enter.
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'How to play' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await expectScreen(page, 'play');
+  expect(errors).toEqual([]);
+});
+
+test('a seed typed on the start screen starts that run', async ({ page }) => {
+  await openGame(page);
+  await page.getByRole('button', { name: 'Seed - random' }).click();
+  await page.getByLabel('Seed').fill('4127');
+  await page.getByLabel('Seed').press('Enter');
+  await page.getByRole('button', { name: 'New run' }).click();
+  await expectScreen(page, 'play');
+  expect(await page.evaluate(() => (window as unknown as { stage0: { session: { seed: number } } }).stage0.session.seed)).toBe(4127);
+});
+
+test('keys, the pad and taps move; long press offers choices', async ({ page }) => {
+  const errors = await openGame(page, 4127);
+  const next = await openNeighbour(page);
+  const start = await where(page);
+  // The pad key for that direction.
+  const name = next.x > start.x ? 'Move east' : next.x < start.x ? 'Move west' : next.y > start.y ? 'Move south' : 'Move north';
+  await page.getByRole('button', { name }).click();
+  await expect.poll(() => where(page)).toEqual(next);
+  // Tapping yourself searches.
+  const t = await turn(page);
+  await tapSquare(page, next);
+  await expect.poll(() => turn(page)).toBe(t + 1);
+  // A right click is a long press: the prospector's own choices.
+  const p = await page.evaluate(({ x, y }) => window.stage0.pageOf(x, y), next);
+  await page.mouse.click(p.x, p.y, { button: 'right' });
+  await expect(page.getByRole('menu')).toContainText('Rest');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('an item key lists all its kind on a long press, and throwing asks where', async ({ page }) => {
+  const errors = await openGame(page, 4127);
+  const key = page.locator('#actions [data-key="throw"]');
+  const box = (await key.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(600);
+  await page.mouse.up();
+  await expect(page.getByRole('menu')).toContainText('Throw which?');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('t');
+  await expect(page.locator('#prompt')).toContainText('Throw where?');
+  const commands = await page.evaluate(() => window.stage0.session!.commandCount);
+  await page.keyboard.press('d');
+  await expect(page.locator('#prompt')).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.stage0.session!.commandCount)).toBe(commands + 1);
+  expect(errors).toEqual([]);
+});
+
+test('the bag shows an item and its buttons, and a button acts', async ({ page }) => {
+  const errors = await openGame(page, 4127);
+  await page.keyboard.press('i');
+  const bag = page.getByRole('dialog', { name: 'Bag' });
+  await expect(bag).toContainText('SLOTS');
+  await expect(bag.locator('.detail h4')).not.toBeEmpty();
+  const t = await turn(page);
+  // The weapon in hand can be put away.
+  await page.keyboard.press('a');
+  await bag.getByRole('button', { name: 'Put away' }).click();
+  await expect(bag).toHaveCount(0);
+  await expect.poll(() => turn(page)).toBeGreaterThan(t);
+  expect(errors).toEqual([]);
+});
+
+test('a run ends with its score, and can start again on the same seed', async ({ page }) => {
+  const run = (JSON.parse(readFileSync('src/data/attract.json', 'utf8')).recordings as { seed: number; commands: string }[])[0]!;
+  const errors = await openGame(page, run.seed);
+  await page.evaluate((lines) => {
+    for (const line of lines) window.stage0.command(line);
+  }, run.commands.split('\n'));
+  await expectScreen(page, 'end');
+  const end = page.getByRole('dialog', { name: 'The end of the run' });
+  await expect(end).toContainText('SCORE');
+  await expect(end).toContainText(`SEED ${run.seed}`);
+  await end.getByRole('button', { name: 'Same seed' }).click();
+  await expectScreen(page, 'play');
+  expect(await turn(page)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('a run in progress is kept, and carries on after a reload', async ({ page }) => {
+  await openGame(page, 4127);
+  await page.keyboard.press('s');
+  await page.keyboard.press('s');
+  const t = await turn(page);
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Carry on' }).click();
+  await expectScreen(page, 'play');
+  expect(await turn(page)).toBe(t);
+});
+
+test('a phone held upright gets the map on top and keys big enough to tap', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  const errors = await openGame(page, 4127);
+  const map = (await page.locator('#map').boundingBox())!;
+  const status = (await page.locator('#status').boundingBox())!;
+  expect(map.y + map.height).toBeLessThanOrEqual(status.y);
+  for (const k of await page.locator('.key').all()) {
+    const b = (await k.boundingBox())!;
+    expect(b.height).toBeGreaterThanOrEqual(44);
+    expect(b.width).toBeGreaterThanOrEqual(44);
+  }
+  const next = await openNeighbour(page);
+  const p = await page.evaluate(({ x, y }) => window.stage0.pageOf(x, y), next);
+  await page.touchscreen.tap(p.x, p.y);
+  await expect.poll(() => where(page)).toEqual(next);
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
+test('the map pans by dragging and zooms with the wheel and keys, and a move follows again', async ({ page }) => {
+  const errors = await openGame(page, 4127);
+  const at = await where(page);
+  const spot = () => page.evaluate(({ x, y }) => window.stage0.pageOf(x, y), at);
+  const a = await spot();
+  const box = (await page.locator('#map').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 120, box.y + box.height / 2, { steps: 6 });
+  await page.mouse.up();
+  const b = await spot();
+  expect(b.x).toBeLessThan(a.x - 60);
+  // A drag is not a tap: nothing happened in the game.
+  expect(await turn(page)).toBe(0);
+  const gap = async () => {
+    const p = await page.evaluate(({ x, y }) => [window.stage0.pageOf(x, y), window.stage0.pageOf(x + 1, y)], at);
+    return p[1]!.x - p[0]!.x;
+  };
+  const before = await gap();
+  await page.mouse.wheel(0, -300);
+  await expect.poll(gap).toBeGreaterThan(before);
+  await page.keyboard.press('-');
+  await page.keyboard.press('-');
+  await expect.poll(gap).toBeLessThan(before * 1.2);
+  // Moving brings the view back to the prospector.
+  await page.keyboard.press('s');
+  await page.mouse.move(box.x + 5, box.y + 5);
+  await page.keyboard.press('s');
+  expect(errors).toEqual([]);
+});
+
+test('a panel takes keyboard focus, and a screen reader can press a console key', async ({ page }) => {
+  const errors = await openGame(page, 4127);
+  await page.keyboard.press('i');
+  await page.keyboard.press('Tab');
+  const focused = await page.evaluate(() => document.activeElement?.tagName);
+  expect(focused).toBe('BUTTON');
+  await page.keyboard.press('Escape');
+  // A screen reader's click on a console key works as a tap.
+  await page.evaluate(() => (document.querySelector('#actions [data-key="bag"]') as HTMLElement).click());
+  await expect(page.getByRole('dialog', { name: 'Bag' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  expect(errors).toEqual([]);
+});

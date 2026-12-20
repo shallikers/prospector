@@ -1,11 +1,38 @@
 import { expect, test } from '@playwright/test';
 import { clickSquare, expectAt, look, messages, openLab, press, settings } from './lab';
+import { expectScreen, openGame, openNeighbour, tapSquare, turn, where } from './stage0';
 
 /**
  * The light gate's short scripted play. It runs on every pull request:
- * the look lab starts, the prospector walks with each kind of control,
+ * the game starts from its front page and plays a few turns by key, tap
+ * and console key; and the look lab starts, the prospector walks with each kind of control,
  * a setting changes live, and nothing goes wrong on the way.
  */
+test('the game starts, and plays a few turns by key, tap and console key', async ({ page }) => {
+  const errors = await openGame(page);
+  await expectScreen(page, 'start');
+  await page.getByRole('button', { name: 'New run' }).click();
+  await expectScreen(page, 'play');
+
+  // A key: search takes a turn.
+  const t0 = await turn(page);
+  await page.keyboard.press('s');
+  await expect.poll(() => turn(page)).toBe(t0 + 1);
+
+  // A tap on the next square steps there.
+  const next = await openNeighbour(page);
+  await tapSquare(page, next);
+  await expect.poll(() => where(page)).toEqual(next);
+
+  // A console key: the bag opens and closes.
+  await page.locator('#actions [data-key="bag"]').click();
+  await expect(page.getByRole('dialog', { name: 'Bag' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  expect(errors).toEqual([]);
+});
+
 test('the look lab starts and plays a short scripted walk without errors', async ({ page }) => {
   const errors = await openLab(page);
   await expect(page.locator('#game')).toBeVisible();

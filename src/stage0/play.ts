@@ -1,0 +1,562 @@
+import browser from '../data/browser.json';
+import type { Intent, Press } from '../input/gameInput';
+import { aimAt, firstStep, knownWalkable } from '../play/paths';
+import { describeSquare, knownScore } from '../play/screen';
+import type { PlaySession, TurnResult } from '../play/session';
+import type { Action, Aim } from '../rules/game/action';
+import { inUse } from '../rules/game/actions';
+import type { Item } from '../rules/game/items';
+import { slotLetter } from '../rules/game/prospector';
+import { DIRECTIONS, type Direction, STEP, add, directionTo, key, samePoint, stepsBetween, type Point } from '../rules/grid';
+import { openBag } from './bag';
+import { itemColour } from './colours';
+import type { BarKey, Console } from './console';
+import { icon, itemIcon } from './icons';
+import { ITEM_KEYS, type ItemKey, ItemKeys, itemsFor, useFor, type Use } from './itemKeys';
+import type { Choice, Layer } from './overlays';
+import { showHistory, showHowToPlay, showOptions, showSkills } from './screens';
+import type { Store } from './store';
+import { WALK_MS } from './store';
+import type { TileView } from './tileView';
+
+/**
+ * Playing a run in the browser. Taps, keys and console keys come here as
+ * intents and presses, and become actions for the play session, so every
+ * one is logged as the text command a player could type, and a browser
+ * run can be replayed by the text interface.
+ */
+
+/** What the next tap on the map is for. */
+type Mode =
+  | { readonly kind: 'normal' }
+  | { readonly kind: 'aim'; readonly verb: string; readonly down: boolean; readonly make: (aim: Aim) => Action; readonly key: BarKey | null }
+  | { readonly kind: 'look' };
+
+/** Steps a run or a walk goes at most, so each always ends. */
+const MOST_RUN = browser.mostRunSteps;
+const MOST_WALK = browser.mostWalkSteps;
+
+export interface PlayParts {
+  readonly view: TileView;
+  readonly console: Console;
+  readonly layer: Layer;
+  readonly store: Store;
+  readonly prompt: HTMLElement;
+  readonly hoverLine: HTMLElement;
+  readonly foot: HTMLElement;
+  /** Redraw the score and depth in the frame. */
+  readonly frame: (score: number, depth: number) => void;
+}
+
+export interface PlayHandlers {
+  ended(): void;
+  newRun(): void;
+  title(): void;
+  saveLog(): void;
+}
+
+export class Play {
+  readonly session: PlaySession;
+  readonly items = new ItemKeys();
+  readonly #parts: PlayParts;
+  readonly #handlers: PlayHandlers;
+  #mode: Mode = { kind: 'normal' };
+  #walk: number | null = null;
+  #hover: Point | null = null;
+  #over = false;
+
+  constructor(session: PlaySession, parts: PlayParts, handlers: PlayHandlers) {
+    this.session = session;
+    this.#parts = parts;
+    this.#handlers = handlers;
+  }
+
+  get game() {
+    return this.session.game;
+  }
+
+  get walking(): boolean {
+    return this.#walk !== null;
+  }
+
+  /** Draw everything from the game as it stands. */
+  draw(): void {
+    const game = this.game;
+    const p = this.#parts;
+    const target = this.#mode.kind !== 'normal' ? this.#hover : null;
+    p.view.draw(game, { hover: this.#hover, target });
+    p.console.update(game, this.items);
+    p.frame(game.ending?.score.total ?? knownScore(game), game.depth);
+    p.foot.textContent = `TURN ${game.turn}   SEED ${game.seed}`;
+    p.hoverLine.textContent = this.#hover ? describeSquare(game, this.#hover).replace(/^\d+ \d+: /, '') : '';
+  }
+
+  /** Do one action, as a tap or key asks. */
+  act(action: Action): TurnResult | null {
+    if (this.#over) return null;
+    return this.#after(this.session.act(action));
+  }
+
+  /** Run one text command, such as a look. */
+  command(line: string): TurnResult | null {
+    if (this.#over) return null;
+    return this.#after(this.session.run(line));
+  }
+
+  #after(result: TurnResult): TurnResult {
+    if (result.ok) this.#parts.store.addCommand(result.command);
+    this.#parts.console.say(result.messages);
+    this.draw();
+    if (this.game.ending && !this.#over) {
+      this.#over = true;
+      // Forget the kept run at once, so a reload cannot carry on a run that is over.
+      this.#parts.store.endRun();
+      this.stopWalk();
+      this.#setMode({ kind: 'normal' });
+      this.#handlers.ended();
+    }
+    return result;
+  }
+
+  stopWalk(): void {
+    if (this.#walk !== null) window.clearTimeout(this.#walk);
+    this.#walk = null;
+  }
+
+  dispose(): void {
+    this.stopWalk();
+    this.#parts.prompt.hidden = true;
+    this.#parts.console.setActive(null);
+  }
+
+  // ---- Intents from keys ----
+
+  intent(intent: Intent): void {
+    if (this.#over) return;
+    const mode = this.#mode;
+    if (intent.kind === 'cancel') {
+      this.stopWalk();
+      this.#setMode({ kind: 'normal' });
+      return;
+    }
+    if (mode.kind === 'aim' && intent.kind === 'move') {
+      this.#aim(intent.direction);
+      return;
+    }
+    if (mode.kind === 'aim' && intent.kind === 'wait' && mode.down) {
+      this.#aim('down');
+      return;
+    }
+    if (mode.kind !== 'normal') this.#setMode({ kind: 'normal' });
+    switch (intent.kind) {
+      case 'move':
+        if (intent.run) this.run(intent.direction);
+        else this.act({ kind: 'move', direction: intent.direction });
+        return;
+      case 'wait':
+        this.act({ kind: 'wait' });
+        return;
+      case 'rest':
+        this.act({ kind: 'rest' });
+        return;
+      case 'pickUp':
+        this.pickUp();
+        return;
+      case 'use':
+        this.#chooseFrom('Use which?', this.game.prospector.bag.filter((i) => ['potion', 'scroll', 'wand', 'ring'].includes(i.kind)), (it) =>
+          this.useItem(it.kind as ItemKey, it),
+        );
+        return;
+      case 'wieldWear':
+        this.#chooseFrom('Wield or wear which?', this.game.prospector.bag.filter((i) => ['weapon', 'armour', 'shield'].includes(i.kind) && !inUse(this.game, i)), (it) =>
+          this.useItem(it.kind === 'weapon' ? 'weapon' : 'armour', it),
+        );
+        return;
+      case 'takeOff': {
+        const p = this.game.prospector;
+        this.#chooseFrom('Take off which?', p.bag.filter((i) => i.uid === p.armour || i.uid === p.shield || p.rings.includes(i.uid)), (it) =>
+          this.useItem(it.kind === 'ring' ? 'ring' : 'armour', it),
+        );
+        return;
+      }
+      case 'drop':
+        this.#chooseFrom('Drop which?', this.game.prospector.bag.filter((i) => !inUse(this.game, i)), (it) => this.act({ kind: 'drop', item: it.uid }));
+        return;
+      case 'throw':
+        this.bar('throw', false);
+        return;
+      case 'fire':
+        this.bar('fire', false);
+        return;
+      case 'name': {
+        const unknown = this.game.prospector.bag.filter((i) => ['potion', 'scroll', 'wand', 'ring'].includes(i.kind) && !this.game.isKnown(i));
+        this.#chooseFrom('Name which?', unknown, (it) => this.openBag(it.uid, true));
+        return;
+      }
+      case 'bag':
+        this.openBag();
+        return;
+      case 'down':
+        this.act({ kind: 'descend' });
+        return;
+      case 'up':
+        this.act({ kind: 'climb' });
+        return;
+      case 'look':
+        this.#setMode({ kind: 'look' });
+        return;
+      case 'skills':
+        showSkills(this.#parts.layer, this.game);
+        return;
+      case 'history':
+        showHistory(this.#parts.layer, this.#parts.console.history);
+        return;
+      case 'newGame':
+        this.#confirmNewRun();
+        return;
+      case 'zoomIn':
+      case 'zoomOut':
+        this.#parts.view.zoom(intent.kind === 'zoomIn' ? 1.25 : 0.8);
+        this.draw();
+        return;
+      case 'confirm':
+        return;
+    }
+  }
+
+  // ---- Presses on the map ----
+
+  press(press: Press): void {
+    if (this.#over) return;
+    const at = this.#parts.view.squareAt(press.x, press.y, this.game.level);
+    if (!at) return;
+    this.stopWalk();
+    const mode = this.#mode;
+    if (mode.kind === 'aim') {
+      const pos = this.game.prospector.pos;
+      if (samePoint(at, pos)) {
+        if (mode.down) this.#aim('down');
+        return;
+      }
+      this.#aim(aimAt(pos, at)!);
+      return;
+    }
+    if (mode.kind === 'look') {
+      this.#setMode({ kind: 'normal' });
+      this.command(`look ${at.x} ${at.y}`);
+      return;
+    }
+    if (press.long) this.squareOptions(at, press);
+    else this.tap(at);
+  }
+
+  hover(page: { x: number; y: number } | null): void {
+    const at = page ? this.#parts.view.squareAt(page.x, page.y, this.game.level) : null;
+    if (at === this.#hover || (at && this.#hover && samePoint(at, this.#hover))) return;
+    this.#hover = at;
+    this.draw();
+  }
+
+  /** A tap on a square: step, attack, walk, or act on the prospector's own square. */
+  tap(at: Point): void {
+    const game = this.game;
+    const level = game.level;
+    const pos = game.prospector.pos;
+    if (samePoint(at, pos)) {
+      if (level.itemsAt(pos).length > 0) this.pickUp();
+      else if (level.square(pos) === 'stairsDown') this.act({ kind: 'descend' });
+      else if (level.square(pos) === 'stairsUp') this.act({ kind: 'climb' });
+      else this.act({ kind: 'wait' });
+      return;
+    }
+    const direction = directionTo(pos, at);
+    if (direction) {
+      // Only a square the prospector has seen counts as an obelisk or a well.
+      const square = level.seen.has(key(at)) ? level.square(at) : 'floor';
+      if (square === 'obelisk') this.act({ kind: 'readObelisk' });
+      else if (square === 'well') this.act({ kind: 'drinkWell' });
+      else this.act({ kind: 'move', direction });
+      return;
+    }
+    this.walkTo(at);
+  }
+
+  /** Walk to a square by the known way, a step at a time, stopping if a monster comes into view. */
+  walkTo(goal: Point): void {
+    this.stopWalk();
+    const game = this.game;
+    const k = key(goal);
+    const m = game.level.monsterAt(goal);
+    const monster = m !== undefined && game.sees(m);
+    if (!game.level.seen.has(k) || (!monster && !knownWalkable(game, goal))) {
+      this.#parts.console.say([{ text: 'You know no way there.', tone: 'plain' }]);
+      return;
+    }
+    const goals = new Set([k]);
+    let steps = 0;
+    const step = (): void => {
+      this.#walk = null;
+      if (this.#over || steps++ >= MOST_WALK) return;
+      const pos = game.prospector.pos;
+      if (samePoint(pos, goal)) return;
+      // Walking up to a monster stops beside it: the attack is the player's choice.
+      if (monster && stepsBetween(pos, goal) <= 1) return;
+      const direction = firstStep(game, goals, undefined, true);
+      if (!direction) {
+        this.#parts.console.say([{ text: 'You know no way there.', tone: 'plain' }]);
+        return;
+      }
+      const before = this.session.monstersInSight();
+      const result = this.act({ kind: 'move', direction });
+      if (!result || this.session.interruption(result, before)) return;
+      // A step that went nowhere, as when held or swallowed, ends the walk.
+      if (samePoint(game.prospector.pos, pos)) return;
+      this.#walk = window.setTimeout(step, WALK_MS[this.#parts.store.options().walkSpeed]);
+    };
+    step();
+  }
+
+  /** Run in a direction until something needs a look. */
+  run(direction: Direction): void {
+    this.stopWalk();
+    const game = this.game;
+    let steps = 0;
+    const step = (): void => {
+      this.#walk = null;
+      if (this.#over || steps++ >= MOST_RUN) return;
+      const next = add(game.prospector.pos, STEP[direction]);
+      if (!knownWalkable(game, next) && steps > 1) return;
+      const before = this.session.monstersInSight();
+      const from = game.prospector.pos;
+      const result = this.act({ kind: 'move', direction });
+      if (!result || this.session.interruption(result, before)) return;
+      const pos = game.prospector.pos;
+      if (samePoint(pos, from)) return;
+      // Stop on anything worth a look: things on the floor, a doorway, stairs.
+      const square = game.level.square(pos);
+      if (game.level.itemsAt(pos).length > 0 || square !== 'floor' && square !== 'corridor') return;
+      this.#walk = window.setTimeout(step, WALK_MS[this.#parts.store.options().walkSpeed]);
+    };
+    step();
+  }
+
+  pickUp(): void {
+    const here = this.game.level.itemsAt(this.game.prospector.pos);
+    if (here.length <= 1) {
+      this.act({ kind: 'pickUp' });
+      return;
+    }
+    const choices: Choice[] = [
+      { label: 'Everything', pick: () => this.act({ kind: 'pickUp' }) },
+      ...here.map((it) => ({ label: this.game.name(it).shown, icon: icon(itemIcon(it.kind), itemColour(it, this.game)), pick: () => this.act({ kind: 'pickUp', item: it.uid }) })),
+    ];
+    this.#parts.layer.list('Pick up what?', choices, this.#parts.view.pageOf(this.game.prospector.pos));
+  }
+
+  /** The choices for a held square: look, walk, throw, zap; or, on the prospector, what can be done here. */
+  squareOptions(at: Point, near: { x: number; y: number }): void {
+    const game = this.game;
+    const pos = game.prospector.pos;
+    const choices: Choice[] = [];
+    if (samePoint(at, pos)) {
+      const level = game.level;
+      if (level.itemsAt(pos).length > 0) choices.push({ label: 'Pick up', pick: () => this.pickUp() });
+      if (level.square(pos) === 'stairsDown') choices.push({ label: 'Go down the stairs', pick: () => this.act({ kind: 'descend' }) });
+      if (level.square(pos) === 'stairsUp') choices.push({ label: 'Go up the stairs', pick: () => this.act({ kind: 'climb' }) });
+      for (const d of DIRECTIONS) {
+        const next = add(pos, STEP[d]);
+        if (!level.seen.has(key(next))) continue;
+        const square = level.square(next);
+        if (square === 'well') choices.push({ label: 'Drink from the well', pick: () => this.act({ kind: 'drinkWell' }) });
+        if (square === 'obelisk') choices.push({ label: 'Read the obelisk', pick: () => this.act({ kind: 'readObelisk' }) });
+      }
+      const risk = game.restRisk();
+      choices.push({ label: 'Rest', note: risk.word === 'safe' ? 'Safe' : risk.word === 'risky' ? 'Risky' : 'Very risky', pick: () => this.act({ kind: 'rest' }) });
+      choices.push({ label: 'Search', pick: () => this.act({ kind: 'wait' }) });
+      const wand = this.items.shown('wand', game);
+      if (wand) choices.push({ label: 'Zap down', icon: icon('wand', itemColour(wand, game)), pick: () => this.#useAt(wand, 'wand', 'down') });
+      this.#parts.layer.list('Here', choices, near);
+      return;
+    }
+    const title = describeSquare(game, at).replace(/^\d+ \d+: /, '') || 'Unknown';
+    choices.push({ label: 'Look', pick: () => this.command(`look ${at.x} ${at.y}`) });
+    choices.push({ label: 'Walk here', pick: () => this.walkTo(at) });
+    for (const [k, word] of [['throw', 'Throw here'], ['fire', 'Fire here'], ['wand', 'Zap here']] as const) {
+      const it = this.items.shown(k, game);
+      if (it) choices.push({ label: word, icon: icon(itemIcon(it.kind), itemColour(it, game)), note: game.name(it).shown, pick: () => this.#useAt(it, k, aimAt(pos, at)!) });
+    }
+    this.#parts.layer.list(title.length > 60 ? `${title.slice(0, 57)}...` : title, choices, near);
+  }
+
+  // ---- The console ----
+
+  bar(id: BarKey, long: boolean): void {
+    if (this.#over) return;
+    this.stopWalk();
+    if ((ITEM_KEYS as readonly string[]).includes(id)) {
+      this.#itemKey(id as ItemKey, long);
+      return;
+    }
+    this.#setMode({ kind: 'normal' });
+    switch (id) {
+      case 'bag':
+        this.openBag();
+        return;
+      case 'look':
+        this.#setMode({ kind: 'look' });
+        return;
+      case 'wait':
+        this.act({ kind: 'wait' });
+        return;
+      case 'rest':
+        this.act({ kind: 'rest' });
+        return;
+      case 'menu':
+        this.menu();
+        return;
+    }
+  }
+
+  pad(direction: Direction | null, long: boolean): void {
+    if (this.#over) return;
+    if (direction === null) {
+      if (long) this.squareOptions(this.game.prospector.pos, this.#parts.view.pageOf(this.game.prospector.pos));
+      else this.intent({ kind: 'wait' });
+      return;
+    }
+    this.intent({ kind: 'move', direction, run: long });
+  }
+
+  #itemKey(k: ItemKey, long: boolean): void {
+    const game = this.game;
+    const all = itemsFor(k, game);
+    if (long) {
+      this.#chooseFrom(`${k.charAt(0).toUpperCase()}${k.slice(1)} which?`, all, (it) => this.useItem(k, it), this.#keyPlace(k));
+      return;
+    }
+    const shown = this.items.shown(k, game);
+    if (!shown) {
+      const why = k === 'fire' ? 'You have nothing to fire. Wield a sling or a bow, and carry shot, rocks or arrows.' : `You have no ${k === 'throw' ? 'thing to throw' : k}.`;
+      this.#parts.console.say([{ text: why, tone: 'plain' }]);
+      return;
+    }
+    this.useItem(k, shown);
+  }
+
+  /** Use an item by a key's rules, and show it on that key from now on. */
+  useItem(k: ItemKey, it: Item): void {
+    this.items.remember(k, it.uid, this.game);
+    this.#use(useFor(k, it, this.game), k);
+  }
+
+  #use(use: Use, k: BarKey | null): void {
+    switch (use.kind) {
+      case 'now':
+        this.#setMode({ kind: 'normal' });
+        this.act(use.action);
+        return;
+      case 'aim':
+        this.#setMode({ kind: 'aim', verb: use.verb, down: use.down, make: use.make, key: k });
+        return;
+      case 'pick':
+        this.#chooseFrom(use.title, use.choices, (it) => this.act(use.make(it.uid)));
+        return;
+    }
+  }
+
+  #useAt(it: Item, k: ItemKey, aim: Aim): void {
+    this.items.remember(k, it.uid, this.game);
+    const use = useFor(k, it, this.game);
+    if (use.kind === 'aim') this.act(use.make(aim));
+    else this.#use(use, k);
+  }
+
+  #aim(aim: Aim): void {
+    const mode = this.#mode;
+    if (mode.kind !== 'aim') return;
+    this.#setMode({ kind: 'normal' });
+    this.act(mode.make(aim));
+  }
+
+  #setMode(mode: Mode): void {
+    this.#mode = mode;
+    const prompt = this.#parts.prompt;
+    if (mode.kind === 'aim') {
+      prompt.textContent = `${mode.verb} where? Tap a square or a direction${mode.down ? ', or yourself for down' : ''}. Esc to cancel.`;
+      prompt.hidden = false;
+      this.#parts.console.setActive(mode.key);
+    } else if (mode.kind === 'look') {
+      prompt.textContent = 'Look at what? Tap a square. Esc to cancel.';
+      prompt.hidden = false;
+      this.#parts.console.setActive('look');
+    } else {
+      prompt.hidden = true;
+      this.#parts.console.setActive(null);
+    }
+    this.draw();
+  }
+
+  #keyPlace(k: BarKey): { x: number; y: number } | undefined {
+    const el = document.querySelector<HTMLElement>(`#actions [data-key="${k}"]`);
+    if (!el) return undefined;
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top };
+  }
+
+  #chooseFrom(title: string, items: readonly Item[], pick: (it: Item) => void, near?: { x: number; y: number }): void {
+    const game = this.game;
+    if (items.length === 0) {
+      this.#parts.console.say([{ text: 'You have nothing for that.', tone: 'plain' }]);
+      return;
+    }
+    const choices: Choice[] = items.map((it) => ({
+      label: game.name(it).shown,
+      letter: slotLetter(game.prospector.bag.indexOf(it)),
+      icon: icon(itemIcon(it.kind), itemColour(it, game)),
+      ...(inUse(game, it) ? { note: 'in use' } : {}),
+      pick: () => pick(it),
+    }));
+    this.#parts.layer.list(title, choices, near);
+  }
+
+  openBag(uid?: number, naming = false): void {
+    openBag(
+      this.#parts.layer,
+      this.game,
+      {
+        use: (it, b) => {
+          if (b.special === 'drop') this.act({ kind: 'drop', item: it.uid });
+          else if (b.key) this.useItem(b.key, it);
+          else if (b.action) this.act(b.action);
+        },
+        name: (it, name) => this.act({ kind: 'call', item: it.uid, name }),
+      },
+      uid,
+      naming,
+    );
+  }
+
+  menu(): void {
+    const layer = this.#parts.layer;
+    const choices: Choice[] = [
+      { label: 'Skills', letter: 'K', pick: () => showSkills(layer, this.game) },
+      { label: 'Message history', pick: () => showHistory(layer, this.#parts.console.history) },
+      { label: 'How to play', pick: () => showHowToPlay(layer) },
+      {
+        label: 'Options',
+        pick: () => showOptions(layer, this.#parts.store.options(), (o) => this.#parts.store.setOptions(o)),
+      },
+      { label: 'Save run log', pick: () => this.#handlers.saveLog() },
+      { label: 'New run', letter: 'N', pick: () => this.#confirmNewRun() },
+      { label: 'Title screen', pick: () => this.#handlers.title() },
+    ];
+    layer.list('Menu', choices, this.#keyPlace('menu'));
+  }
+
+  #confirmNewRun(): void {
+    this.#parts.layer.list('Start a new run? This one ends.', [
+      { label: 'Yes, start again', pick: () => this.#handlers.newRun() },
+      { label: 'No, keep playing', pick: () => {} },
+    ]);
+  }
+}

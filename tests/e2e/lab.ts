@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-/** The look lab's testing aid, as main.ts sets it on the window. */
+/** The look lab's testing aid, as lab.ts sets it on the window. */
 export interface LabHook {
   ready: boolean;
   prospector: () => { x: number; y: number };
@@ -29,7 +29,7 @@ export async function openLab(page: Page): Promise<string[]> {
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
-  await page.goto('/');
+  await page.goto('lab.html');
   await page.evaluate(() => window.localStorage.clear());
   await page.reload();
   await page.waitForFunction(() => (window as unknown as LabWindow).prospector?.ready === true);

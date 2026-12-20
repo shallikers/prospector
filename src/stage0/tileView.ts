@@ -1,0 +1,484 @@
+import type { Game } from '../rules/game/game';
+import type { Item } from '../rules/game/items';
+import type { Level, Square } from '../rules/game/level';
+import { key, type Point } from '../rules/grid';
+import { TILES, itemColour, monsterColour, remembered, shade } from './colours';
+
+/**
+ * The flat tile view: the level seen from directly above, one square per
+ * tile, drawn as shapes on a 2D canvas so it is sharp at any size. Squares
+ * in sight are in full colour, remembered squares dim and colourless, and
+ * unseen squares black. The view follows the prospector.
+ *
+ * It only draws what the player knows, by the same rules as the text view:
+ * a secret door is a wall, a trap shows once found, and monsters and items
+ * show only while in sight.
+ */
+
+const S = TILES.squares;
+/** Tiles across the view's narrower side, at most and at least. */
+const MOST_TILES = 34;
+const FEWEST_PX = 14;
+const MOST_PX = 40;
+/** How far the player can zoom, and the smallest and largest tiles that allows. */
+const MOST_ZOOMED_OUT = 0.5;
+const MOST_ZOOMED_IN = 2.5;
+const SMALLEST_PX = 8;
+const LARGEST_PX = 80;
+
+/** Something extra to mark on the map: the square under the pointer, or the target being chosen. */
+export interface Marks {
+  readonly hover?: Point | null;
+  readonly target?: Point | null;
+}
+
+export class TileView {
+  readonly canvas: HTMLCanvasElement;
+  readonly #ctx: CanvasRenderingContext2D;
+  /** The size of a tile in CSS pixels, and the map square at the view's top left. */
+  #tile = 24;
+  #origin = { x: 0, y: 0 };
+  #width = 0;
+  #height = 0;
+  /** How far the player has zoomed, and panned in squares. A move of the prospector ends a pan. */
+  #zoom = 1;
+  #pan = { x: 0, y: 0 };
+  #followed: Point | null = null;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('This browser cannot draw the map');
+    this.#ctx = ctx;
+  }
+
+  get tileSize(): number {
+    return this.#tile;
+  }
+
+  /** The map square under a point on the page, or null if off the level. */
+  squareAt(clientX: number, clientY: number, level: Level): Point | null {
+    const box = this.canvas.getBoundingClientRect();
+    const x = Math.floor((clientX - box.left) / this.#tile + this.#origin.x);
+    const y = Math.floor((clientY - box.top) / this.#tile + this.#origin.y);
+    return level.inside({ x, y }) ? { x, y } : null;
+  }
+
+  /** Where a square's centre is on the page, for tests and for placing pop-ups. */
+  pageOf(at: Point): { x: number; y: number } {
+    const box = this.canvas.getBoundingClientRect();
+    return { x: box.left + (at.x - this.#origin.x + 0.5) * this.#tile, y: box.top + (at.y - this.#origin.y + 0.5) * this.#tile };
+  }
+
+  /** Move the view by a drag of this many CSS pixels. */
+  pan(dx: number, dy: number): void {
+    this.#pan = { x: this.#pan.x - dx / this.#tile, y: this.#pan.y - dy / this.#tile };
+  }
+
+  /** Zoom in (more than 1) or out (less than 1). */
+  zoom(by: number): void {
+    this.#zoom = Math.max(MOST_ZOOMED_OUT, Math.min(MOST_ZOOMED_IN, this.#zoom * by));
+  }
+
+  draw(game: Game, marks: Marks = {}): void {
+    this.#fit();
+    const ctx = this.#ctx;
+    const level = game.level;
+    const t = this.#tile;
+    const cols = this.#width / t;
+    const rows = this.#height / t;
+    const pos = game.prospector.pos;
+    // The view follows the prospector: a pan lasts until they move.
+    if (!this.#followed || this.#followed.x !== pos.x || this.#followed.y !== pos.y) this.#pan = { x: 0, y: 0 };
+    this.#followed = { ...pos };
+    // A pan may not take the level wholly out of view.
+    const panned = (start: number, span: number, size: number, by: number): number => Math.max(-span / 2, Math.min(size - span / 2, start + by));
+    this.#origin = {
+      x: panned(follow(pos.x, cols, level.width), cols, level.width, this.#pan.x),
+      y: panned(follow(pos.y, rows, level.height), rows, level.height, this.#pan.y),
+    };
+    ctx.fillStyle = S.rock;
+    ctx.fillRect(0, 0, this.#width, this.#height);
+    const x0 = Math.floor(this.#origin.x);
+    const y0 = Math.floor(this.#origin.y);
+    for (let y = y0; y <= y0 + rows + 1; y++) {
+      for (let x = x0; x <= x0 + cols + 1; x++) {
+        if (!level.inside({ x, y })) continue;
+        this.#square(game, { x, y });
+      }
+    }
+    this.#glow(game);
+    if (marks.hover) this.#outline(marks.hover, TILES.marks.hover, 1.5);
+    if (marks.target) this.#outline(marks.target, TILES.marks.target, 2.5);
+  }
+
+  /** Size the canvas to its box, at the screen's pixel density, and pick the tile size. */
+  #fit(): void {
+    const box = this.canvas.getBoundingClientRect();
+    const ratio = window.devicePixelRatio || 1;
+    const w = Math.max(1, Math.round(box.width));
+    const h = Math.max(1, Math.round(box.height));
+    if (this.canvas.width !== Math.round(w * ratio) || this.canvas.height !== Math.round(h * ratio)) {
+      this.canvas.width = Math.round(w * ratio);
+      this.canvas.height = Math.round(h * ratio);
+    }
+    this.#width = w;
+    this.#height = h;
+    this.#ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const fitted = Math.max(FEWEST_PX, Math.min(MOST_PX, Math.floor(Math.min(w, h * 1.6) / MOST_TILES)));
+    this.#tile = Math.max(SMALLEST_PX, Math.min(LARGEST_PX, Math.round(fitted * this.#zoom)));
+  }
+
+  /** Where a square's top left is on the canvas. */
+  #at(p: Point): { x: number; y: number } {
+    return { x: (p.x - this.#origin.x) * this.#tile, y: (p.y - this.#origin.y) * this.#tile };
+  }
+
+  #square(game: Game, at: Point): void {
+    const level = game.level;
+    const k = key(at);
+    const inSight = game.visible.has(k);
+    const known = level.seen.has(k);
+    const isProspector = at.x === game.prospector.pos.x && at.y === game.prospector.pos.y;
+    const colour = (hex: string): string => (inSight ? hex : remembered(hex));
+    if (known || inSight) {
+      this.#ground(level, at, level.square(at), colour, game);
+      const trap = level.traps.get(k);
+      if ((trap?.found || (level.digs.get(k) ?? 0) > 0) && !isProspector) this.#trap(at, colour(S.trap));
+      if (inSight && level.webs.has(k)) this.#web(at, colour(S.web));
+      if (inSight && !isProspector) {
+        const items = level.itemsAt(at);
+        const top = items[items.length - 1];
+        if (top) this.#item(at, top, itemColour(top, game));
+      }
+    }
+    if (level.detectedStones.has(k) && !(inSight && level.itemsAt(at).length > 0)) this.#gem(at, remembered(TILES.marks.detectedStone));
+    if (isProspector) {
+      this.#badge(at, '@', TILES.prospector, true);
+      return;
+    }
+    const m = level.monsterAt(at);
+    if (m && (inSight || game.monstersDetected) && game.sees(m)) this.#badge(at, m.def.letter, monsterColour(m.kind), false);
+  }
+
+  #ground(level: Level, at: Point, square: Square, colour: (hex: string) => string, game: Game): void {
+    const ctx = this.#ctx;
+    const t = this.#tile;
+    const { x, y } = this.#at(at);
+    const floor = level.room(at) >= 0 && level.lit(at) ? S.litFloor : square === 'corridor' ? S.passage : S.darkFloor;
+    const tile = (hex: string, line = true): void => {
+      ctx.fillStyle = colour(hex);
+      ctx.fillRect(x, y, t, t);
+      if (line) {
+        ctx.strokeStyle = colour(shade(hex, -0.18));
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 0.5, y + 0.5, t - 1, t - 1);
+      }
+    };
+    switch (square) {
+      case 'rock':
+        return;
+      case 'wall':
+      case 'secretDoor': {
+        tile(S.wall, false);
+        // A lighter top edge, so walls read as raised stone.
+        ctx.fillStyle = colour(S.wallEdge);
+        ctx.fillRect(x, y, t, Math.max(2, t * 0.18));
+        return;
+      }
+      case 'lever': {
+        tile(S.wall, false);
+        ctx.strokeStyle = colour(S.lever);
+        ctx.lineWidth = Math.max(2, t * 0.1);
+        ctx.beginPath();
+        ctx.moveTo(x + t * 0.35, y + t * 0.75);
+        ctx.lineTo(x + t * 0.62, y + t * 0.3);
+        ctx.stroke();
+        return;
+      }
+      case 'floor':
+      case 'corridor':
+        tile(floor);
+        return;
+      case 'door':
+      case 'ironDoor': {
+        tile(S.passage, false);
+        const door = square === 'ironDoor' ? S.portcullis : S.door;
+        ctx.fillStyle = colour(door);
+        ctx.fillRect(x + t * 0.12, y + t * 0.08, t * 0.76, t * 0.84);
+        ctx.strokeStyle = colour(square === 'ironDoor' ? shade(door, 0.3) : S.doorEdge);
+        ctx.lineWidth = Math.max(1, t * 0.06);
+        ctx.strokeRect(x + t * 0.12, y + t * 0.08, t * 0.76, t * 0.84);
+        ctx.beginPath();
+        ctx.moveTo(x + t * 0.5, y + t * 0.1);
+        ctx.lineTo(x + t * 0.5, y + t * 0.9);
+        ctx.stroke();
+        return;
+      }
+      case 'stairsUp':
+      case 'stairsDown': {
+        tile(S.stairs);
+        ctx.strokeStyle = colour(S.stairsMark);
+        ctx.lineWidth = Math.max(2, t * 0.12);
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        const up = square === 'stairsUp';
+        ctx.moveTo(x + t * 0.28, y + t * (up ? 0.62 : 0.4));
+        ctx.lineTo(x + t * 0.5, y + t * (up ? 0.38 : 0.64));
+        ctx.lineTo(x + t * 0.72, y + t * (up ? 0.62 : 0.4));
+        ctx.stroke();
+        return;
+      }
+      case 'chasm': {
+        ctx.fillStyle = S.chasm;
+        ctx.fillRect(x, y, t, t);
+        ctx.strokeStyle = colour(S.chasmRim);
+        ctx.lineWidth = Math.max(1, t * 0.08);
+        ctx.strokeRect(x + t * 0.08, y + t * 0.08, t * 0.84, t * 0.84);
+        return;
+      }
+      case 'portcullis': {
+        tile(floor);
+        const open = level.gates.get(key(at))?.open ?? false;
+        ctx.strokeStyle = colour(S.portcullis);
+        ctx.globalAlpha = open ? 0.35 : 1;
+        ctx.lineWidth = Math.max(1.5, t * 0.08);
+        for (let i = 1; i <= 4; i++) {
+          ctx.beginPath();
+          ctx.moveTo(x + (t * i) / 5, y + 1);
+          ctx.lineTo(x + (t * i) / 5, y + t - 1);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.moveTo(x + 1, y + t * 0.5);
+        ctx.lineTo(x + t - 1, y + t * 0.5);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        return;
+      }
+      case 'obelisk': {
+        tile(floor);
+        ctx.fillStyle = colour(S.obelisk);
+        ctx.beginPath();
+        ctx.moveTo(x + t * 0.5, y + t * 0.06);
+        ctx.lineTo(x + t * 0.72, y + t * 0.5);
+        ctx.lineTo(x + t * 0.5, y + t * 0.94);
+        ctx.lineTo(x + t * 0.28, y + t * 0.5);
+        ctx.closePath();
+        ctx.fill();
+        const read = level.obelisks.get(key(at))?.read ?? false;
+        if (read) {
+          ctx.fillStyle = colour(S.obeliskRead);
+          ctx.fillRect(x + t * 0.44, y + t * 0.3, t * 0.12, t * 0.4);
+        }
+        return;
+      }
+      case 'well': {
+        tile(floor);
+        const dry = (level.wells.get(key(at))?.drinks ?? 0) <= 0;
+        ctx.fillStyle = colour(dry ? S.dryWell : S.well);
+        ctx.beginPath();
+        ctx.arc(x + t / 2, y + t / 2, t * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = colour(shade(dry ? S.dryWell : S.well, 0.4));
+        ctx.lineWidth = Math.max(1, t * 0.06);
+        ctx.stroke();
+        return;
+      }
+      case 'portal': {
+        tile(floor);
+        ctx.strokeStyle = colour(S.portal);
+        ctx.lineWidth = Math.max(2, t * 0.1);
+        ctx.globalAlpha = game.amuletTaken ? 1 : 0.5;
+        ctx.beginPath();
+        ctx.arc(x + t / 2, y + t / 2, t * 0.32, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        return;
+      }
+      case 'altar':
+        tile(floor);
+        ctx.fillStyle = colour(S.altar);
+        ctx.fillRect(x + t * 0.15, y + t * 0.3, t * 0.7, t * 0.4);
+        return;
+      case 'scenery':
+        tile(floor);
+        ctx.fillStyle = colour(S.scenery);
+        ctx.fillRect(x + t * 0.2, y + t * 0.2, t * 0.6, t * 0.6);
+        return;
+    }
+  }
+
+  #trap(at: Point, colour: string): void {
+    const ctx = this.#ctx;
+    const t = this.#tile;
+    const { x, y } = this.#at(at);
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = Math.max(1.5, t * 0.09);
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x + t * 0.5, y + t * 0.24);
+    ctx.lineTo(x + t * 0.78, y + t * 0.74);
+    ctx.lineTo(x + t * 0.22, y + t * 0.74);
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  #web(at: Point, colour: string): void {
+    const ctx = this.#ctx;
+    const t = this.#tile;
+    const { x, y } = this.#at(at);
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x + 2, y + 2);
+    ctx.lineTo(x + t - 2, y + t - 2);
+    ctx.moveTo(x + t - 2, y + 2);
+    ctx.lineTo(x + 2, y + t - 2);
+    ctx.moveTo(x + t / 2, y + 1);
+    ctx.lineTo(x + t / 2, y + t - 1);
+    ctx.stroke();
+  }
+
+  #gem(at: Point, colour: string): void {
+    const ctx = this.#ctx;
+    const t = this.#tile;
+    const { x, y } = this.#at(at);
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.moveTo(x + t * 0.5, y + t * 0.24);
+    ctx.lineTo(x + t * 0.74, y + t * 0.46);
+    ctx.lineTo(x + t * 0.5, y + t * 0.78);
+    ctx.lineTo(x + t * 0.26, y + t * 0.46);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = shade(colour, -0.5);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  /** An item as a simple flat shape in its colour. */
+  #item(at: Point, item: Item, colour: string): void {
+    const ctx = this.#ctx;
+    const t = this.#tile;
+    const { x, y } = this.#at(at);
+    ctx.fillStyle = colour;
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = Math.max(1.5, t * 0.08);
+    ctx.lineCap = 'round';
+    switch (item.kind) {
+      case 'potion':
+        ctx.fillRect(x + t * 0.44, y + t * 0.22, t * 0.12, t * 0.16);
+        ctx.beginPath();
+        ctx.roundRect(x + t * 0.32, y + t * 0.36, t * 0.36, t * 0.42, t * 0.1);
+        ctx.fill();
+        return;
+      case 'scroll':
+        ctx.fillRect(x + t * 0.26, y + t * 0.32, t * 0.48, t * 0.36);
+        ctx.fillStyle = shade(colour, -0.4);
+        ctx.fillRect(x + t * 0.32, y + t * 0.42, t * 0.36, t * 0.05);
+        ctx.fillRect(x + t * 0.32, y + t * 0.53, t * 0.28, t * 0.05);
+        return;
+      case 'wand':
+        ctx.beginPath();
+        ctx.moveTo(x + t * 0.28, y + t * 0.74);
+        ctx.lineTo(x + t * 0.72, y + t * 0.26);
+        ctx.stroke();
+        return;
+      case 'ring':
+        ctx.beginPath();
+        ctx.arc(x + t / 2, y + t / 2, t * 0.2, 0, Math.PI * 2);
+        ctx.stroke();
+        return;
+      case 'gem':
+      case 'glass':
+        this.#gem(at, colour);
+        return;
+      case 'rock':
+      case 'touchstone':
+        ctx.beginPath();
+        ctx.ellipse(x + t / 2, y + t * 0.56, t * 0.2, t * 0.14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        return;
+      case 'weapon':
+      case 'ammo':
+        ctx.beginPath();
+        ctx.moveTo(x + t * 0.26, y + t * 0.74);
+        ctx.lineTo(x + t * 0.74, y + t * 0.26);
+        ctx.moveTo(x + t * 0.3, y + t * 0.56);
+        ctx.lineTo(x + t * 0.44, y + t * 0.7);
+        ctx.stroke();
+        return;
+      case 'armour':
+      case 'shield':
+        ctx.beginPath();
+        ctx.moveTo(x + t * 0.3, y + t * 0.28);
+        ctx.lineTo(x + t * 0.7, y + t * 0.28);
+        ctx.lineTo(x + t * 0.66, y + t * 0.6);
+        ctx.lineTo(x + t * 0.5, y + t * 0.76);
+        ctx.lineTo(x + t * 0.34, y + t * 0.6);
+        ctx.closePath();
+        ctx.fill();
+        return;
+      case 'amulet':
+        ctx.beginPath();
+        ctx.arc(x + t / 2, y + t * 0.42, t * 0.16, Math.PI * 0.1, Math.PI * 0.9, true);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x + t / 2, y + t * 0.62, t * 0.12, 0, Math.PI * 2);
+        ctx.fill();
+        return;
+    }
+  }
+
+  /** A letter in a round badge: monsters in their colour, the prospector in white. */
+  #badge(at: Point, letter: string, colour: string, prospector: boolean): void {
+    const ctx = this.#ctx;
+    const t = this.#tile;
+    const { x, y } = this.#at(at);
+    ctx.fillStyle = prospector ? TILES.marks.prospectorBadge : TILES.marks.badge;
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = Math.max(1.5, t * 0.08);
+    ctx.beginPath();
+    ctx.roundRect(x + t * 0.1, y + t * 0.1, t * 0.8, t * 0.8, t * 0.26);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = colour;
+    ctx.font = `700 ${Math.round(t * 0.64)}px 'Chakra Petch', 'Arial Narrow', sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(letter, x + t / 2, y + t / 2 + t * 0.03);
+  }
+
+  /** A warm glow from the lantern around the prospector. */
+  #glow(game: Game): void {
+    const ctx = this.#ctx;
+    const t = this.#tile;
+    const p = this.#at(game.prospector.pos);
+    const cx = p.x + t / 2;
+    const cy = p.y + t / 2;
+    const g = ctx.createRadialGradient(cx, cy, t * 0.5, cx, cy, t * 4);
+    g.addColorStop(0, TILES.marks.lanternGlow);
+    g.addColorStop(1, TILES.marks.lanternEdge);
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - t * 4, cy - t * 4, t * 8, t * 8);
+  }
+
+  #outline(at: Point, colour: string, width: number): void {
+    const ctx = this.#ctx;
+    const t = this.#tile;
+    const { x, y } = this.#at(at);
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = width;
+    ctx.strokeRect(x + 1, y + 1, t - 2, t - 2);
+  }
+}
+
+/**
+ * Where the view's edge goes so the prospector stays in view: centred on
+ * them, but not past the level's edge, and the level centred if it fits.
+ */
+export function follow(pos: number, span: number, size: number): number {
+  if (size <= span) return (size - span) / 2;
+  return Math.max(0, Math.min(size - span, pos + 0.5 - span / 2));
+}
