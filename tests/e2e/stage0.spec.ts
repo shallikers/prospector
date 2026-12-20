@@ -188,3 +188,63 @@ test('a panel takes keyboard focus, and a screen reader can press a console key'
   await page.keyboard.press('Escape');
   expect(errors).toEqual([]);
 });
+
+/** Hold a console key down long enough for a long press. */
+async function hold(page: import('@playwright/test').Page, selector: string): Promise<void> {
+  const box = (await page.locator(selector).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(600);
+  await page.mouse.up();
+}
+
+test('the whole game plays from the console: the middle key suits the square, and look moves a cursor', async ({ page }) => {
+  const errors = await openGame(page, 4127);
+  const middle = page.locator('#pad [data-direction="here"]');
+  // On the sealed stairs up of level 1, the middle key searches.
+  await expect(middle).toHaveAttribute('aria-label', 'Search');
+  const next = await openNeighbour(page);
+  const start = await where(page);
+  const name = next.x > start.x ? 'Move east' : next.x < start.x ? 'Move west' : next.y > start.y ? 'Move south' : 'Move north';
+  const back = { 'Move east': 'Move west', 'Move west': 'Move east', 'Move south': 'Move north', 'Move north': 'Move south' }[name];
+  await page.getByRole('button', { name }).click();
+  await expect.poll(() => where(page)).toEqual(next);
+  const t = await turn(page);
+  await middle.click();
+  await expect.poll(() => turn(page)).toBe(t + 1);
+  // Drop the rocks from the bag, by the console: the middle key then picks them up.
+  const bagSize = await page.evaluate(() => window.stage0.session!.game.prospector.bag.length);
+  await page.locator('#actions [data-key="bag"]').click();
+  const bag = page.getByRole('dialog', { name: 'Bag' });
+  await bag.getByText(/rocks?/).first().click();
+  await bag.getByRole('button', { name: 'Drop' }).click();
+  await expect(middle).toHaveAttribute('aria-label', 'Pick up');
+  await middle.click();
+  await expect.poll(() => page.evaluate(() => window.stage0.session!.game.prospector.bag.length)).toBe(bagSize);
+  // Look: the pad moves a cursor and the view, not the prospector, and the middle key looks under it.
+  await page.locator('#actions [data-key="look"]').click();
+  await expect(page.locator('#prompt')).toContainText('Look');
+  await expect(middle).toHaveAttribute('aria-label', 'Look here');
+  await page.getByRole('button', { name: back }).click();
+  expect(await where(page)).toEqual(next);
+  await expect(page.locator('#hover-line')).toContainText(/stair/i);
+  const said = await page.locator('#messages li').last().textContent();
+  await middle.click();
+  await expect.poll(() => page.locator('#messages li').last().textContent()).not.toBe(said);
+  expect(await where(page)).toEqual(next);
+  // Holding the middle key offers to walk to the cursor's square: here, back to the stairs.
+  await hold(page, '#pad [data-direction="here"]');
+  await page.getByRole('menu').getByRole('menuitem', { name: 'Walk here' }).click();
+  await expect(page.locator('#prompt')).toBeHidden();
+  await expect.poll(() => where(page)).toEqual(start);
+  // While aiming a throw, the middle key cancels.
+  await page.locator('#actions [data-key="throw"]').click();
+  await expect(page.locator('#prompt')).toContainText('Throw where?');
+  await expect(middle).toHaveAttribute('aria-label', /Cancel|down/);
+  await page.keyboard.press('Escape');
+  // The menu zooms.
+  await page.locator('#actions [data-key="menu"]').click();
+  await expect(page.getByRole('menu')).toContainText('Zoom in');
+  await page.keyboard.press('Escape');
+  expect(errors).toEqual([]);
+});

@@ -1,5 +1,5 @@
 {
-  "about": "How the browser view feels: walking pace, the attract replay's pace, how long a hold is, and how far a run or walk goes before it stops by itself. Times are in milliseconds.",
+  "about": "How the browser view feels: walking pace, the attract replay's pace, how long a hold is, how far a run or walk goes before it stops by itself, and how the look cursor moves. Times are in milliseconds.",
   "walkMs": {
     "slow": 140,
     "normal": 70,
@@ -8,6 +8,10 @@
   "longPressMs": 450,
   "mostRunSteps": 80,
   "mostWalkSteps": 300,
+  "look": {
+    "edgeMargin": 2,
+    "fastStep": 8
+  },
   "attract": {
     "stepMs": 110,
     "endPauseMs": 3500

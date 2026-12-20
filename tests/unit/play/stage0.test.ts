@@ -13,7 +13,8 @@ import { ItemKeys, bagButtons, countFor, itemsFor, useFor } from '../../../src/s
 import { lettersPath } from '../../../src/stage0/letters';
 import { headline } from '../../../src/stage0/screens';
 import { type KeyValue, Store, parseSeed } from '../../../src/stage0/store';
-import { follow } from '../../../src/stage0/tileView';
+import { follow, keepInView } from '../../../src/stage0/tileView';
+import { hereAction, hereStep } from '../../../src/stage0/here';
 import monsters from '../../../src/data/monsters.json';
 import tiles from '../../../src/data/tiles.json';
 import { ITEMS, type WeaponId } from '../../../src/rules/game/data';
@@ -204,6 +205,46 @@ describe('view', () => {
     expect(follow(2, 20, 80)).toBe(0);
     expect(follow(79, 20, 80)).toBe(60);
     expect(follow(5, 30, 20)).toBe(-5);
+  });
+});
+
+describe('middle key', () => {
+  it('does what suits the square: pick up first, then the stairs, then an unread obelisk seen next door, else search', () => {
+    const g = testGame(1, MAP, { noKit: true });
+    // The game starts on the stairs up, which are sealed on level 1, so the key searches.
+    expect(hereAction(g).kind).toBe('search');
+    g.level.addItem(g.prospector.pos, g.factory.gem('ruby'));
+    expect(hereAction(g).kind).toBe('pickUp');
+    expect(hereStep(hereAction(g))).toBeNull();
+    // Next to the obelisk at 8 4.
+    g.prospector.pos = { x: 8, y: 3 };
+    g.level.seen.delete(key({ x: 8, y: 4 }));
+    expect(hereAction(g).kind).toBe('search');
+    g.level.seen.add(key({ x: 8, y: 4 }));
+    expect(hereAction(g)).toMatchObject({ kind: 'readObelisk', icon: 'obelisk' });
+    g.act(hereStep(hereAction(g))!);
+    expect(hereAction(g)).toMatchObject({ kind: 'search', icon: 'wait', label: 'Search' });
+    g.prospector.pos = { x: 13, y: 9 };
+    expect(hereAction(g)).toMatchObject({ kind: 'descend', icon: 'stairsDown' });
+    // On level 2 the stairs up can be climbed.
+    g.act(hereStep(hereAction(g))!);
+    expect(g.depth).toBe(2);
+    expect(hereAction(g)).toMatchObject({ kind: 'climb', icon: 'stairsUp' });
+    expect(hereStep(hereAction(g))).toEqual({ kind: 'climb' });
+  });
+
+  it('is pressed with Enter on the keyboard', () => {
+    expect(intentForKey(press('Enter'))).toEqual({ kind: 'confirm' });
+  });
+});
+
+describe('look cursor', () => {
+  it('moves the view only when the cursor nears an edge', () => {
+    // A view 20 squares wide starting at 10, with 2 squares kept at each edge.
+    expect(keepInView(10, 15, 20)).toBe(10);
+    expect(keepInView(10, 11, 20)).toBe(9);
+    expect(keepInView(10, 28, 20)).toBe(11);
+    expect(keepInView(10, 40, 20)).toBe(23);
   });
 });
 

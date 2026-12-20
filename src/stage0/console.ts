@@ -8,6 +8,7 @@ import type { Direction } from '../rules/grid';
 import { itemColour } from './colours';
 import { icon, itemIcon } from './icons';
 import { countFor, type ItemKey, type ItemKeys } from './itemKeys';
+import type { Here } from './here';
 
 /**
  * The console under the map: the status plate, the message log, the
@@ -42,13 +43,13 @@ const BAR: readonly BarSpec[] = [
   { id: 'menu', word: 'MENU', icon: 'menu' },
 ];
 
-/** The direction pad: a 3 by 3 grid of the movement keys, with search in the middle. */
+/** The direction pad: a 3 by 3 grid of the movement keys. The middle key does what suits the square: pick up, stairs, obelisk or search. */
 const PAD: readonly { readonly direction: Direction | null; readonly letter: string; readonly turn: number }[] = [
   { direction: 'northwest', letter: 'q', turn: -45 },
   { direction: 'north', letter: 'w', turn: 0 },
   { direction: 'northeast', letter: 'e', turn: 45 },
   { direction: 'west', letter: 'a', turn: -90 },
-  { direction: null, letter: 's', turn: 0 },
+  { direction: null, letter: '↵', turn: 0 },
   { direction: 'east', letter: 'd', turn: 90 },
   { direction: 'southwest', letter: 'z', turn: -135 },
   { direction: 'south', letter: 'x', turn: 180 },
@@ -78,6 +79,8 @@ export class Console {
   readonly #status: HTMLElement;
   readonly #messages: HTMLElement;
   readonly #keys = new Map<BarKey, HTMLElement>();
+  #middle: HTMLElement | null = null;
+  #middleIcon = '';
   #newFrom = 0;
 
   /** The console's keys report their presses through the input layer, as every other input does. */
@@ -99,6 +102,10 @@ export class Console {
       if (svg && spec.direction) svg.style.transform = `rotate(${spec.turn}deg)`;
       input.key(key, `pad:${spec.direction ?? 'here'}`);
       root.pad.append(key);
+      if (!spec.direction) {
+        this.#middle = key;
+        this.#middleIcon = 'wait';
+      }
     }
     root.log.tabIndex = 0;
     root.log.setAttribute('role', 'button');
@@ -123,6 +130,18 @@ export class Console {
   /** Show that a key is waiting for a target, or not. */
   setActive(key: BarKey | null): void {
     for (const [id, el] of this.#keys) el.classList.toggle('active', id === key);
+  }
+
+  /** Show on the middle pad key what a press will do now. */
+  setHere(here: Pick<Here, 'icon' | 'label'>): void {
+    const key = this.#middle;
+    if (!key) return;
+    key.setAttribute('aria-label', here.label);
+    key.title = here.label;
+    key.dataset.here = here.icon;
+    if (this.#middleIcon === here.icon) return;
+    this.#middleIcon = here.icon;
+    key.querySelector('.icon')!.outerHTML = icon(here.icon);
   }
 
   update(game: Game, items: ItemKeys): void {
