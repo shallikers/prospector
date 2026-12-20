@@ -265,6 +265,7 @@ button { font: inherit; color: inherit; }
 .options .row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin: 0.6rem 0; }
 .options .row .label { min-width: 8rem; color: var(--dim); letter-spacing: 0.14em; font-weight: 700; font-size: 0.8rem; }
 .options .button.selected { border-color: var(--gold); color: var(--gold-hi); }
+.options .seed { min-width: 5rem; color: var(--gold-hi); font-weight: 700; letter-spacing: 0.08em; user-select: text; }
 
 /* A phone held upright: the map on top, then status, the log, and the keys with the pad beside them. */
 @media (max-aspect-ratio: 4/5) {

@@ -94,7 +94,8 @@ export class Play {
     p.console.setHere(this.#middleKey());
     // The full score, unknown gems and all: a sharp player can tell a gem by how much the score jumps.
     p.frame(game.ending?.score.total ?? game.score(false).total, game.depth);
-    p.foot.textContent = `TURN ${game.turn}   SEED ${game.seed}`;
+    // The seed is in Options, so it is there when wanted but not on screen all the time.
+    p.foot.textContent = `TURN ${game.turn}`;
     const described = cursor ?? this.#hover;
     p.hoverLine.textContent = described ? describeSquare(game, described).replace(/^\d+ \d+: /, '') : '';
   }
@@ -664,7 +665,7 @@ export class Play {
       { label: 'How to play', pick: () => showHowToPlay(layer) },
       {
         label: 'Options',
-        pick: () => showOptions(layer, this.#parts.store.options(), (o) => this.#parts.store.setOptions(o)),
+        pick: () => showOptions(layer, this.#parts.store.options(), (o) => this.#parts.store.setOptions(o), this.game.seed),
       },
       { label: 'Save run log', pick: () => this.#handlers.saveLog() },
       { label: 'New run', letter: 'N', pick: () => this.#confirmNewRun() },

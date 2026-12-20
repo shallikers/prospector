@@ -307,3 +307,18 @@ test('autopickup picks up where a move stops, but not what you dropped, and can 
   await expect.poll(() => rocks()).toBe(all);
   expect(errors).toEqual([]);
 });
+
+test('the seed is in Options during a run, with a copy button, and not on the map', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const errors = await openGame(page, 4127);
+  await expect(page.locator('#map-foot')).toContainText('TURN');
+  await expect(page.locator('#map-foot')).not.toContainText('SEED');
+  await page.locator('#actions [data-key="menu"]').click();
+  await page.getByRole('menuitem', { name: 'Options' }).click();
+  const options = page.getByRole('dialog', { name: 'Options' });
+  await expect(options.locator('.seed')).toHaveText('4127');
+  await options.getByRole('button', { name: 'copy' }).click();
+  await expect(options.getByRole('button', { name: 'copied' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('4127');
+  expect(errors).toEqual([]);
+});
