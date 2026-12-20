@@ -249,7 +249,11 @@ export function addToBag(game: Game, it: Item): string | null {
   return slotLetter(p.bag.length - 1);
 }
 
-/** Pick up one thing, or everything here; or, for autopickup, everything the prospector did not drop. */
+/**
+ * Pick up one thing, or everything here; or, for autopickup, everything the
+ * prospector did not drop. Autopickup is part of the step that stopped
+ * here, so it takes no time of its own, as in Hack.
+ */
 function pickUp(game: Game, uid?: number, auto = false): number {
   const p = game.prospector;
   if (p.conditions.levitating > 0) return blocked(game, 'levitating');
@@ -271,7 +275,7 @@ function pickUp(game: Game, uid?: number, auto = false): number {
     judge(game, held);
     if (it.kind === 'amulet') game.takeAmulet();
   }
-  return took > 0 ? 1 : 0;
+  return took > 0 && !auto ? 1 : 0;
 }
 
 /**

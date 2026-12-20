@@ -133,12 +133,17 @@ describe('items', () => {
     expect(g.level.itemsAt(g.prospector.pos)[0]!.dropped).toBe(true);
     const gem = g.factory.gem('ruby');
     g.level.addItem(g.prospector.pos, gem);
+    // Autopickup is part of the step, so no time passes.
+    const turn = g.turn;
     g.act({ kind: 'pickUp', auto: true });
+    expect(g.turn).toBe(turn);
     expect(g.prospector.bag.some((i) => i.uid === gem.uid)).toBe(true);
     expect(g.level.itemsAt(g.prospector.pos).map((i) => i.uid)).toEqual([scroll.uid]);
     // Picked up by hand, it is the prospector's again, and no longer counts as dropped.
     g.act({ kind: 'pickUp' });
     expect(scroll.dropped).toBe(false);
+    // A pick up by hand does take time.
+    expect(g.turn).toBeGreaterThan(turn);
     // A rock dropped and picked up again, then thrown, lands as an ordinary thing for autopickup to collect.
     const rock = g.prospector.bag.find((i) => i.kind === 'rock')!;
     g.act({ kind: 'drop', item: rock.uid });
