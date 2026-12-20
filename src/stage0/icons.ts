@@ -27,6 +27,7 @@ const PATHS: Readonly<Record<string, string>> = {
   stairsDown: '<path d="M3 5 H8 V10 H13 V15 H18 V20 H21 V22 H3 Z"/><path d="M15 3 L20 8 M20 4 V8 H16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   stairsUp: '<path d="M3 20 H8 V15 H13 V10 H18 V5 H21 V22 H3 Z"/><path d="M4 9 L9 4 M5 4 H9 V8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   aimDown: '<path d="M12 19 L19 11 H15 V3 H9 V11 H5 Z"/><rect x="3" y="20.5" width="18" height="2" rx="0.6"/>',
+  cancel: '<path d="M6 6 L18 18 M18 6 L6 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
   obelisk: '<path d="M10 4 L12 2 L14 4 L16 19 H8 Z"/><rect x="5" y="19" width="14" height="3" rx="0.6"/>',
 };
 

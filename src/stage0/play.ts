@@ -103,7 +103,7 @@ export class Play {
   #middleKey(): { icon: string; label: string } {
     const mode = this.#mode;
     if (mode.kind === 'look') return { icon: 'look', label: 'Look here' };
-    if (mode.kind === 'aim' && mode.down) return { icon: 'aimDown', label: `${mode.verb} down` };
+    if (mode.kind === 'aim') return mode.down ? { icon: 'aimDown', label: `${mode.verb} down` } : { icon: 'cancel', label: 'Cancel' };
     return hereAction(this.game);
   }
 
@@ -163,6 +163,11 @@ export class Play {
       this.#setMode({ kind: 'normal' });
       return;
     }
+    // Enter does just what the middle pad key does, in every mode.
+    if (intent.kind === 'confirm') {
+      this.pad(null, false);
+      return;
+    }
     if (mode.kind === 'aim' && intent.kind === 'move') {
       this.#aim(intent.direction);
       return;
@@ -175,9 +180,6 @@ export class Play {
       switch (intent.kind) {
         case 'move':
           this.#moveCursor(intent.direction, intent.run ? LOOK_FAST : 1);
-          return;
-        case 'confirm':
-          this.#lookAt(mode.cursor);
           return;
         case 'wait':
           this.#optionsAtCursor(mode.cursor);
@@ -258,9 +260,6 @@ export class Play {
       case 'zoomOut':
         this.#parts.view.zoom(intent.kind === 'zoomIn' ? 1.25 : 0.8);
         this.draw();
-        return;
-      case 'confirm':
-        this.doHere();
         return;
     }
   }
@@ -472,8 +471,10 @@ export class Play {
         this.squareOptions(this.game.prospector.pos, this.#parts.view.pageOf(this.game.prospector.pos));
         return;
       }
-      if (mode.kind === 'aim' && mode.down) {
-        this.#aim('down');
+      if (mode.kind === 'aim') {
+        // While aiming, the middle key aims down if it can, and otherwise cancels.
+        if (mode.down) this.#aim('down');
+        else this.#setMode({ kind: 'normal' });
         return;
       }
       this.stopWalk();

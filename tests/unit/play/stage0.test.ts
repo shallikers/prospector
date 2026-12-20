@@ -211,9 +211,8 @@ describe('view', () => {
 describe('middle key', () => {
   it('does what suits the square: pick up first, then the stairs, then an unread obelisk seen next door, else search', () => {
     const g = testGame(1, MAP, { noKit: true });
-    // The game starts on the stairs up.
-    expect(hereAction(g).kind).toBe('climb');
-    expect(hereStep(hereAction(g))).toEqual({ kind: 'climb' });
+    // The game starts on the stairs up, which are sealed on level 1, so the key searches.
+    expect(hereAction(g).kind).toBe('search');
     g.level.addItem(g.prospector.pos, g.factory.gem('ruby'));
     expect(hereAction(g).kind).toBe('pickUp');
     expect(hereStep(hereAction(g))).toBeNull();
@@ -227,6 +226,11 @@ describe('middle key', () => {
     expect(hereAction(g)).toMatchObject({ kind: 'search', icon: 'wait', label: 'Search' });
     g.prospector.pos = { x: 13, y: 9 };
     expect(hereAction(g)).toMatchObject({ kind: 'descend', icon: 'stairsDown' });
+    // On level 2 the stairs up can be climbed.
+    g.act(hereStep(hereAction(g))!);
+    expect(g.depth).toBe(2);
+    expect(hereAction(g)).toMatchObject({ kind: 'climb', icon: 'stairsUp' });
+    expect(hereStep(hereAction(g))).toEqual({ kind: 'climb' });
   });
 
   it('is pressed with Enter on the keyboard', () => {

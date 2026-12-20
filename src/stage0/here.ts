@@ -21,7 +21,8 @@ export function hereAction(game: Game): Here {
   if (level.itemsAt(pos).length > 0) return { kind: 'pickUp', icon: 'pickUp', label: 'Pick up' };
   const square = level.square(pos);
   if (square === 'stairsDown') return { kind: 'descend', icon: 'stairsDown', label: 'Go down the stairs' };
-  if (square === 'stairsUp') return { kind: 'climb', icon: 'stairsUp', label: 'Go up the stairs' };
+  // The stairs up from level 1 are sealed, so there the key searches.
+  if (square === 'stairsUp' && game.depth > 1) return { kind: 'climb', icon: 'stairsUp', label: 'Go up the stairs' };
   // The same obelisk the rules would read: the first one next to the prospector.
   for (const d of DIRECTIONS) {
     const at = add(pos, STEP[d]);
