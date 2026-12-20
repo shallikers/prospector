@@ -33,6 +33,7 @@ Prospector principles:
 - Levels of complexity are part of the family heritage. Words come before numbers.
 - Keep the jeopardy. Skill, wealth and luck improve the odds but never remove the risk.
 - Reward the sharp player. Clues that a careful player can work out, such as the score jumping by a gem's value, are part of the game. They are not leaks to be removed.
+- Player quality of life is part of the gameplay. Take away chores, such as fetching arrows back one by one, so the player's time goes on choices. It never removes the risk.
 
 ## Roles
 
