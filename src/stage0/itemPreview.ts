@@ -21,11 +21,12 @@ const MAP = [
 ];
 
 const VARIANTS: readonly { readonly name: string; readonly about: string; readonly look: ItemLook }[] = [
-  { name: 'A. As now', about: 'Items drawn straight on the floor.', look: {} },
-  { name: 'B. Dark halo', about: 'A soft dark glow round each item.', look: { halo: '#0b0516' } },
-  { name: 'C. Dark disc', about: 'A dark round tile behind each item.', look: { disc: '#150a28e6' } },
-  { name: 'D. Darker lit floor', about: 'Lit floors one step darker; items unchanged.', look: { litFloor: '#9c9383' } },
-  { name: 'E. Halo and darker floor', about: 'B and D together.', look: { halo: '#0b0516', litFloor: '#aaa190' } },
+  { name: 'A. As now', about: 'For comparison: items drawn straight on the floor.', look: {} },
+  { name: 'B. Dark halo', about: 'For comparison: the halo alone.', look: { halo: '#0b0516' } },
+  { name: 'B1. Halo, faint disc', about: 'The halo, with a dark disc at a quarter strength behind it.', look: { halo: '#0b0516', disc: '#150a2840' } },
+  { name: 'B2. Halo, light disc', about: 'The halo, with a dark disc at about 40% strength.', look: { halo: '#0b0516', disc: '#150a2866' } },
+  { name: 'B3. Halo, medium disc', about: 'The halo, with a dark disc at about 55% strength.', look: { halo: '#0b0516', disc: '#150a288c' } },
+  { name: 'B4. Halo, strong disc', about: 'The halo, with a dark disc at about 70% strength.', look: { halo: '#0b0516', disc: '#150a28b3' } },
 ];
 
 function makeGame(): Game {
@@ -68,7 +69,7 @@ function makeGame(): Game {
 }
 
 const root = document.getElementById('preview')!;
-root.innerHTML = `<h1>Items that are hard to see: five ways</h1><p>Lit room on the left, dark room on the right. The same items in each panel. Pick a letter.</p>`;
+root.innerHTML = `<h1>Items that are hard to see: the halo with a see-through disc</h1><p>Lit room on the left, dark room on the right. The same items in each panel. A and B are for comparison; B1 to B4 add a disc from faint to strong. Pick one.</p>`;
 const game = makeGame();
 for (const v of VARIANTS) {
   const panel = document.createElement('section');
