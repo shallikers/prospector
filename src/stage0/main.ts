@@ -11,11 +11,15 @@ import { GameInput, browserKey } from '../input/gameInput';
 import { PlaySession, writeRunLog } from '../play/session';
 import { Attract } from './attract';
 import { Console, consoleButton } from './console';
+import { CardView } from './cardView';
+import { FeedbackView } from './feedbackView';
 import { letters } from './letters';
 import { Layer, button } from './overlays';
 import { Play } from './play';
 import { showEnd, showHighScores, showHowToPlay, showOptions } from './screens';
-import { Store, browserStorage, parseSeed, randomSeed } from './store';
+import { type Options, Store, browserStorage, parseSeed, randomSeed } from './store';
+import { CLASSIC, load3d } from './edition';
+import { MapSwitch } from './mapView';
 import { TileView } from './tileView';
 
 const PLAYER = 'player';
@@ -36,11 +40,37 @@ const depthEl = find('#depth');
 const store = new Store(browserStorage());
 const input = new GameInput(canvas);
 const layer = new Layer(find('#layer'), input);
-const view = new TileView(canvas);
+// The classic view, with the 3D board loaded only if the player chooses it. Prospector Classic has no 3D board at all.
+const view = new MapSwitch(new TileView(canvas), find('#frame-inner'), load3d);
 let play: Play | null = null;
 
+/** Save the options and put the ones that change the picture into effect straight away. */
+function setOptions(options: Options): void {
+  store.setOptions(options);
+  applyOptions(options);
+}
+function applyOptions(options: Options): void {
+  view.pictures = options.monsters === 'pictures';
+  void view.use(CLASSIC ? 'classic' : options.map, redraw, (why) => {
+    // The classic view stays. A device with no WebGL never will run 3D, so the choice goes back to classic; a failed download can be tried again.
+    if (why === 'device') store.setOptions({ ...store.options(), map: 'classic' });
+    const text =
+      why === 'device'
+        ? 'The 3D view cannot start on this device, so the classic view stays.'
+        : 'The 3D view could not be downloaded, so the classic view stays. Check the connection and choose 3D again in Options.';
+    gameConsole.say([{ text, tone: 'plain' }]);
+  });
+  redraw();
+}
+function redraw(): void {
+  if (play) play.draw();
+  else attract.draw();
+}
+
+const feedback = new FeedbackView(find('#floats'), view, find('#status'), find('#frame'));
+const card = new CardView(find('#card'));
 const gameConsole = new Console(
-  { status: find('#status'), log: find('#log'), messages: find('#messages'), actions: find('#actions'), pad: find('#pad') },
+  { status: find('#status'), conditions: find('#conditions'), log: find('#log'), messages: find('#messages'), actions: find('#actions'), pad: find('#pad') },
   input,
 );
 
@@ -93,7 +123,7 @@ function showStart(): void {
   const seedButton = button(chosenSeed === null ? 'Seed - random' : `Seed - ${chosenSeed}`, () => askSeed());
   items.push(seedButton);
   items.push(button('How to play', () => showHowToPlay(layer)));
-  items.push(button('Options', () => showOptions(layer, store.options(), (o) => store.setOptions(o))));
+  items.push(button('Options', () => showOptions(layer, () => store.options(), setOptions)));
   items.push(button('High scores', () => showHighScores(layer, store.highScores())));
   menu.append(...items);
   const hint = document.createElement('div');
@@ -160,7 +190,7 @@ function begin(session: PlaySession, welcome: string): void {
   play?.dispose();
   play = new Play(
     session,
-    { view, console: gameConsole, layer, store, prompt: find('#prompt'), hoverLine: find('#hover-line'), foot, frame },
+    { view, console: gameConsole, layer, store, setOptions, prompt: find('#prompt'), hoverLine: find('#hover-line'), foot, frame, feedback, card, frameEl: find('#frame') },
     {
       ended: () => window.setTimeout(ended, 700),
       newRun: () => newRun(randomSeed()),
@@ -195,6 +225,10 @@ function carryOn(): void {
   }
   store.startRun(saved.seed, kept);
   begin(session, `Your run on seed ${saved.seed} carries on from where you left it.`);
+  // What the player looked at before the reload is not kept, so a carried-on run starts with nothing marked new.
+  play?.noticed.look('character', session.game);
+  play?.noticed.look('journal', session.game);
+  play?.draw();
 }
 
 function ended(): void {
@@ -248,6 +282,7 @@ input.button.connect((press) => {
   if (!b || root.dataset.screen !== 'play' || !play) return;
   if (b.kind === 'bar') play.bar(b.key, press.long);
   else if (b.kind === 'pad') play.pad(b.direction, press.long);
+  else if (b.kind === 'status') play.openBook('character');
   else play.intent({ kind: 'history' });
 });
 input.panned.connect(({ dx, dy }) => {
@@ -277,6 +312,7 @@ void document.fonts.ready.then(() => {
   if (play) play.draw();
   else attract.draw();
 });
+applyOptions(store.options());
 if (urlSeed !== null) newRun(urlSeed);
 else showStart();
 

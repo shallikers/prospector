@@ -31,6 +31,9 @@ export type GameEvent =
       readonly exchange: Exchange;
       readonly unseen: boolean;
       readonly ranged: boolean;
+      /** Where the attacker and defender stood when the blow was struck, for a melee strike. */
+      readonly from?: Point;
+      readonly to?: Point;
     }
   | { readonly kind: 'damaged'; readonly who: Who; readonly amount: number; readonly health: number; readonly cause: string; readonly critical?: CriticalLevel }
   | { readonly kind: 'healed'; readonly who: Who; readonly amount: number; readonly health: number; readonly cause: string }
@@ -41,6 +44,8 @@ export type GameEvent =
   | { readonly kind: 'died'; readonly who: Who; readonly cause: string }
   | { readonly kind: 'woke'; readonly who: Who; readonly why: string }
   | { readonly kind: 'noticed'; readonly who: Who }
+  /** A digging monster has started on a square of rock or wall. */
+  | { readonly kind: 'digging'; readonly who: Who; readonly at: Point }
   | { readonly kind: 'fled'; readonly who: Who }
   | { readonly kind: 'appeared'; readonly who: Who; readonly at: Point; readonly why: 'summoned' | 'arrived' | 'spread' | 'split' | 'revealed' }
   | { readonly kind: 'teleported'; readonly who: Who; readonly to: Point }

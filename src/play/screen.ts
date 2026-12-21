@@ -17,6 +17,7 @@ import {
 import { key, type Point } from '../rules/grid';
 import { HELP } from './commands';
 import { letterMap, squareLetter } from './letterMap';
+import { conditionWords } from './halos';
 import { skillWords } from './messages';
 
 /**
@@ -134,7 +135,9 @@ export function lookAt(game: Game, at: Point): string[] {
   const m = level.monsterAt(at);
   if (m && game.sees(m)) {
     const v = game.look(m);
-    const state = [v.asleep ? 'asleep' : '', v.fleeing ? 'fleeing' : '', m.hostile ? '' : 'not hostile'].filter(Boolean).join(', ');
+    // Seeing things, the prospector cannot trust what a monster seems to be doing.
+    const shown = game.prospector.conditions.hallucinating > 0 ? [] : conditionWords(m);
+    const state = [...shown, m.hostile ? '' : 'not hostile'].filter(Boolean).join(', ');
     lines.push(`A ${v.name} (${v.letter})${state ? `, ${state}` : ''}. Attack ${v.attack.base} (learned ${v.attack.learned}), defence ${v.defence.base} (learned ${v.defence.learned}).`);
     if (v.health) lines.push(`Monster lore: health ${shownHealth(v.health.now)}/${shownHealth(v.health.most)}; ${v.specials && v.specials.length > 0 ? v.specials.join(', ') : 'nothing special'}.`);
   }
@@ -164,7 +167,7 @@ export function describeSquare(game: Game, at: Point): string {
     const s = m.stats;
     let text = `${aWord(m.def.name)}: attack ${s.attackBase}+${s.attackLearned}, defence ${s.defenceBase}+${s.defenceLearned}`;
     if (m.lore) text += `, health ${shownHealth(m.health)}/${shownHealth(m.maxHealth)}`;
-    if (m.conditions.asleep > 0) text += ', asleep';
+    if (game.prospector.conditions.hallucinating === 0) for (const w of conditionWords(m)) text += `, ${w}`;
     if (!m.hostile) text += ', not hostile';
     parts.push(text);
   }

@@ -93,7 +93,7 @@ export function prospectorStrikes(game: Game, m: Monster, s: Strike, thrown?: It
     { helpless: helpless(m) || m.downed > 0 || swallowed || s.defenceBaseOnly === true, melee: s.melee, criticalFrom: s.criticalFrom },
   );
   const critical = s.noCritical ? null : ex.critical;
-  game.emit({ kind: 'attacked', attacker: 'prospector', defender: m.id, with: s.with, exchange: { ...ex, critical }, unseen: s.unseen === true, ranged: s.ranged });
+  game.emit({ kind: 'attacked', attacker: 'prospector', defender: m.id, with: s.with, exchange: { ...ex, critical }, unseen: s.unseen === true, ranged: s.ranged, from: { ...p.pos }, to: { ...m.pos } });
   game.fightAt(p.pos);
   provoke(game, m);
   if (ex.selfHit) {
@@ -244,7 +244,7 @@ export function strikeProspector(game: Game, m: Monster, s: Strike): Exchange {
     melee: s.melee,
   });
   const critical = s.noCritical ? null : ex.critical;
-  game.emit({ kind: 'attacked', attacker: m.id, defender: 'prospector', with: s.with, exchange: { ...ex, critical }, unseen: s.unseen === true, ranged: s.ranged });
+  game.emit({ kind: 'attacked', attacker: m.id, defender: 'prospector', with: s.with, exchange: { ...ex, critical }, unseen: s.unseen === true, ranged: s.ranged, from: { ...m.pos }, to: { ...p.pos } });
   game.fightAt(m.pos);
   if (ex.selfHit) game.hurtMonster(m, tenth(Math.max(1, s.damage()) / 2), 'its own blow', false);
   if (!ex.hit || !m.alive) return ex;

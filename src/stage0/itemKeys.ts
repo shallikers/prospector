@@ -6,16 +6,20 @@ import { wielding } from '../rules/game/prospector';
 import { fitsLauncher } from '../rules/game/use';
 
 /**
- * The item keys on the action bar. Each key holds one kind of item and
- * shows one of them: the one used last, or else the first found. A tap
- * uses the shown item; a long press lists them all, and the one chosen is
- * used and becomes the shown one. The bag's buttons use the same rules.
+ * The item keys: the rules for using each kind of item, shared by the
+ * action bar and the bag's buttons. Potion, scroll and wand keys always
+ * list what is carried. Throw and fire show one item: the one used last,
+ * or else the first found; a tap uses it, and a long press lists them all.
  * This holds no DOM, so it is tested like the rules.
  */
 
 export type ItemKey = 'potion' | 'scroll' | 'wand' | 'throw' | 'fire' | 'weapon' | 'armour' | 'ring';
 
 export const ITEM_KEYS: readonly ItemKey[] = ['potion', 'scroll', 'wand', 'throw', 'fire', 'weapon', 'armour', 'ring'];
+
+/** The keys that always list their kind, with the word for using one. A tap on an item in the list uses it. */
+export const LIST_KEYS: readonly ItemKey[] = ['potion', 'scroll', 'wand'];
+export const LIST_VERBS: Readonly<Partial<Record<ItemKey, string>>> = { potion: 'Drink', scroll: 'Read', wand: 'Zap' };
 
 /** What using an item needs before it can be done. */
 export type Use =
@@ -71,20 +75,12 @@ export class ItemKeys {
     const items = itemsFor(key, game);
     const last = this.#last.get(key);
     const remembered = items.find((i) => i.uid === last);
-    if (remembered) return remembered;
-    // The weapon key swaps, so it shows a weapon not in hand.
-    if (key === 'weapon') return items.find((i) => i.uid !== game.prospector.wielded) ?? items[0];
-    return items[0];
+    return remembered ?? items[0];
   }
 
-  /**
-   * Show this item on its key from now on. Call it before the item is
-   * used. The weapon key swaps: once a weapon is taken in hand, the one it
-   * replaces takes its place on the key, so the next tap swaps back.
-   */
-  remember(key: ItemKey, uid: number, game: Game): void {
-    const held = game.prospector.wielded;
-    this.#last.set(key, key === 'weapon' && held !== null && held !== uid ? held : uid);
+  /** Show this item on its key from now on. Call it before the item is used. */
+  remember(key: ItemKey, uid: number): void {
+    this.#last.set(key, uid);
   }
 
   forget(): void {
@@ -144,13 +140,9 @@ export function bagButtons(item: Item, game: Game): BagButton[] {
   const using = inUse(game, item);
   switch (item.kind) {
     case 'potion':
-      buttons.push({ word: 'Drink', key: 'potion' });
-      break;
     case 'scroll':
-      buttons.push({ word: 'Read', key: 'scroll' });
-      break;
     case 'wand':
-      buttons.push({ word: 'Zap', key: 'wand' });
+      buttons.push({ word: LIST_VERBS[item.kind]!, key: item.kind });
       break;
     case 'ring':
       buttons.push({ word: p.rings.includes(item.uid) ? 'Remove' : 'Put on', key: 'ring' });
@@ -169,4 +161,13 @@ export function bagButtons(item: Item, game: Game): BagButton[] {
   if (!using) buttons.push({ word: 'Drop', special: 'drop' });
   if (['potion', 'scroll', 'wand', 'ring'].includes(item.kind) && !game.isKnown(item)) buttons.push({ word: 'Name', special: 'name' });
   return buttons;
+}
+
+/**
+ * Whether the bag stays open after a button. It does for everything done
+ * in the bag, drinking and reading included; only what needs a square on
+ * the map to aim at, such as zapping, throwing and firing, closes it.
+ */
+export function staysOpen(b: BagButton): boolean {
+  return b.key !== 'wand' && b.key !== 'throw' && b.key !== 'fire';
 }

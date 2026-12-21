@@ -6,7 +6,7 @@ Agreed with Steve, the product owner, on 19 December 2026. The full design for l
 
 Stage 0 is Hack with an alternate combat system. It is a single run down 20 levels to fetch the Amulet of Yoblled, drawn as flat overhead tiles with every number shown. Its job is to get the rules and the balance right before the family game is built on top in stage 1.
 
-Stage 0 is not published. Stage 1 is the publishable game.
+Stage 0 is published as Prospector Classic, the flat game with the monster pictures, on itch.io and in the arcade. Stage 1 is the family game to come.
 
 ### 1.1 What Stage 0 Proves
 
@@ -56,25 +56,55 @@ The browser shows the level from directly above, one square per tile.
 | Stairs | A pale tile with a down or up chevron |
 | Chasm | Black with a faint lighter rim |
 | Portcullis | Grey bars across the square |
-| Obelisk | A tall pale diamond |
+| Obelisk | A monolith: a tall black slab in the proportions 4 by 9, with a glowing pale edge that dims once it has been read |
 | Health well | A blue circle |
 | Trap, once found | A red mark |
-| Items | Simple flat shapes in the item’s colour: a bottle, a scroll, a rod, a ring, a gem, a weapon |
-| Monsters | Their letter, in their colour, as in Hack |
-| The prospector | The @ sign, white |
+| Items | Simple flat shapes in the item’s colour: a bottle, a scroll, a rod, a ring, a gem, a weapon. Weapons and ammunition are steel blue, and scrolls are parchment. Every weapon, ammunition, armour and shield has its own picture, the same on the map as in the bag |
+| Monsters | A flat silhouette in a round badge, in their colour. A family shares one figure, such as the rats or the trolls. Options can show the Hack letters instead |
+| The prospector | A white miner with a helmet lamp, a lantern and a pick, or the @ sign with letters on. Weapons and scrolls are not white, so the common finds are never mistaken for the prospector |
 
-- Squares in sight are drawn in full colour. Remembered squares are drawn dim and colourless. Unseen squares are black.
+- Squares in sight are drawn in full colour. Remembered squares are drawn dim and colourless, but never darker than a set least brightness, so a remembered passage stays visible against unseen rock. Unseen squares are black.
 - No pixel art. Tiles are drawn as shapes, so they are sharp at any size.
 - The view scales to any window and keeps the prospector in view.
+- The same pictures are used in lunges and kills, and in the Journal's monster manual.
+
+#### The 3D View
+
+Options has a MAP choice: classic, the flat view above, or 3D. Both show the same game; only the map is drawn differently.
+
+- The level is a low-poly board seen from the south, above and behind the prospector, like a board game on the table. The grid shows between the floor slabs.
+- Walls stand as blocks; doors have frames; stairs, obelisks, wells, gates, altars and items are small models. Weapons, ammunition, armour and shields lie on the floor as their pictures.
+- Squares in sight, remembered squares and unseen squares follow the same rules and colours as the classic view. The lantern warms the floor round the prospector.
+- Creatures are stand-in figures: their picture, or letter, standing on a round base with a rim in their colour. Halos ring the base; Monster Lore's health bar floats above. Real figures come later, from references agreed first.
+- Slides, teleport fades, lunges and kills play on the board. Words, flashes and the low-health pulse are the same as in the classic view.
+- A tap picks the square of floor, or the figure, under the finger. Drag pans and pinch or the wheel zooms, as in the classic view.
+- The 3D code is only downloaded when 3D is chosen. If a device cannot draw it, the classic view stays and the log says so.
+
+#### Prospector Classic
+
+Prospector Classic is the flat game on its own: the classic view with the monster pictures, and the letters option, but no 3D view. It is the edition published on itch.io. It is built from the same source with `npm run build:classic`, into `dist-classic`. That build has no MAP option, and leaves the 3D code, three.js and the look lab out of the download.
 
 ### 2.2 Screen Layout
 
 - **Map:** the tile view, filling most of the window.
-- **Status line:** depth, deepest level, health and maximum, experience level and points, the five stats, attack and defence base and learned, armour, turn count and the seed.
-- **Message log:** the last few messages, with every roll shown, such as “You hit the hill orc: 61 + 83 = 144 against 48 + 52 = 100, margin 44, 7 damage”. The full log scrolls back.
-- **Inventory overlay:** opened with i. Lists every item with its letter, name or appearance, and its numbers. Weapons show their family, hands, damage, weight, sharpness, balance and quality.
+- **Status strip:** one line with health and maximum, and experience level and points. A NEW mark shows when the Character or Journal tab has something not yet looked at. A tap on the strip opens the Character tab. Depth and score are on the map's frame, and the turn count under the map.
+- **Halos:** a monster with a condition wears a coloured ring round its letter, one colour per family: blue, it cannot act (asleep, paralysed or stunned); yellow, it is acting wildly (confused, blind or seeing things); purple, it is stuck (held or in a pit); red, it is losing health (bleeding); orange, it is running away. No word sits on the monster. Looking at it names the condition, and the first time a colour is seen, what the colour means. The Journal lists the colours learned this run.
+- **Conditions:** the prospector's lasting conditions, such as BLIND or CONFUSED, show as tags in the bottom right of the map until they wear off. Words near the prospector are only ever passing ones.
+- **Movement:** the prospector and every monster slide from square to square in about a tenth of a second, and the view glides after the prospector. A fast monster slides through each square it crosses. When walking or running, each slide fits inside one step. Teleports fade out and back in; stairs and falls snap. A monster stepping into view simply appears. Words and lunges wait until the slide ends. With reduced motion set on the device, moves are instant.
+- **Discovery cards:** after drinking, reading or zapping something, and whenever an item is identified (by wielding or wearing it, a scroll of identify, smithing, or a stone sorted from glass), when a cursed item sticks, and when an obelisk is read, a card at the top of the map says what happened in plain words. LEARNED marks a kind identified for the first time. When a drink or read shows nothing, the card says "Nothing obvious happened." and offers to name the kind if one is still carried. The card does not stop play: it stays until tapped or the next action, and sits above the bag when the bag is open.
+- **Feedback on the map:** as things happen, short words appear over the square and fade. Words about a monster rise above it; words about the prospector sink below the @, so the two never mix.
+    - A blow is named by the share of the victim's most health it took. The prospector's blows are GRAZE, HIT, HARD HIT or BRUTAL, in gold. Blows against the prospector say what they cost: SCRATCH, WOUND, BAD WOUND or SAVAGE, in red. A miss shows no word: the lunge with nothing after it says so. BLOCKED and a larger CRITICAL also show, as do conditions such as POISONED.
+    - In melee the attacker's letter lunges part of the way to its target and back, so whose blow it was is seen before any word is read. In an exchange of blows, each lunge plays just before its word, in turn.
+    - The status strip shakes when the prospector is hurt.
+    - A struck monster flashes white, and the prospector flashes red when hurt. A killed monster shrinks away with KILLED.
+    - Experience gained rises from the status strip, and LEVEL UP fills the middle of the map.
+    - Below a third of health, the map's frame pulses red.
+    - Once Monster Lore has told the prospector a monster's health, a thin health bar shows under its letter.
+    - Only squares in sight and on screen get words. With reduced motion set on the device, words fade in place, and the frame's pulse, the lunge and the shake are off.
+    - On Android phones, the strongest thing in a turn gives one short vibration: being hit, a critical against you, dropping below a third of health, levelling up, or your own critical or kill. A Vibration switch is in Options on phones that can vibrate. iPhones do not let web pages vibrate, so they get none.
+- **Message log:** the last few messages, in words, such as “You hit the hill orc.” The Messages tab shows each with its rolls. On a phone the log shows four lines, so a message that wraps can still be read. Each message starts on a new line, with no mark before it. A tap on the log opens the Messages tab, where the whole run's log scrolls back.
+- **The Bag, Character, Journal and Messages screen:** one screen with four tabs, described under The Inventory below.
 - **Look:** the ; key, or hovering the mouse, describes any square in one line, including a monster’s full numbers.
-- **Skills sheet:** opened with K. Every skill with its base, learned value and whether it is ticked.
 - **Death or victory screen:** the cause, the depth, the turn count, the seed and a run summary.
 
 ### 2.3 Controls
@@ -102,29 +132,39 @@ A 3 by 3 pad sits at the far right of the console, after the action bar, as an a
 
 #### The Action Bar
 
-A row of buttons along the bottom mirrors Hack’s commands. Each item button shows one item of its kind: the one used last, or the first one found. Unknown items show their appearance, such as a fizzy blue potion. A button with nothing to show is greyed out.
+Nine buttons in a 3 by 3 block sit beside the direction pad, so the console has no more than three rows of keys. Weapons, armour and rings are changed in the bag, and searching is the pad's middle key.
+
+| Row | Buttons |
+| --- | --- |
+| Top | Potion, Scroll, Wand |
+| Middle | Throw, Fire, Bag |
+| Bottom | Look, Rest, Menu |
 
 | Button | Hack command | Tap | Long press |
 | --- | --- | --- | --- |
-| Potion | q, quaff | Drink the potion shown | List every potion carried, to choose one |
-| Scroll | r, read | Read the scroll shown | List every scroll |
-| Wand | z, zap | Zap the wand shown, then tap the target | List every wand |
+| Potion | q, quaff | List every potion carried. Tap one to drink it, and the list goes | The same |
+| Scroll | r, read | List every scroll. Tap one to read it | The same |
+| Wand | z, zap | List every wand. Tap one, then tap the target | The same |
 | Throw | t, throw | Throw the item shown, then tap the target | List everything throwable |
 | Fire | f, fire | Fire the ammunition shown from the sling or bow | List the ammunition |
-| Weapon | w, wield, and x, swap | Swap to the weapon shown, and the old one takes its place on the button | List every weapon |
-| Armour | W, wear, and T, take off | Wear or take off the armour or shield shown | List armour and shields |
-| Ring | P, put on, and R, remove | Put on or take off the ring shown | List every ring |
-| Bag | i, inventory | Open the full inventory |  |
-| Look | ;, look | Tap any square to describe it |  |
-| Wait | s, search | Wait a turn and search around |  |
+| Bag | i, inventory | Open the Bag tab |  |
+| Look | ;, look | Move a cursor to describe any square |  |
 | Rest | 20s, rest | Rest for 10 turns to heal. The button shows the snore risk: Safe, Risky or Very risky |  |
-| Menu |  | Skills, message history, new game, options |  |
+| Menu |  | Character, journal, message history, zoom, how to play, options, new run |  |
 
-Choosing an item from a long-press list uses it, and makes it the item that button shows from then on.
+The potion, scroll and wand buttons show how many are carried. A button with nothing to use is greyed out. The throw and fire buttons show one item of their kind: the one used last, or the first one found. Choosing an item from a long-press list uses it, and makes it the item that button shows from then on.
 
 #### The Inventory
 
-The Bag lists everything carried. Tap an item to see what is known about it and its numbers, with buttons for what can be done with it: use, wield, wear, take off, throw, drop or name.
+The inventory is one screen with four tabs: Bag, Character, Journal and Messages. The Bag button opens it at the Bag tab, a tap on the status strip opens it at the Character tab, and a tap on the message log opens it at the Messages tab. Tap a tab, or press the left and right arrows, to change tab. The screen stays open until it is closed with Close, Escape or a tap outside it.
+
+- **Bag.** Everything carried, in groups. Tap an item to see what is known about it and its numbers, with buttons for what can be done with it: drink, read, zap, wield, put away, wear, take off, put on, remove, fire, throw, drop or name. Everything done in the bag keeps it open, drinking and reading included, and the turn's messages show at the bottom. Only zapping, throwing and firing close it, as they need a square on the map to aim at. A scroll of identify asks which item, then the bag comes back.
+- **Character.** Level, experience, health and the deepest level. The five stats, attack and defence as base and learned, and armour. Every skill as base, learned and total. What has improved since the run began is shown in gold, with how much. In stage 1, the books read sit here beside the skill each taught.
+- **Journal.** The kinds of item identified this run, each as its appearance and what it is, such as "clear potion: potion of healing", then the kinds the player has named. Then the monster manual: each kind of monster gets an entry when it is first seen, with its letter and the level it was met on. Killing one adds how it fights, in words, and its specials. Each entry also shows how much that kind has hurt the prospector this run. In stage 1 the journal belongs to the family, and adds the family history.
+
+- **Messages.** Every message this run, oldest first, opened at the newest.
+
+Anything new since the player last looked at the Character or Journal tab is marked: a dot on the tab, NEW beside each new journal entry, and NEW on the status strip.
 
 #### The Keyboard
 
@@ -139,10 +179,10 @@ The Bag lists everything carried. Tap an item to see what is known about it and 
 | Wield or wear, take off, drop | Shift W, Shift T, Shift D |
 | Throw, fire | t, f |
 | Name an item type | Shift C |
-| Inventory | i |
+| Inventory: Bag, Character, Journal, Messages | i, Shift K, Shift J, Ctrl P |
 | Stairs down, up | > and < |
 | Look | l or ; |
-| Skills, message history, new game | Shift K, Ctrl P, Shift N |
+| New game | Shift N |
 
 The letter square is laid out like the keys themselves:
 
@@ -154,7 +194,7 @@ The action bar and the direction pad sit in sunken console plates, like the stat
 
 #### The Start Screen and the Attract
 
-Under the title, the start screen reads “Gather gems. Fetch the Amulet of Yoblled. Get rich.” Its menu is a column of the same console keys on a plate at the left of the play window: New Run, Seed, How to Play, Options and High Scores. It is kept to one side so the attract can play in the window. The attract replays recorded runs of Claude playing the game, one after another: some winning, some dying, each labelled with its run, seed and ending. The console plays the recording too. Left alone, the start screen works as a screen saver. Recordings are run logs, replayed from their seeds and commands, so they cost no video.
+Under the title, the start screen reads “Gather gems. Fetch the Amulet of Yoblled. Get rich.” Its menu is a column of the same console keys on a plate at the left of the play window: New Run, Seed, How to Play, Options and High Scores, with Carry on at the top when a run is saved. It is kept to one side so the attract can play in the window. The attract replays recorded runs of Claude playing the game, one after another: some winning, some dying, each labelled with its run, seed and ending. The console plays the recording too. Left alone, the start screen works as a screen saver. Recordings are run logs, replayed from their seeds and commands, so they cost no video.
 
 ### 2.4 Ready for a Finger
 
@@ -196,7 +236,7 @@ The rules engine holds the whole game and knows nothing about screens. Front end
 | Rules engine | Game state, the turn loop, combat, generation, monsters, items, skills. Plain TypeScript, no three.js | Data files; sends events out |
 | Data files | Every tuning number: monsters, weapons, armour, items, combat, levels, experience | Read by the rules engine |
 | Input layer | Turns keys, clicks or text commands into actions such as “move north” | Sends actions to the rules engine |
-| Tile view | Draws the state and events as flat tiles in the browser | Reads state, listens to events |
+| Map views | Draw the state and events in the browser: the classic flat tiles, or the 3D board. Both offer the same small interface, so the rest of the browser game does not know which is in use | Reads state, listens to events |
 | Text front end | Prints the state and events as letters for Claude | Reads state, listens to events |
 | Bot runner | Plays many seeds with a script and writes a report | Sends actions, reads events |
 
@@ -221,8 +261,16 @@ The rules engine holds the whole game and knows nothing about screens. Front end
 | monsters.json | Every monster in words, as now |
 | monsterScales.json | How monster words become numbers, as now, with the stage 0 values in section 9, and how monsters are placed and woken |
 | levelGen.json | Level size, rooms, loops, doors, stairs, chasms, obelisks, by depth |
+| tiles.json | The map's colours, how remembered squares are dimmed, and which figure each monster is drawn with |
+| board3d.json | The 3D view's camera, heights, lights and figure sizes |
+| feedback.json | Feedback on the map: the strength words, colours, timings, vibration patterns and halo colours |
+| browser.json | How the browser view feels: walking pace, the replay's pace, hold times and how far a run or walk goes |
+| tuning.json | Sight: how far the lantern's light reaches past its edge, and the furthest sight |
+| attract.json | The recorded runs the start screen replays |
+| letters.json | The shapes of the display letters |
+| levels/maze.json, levels/temple.json | The hand-drawn special levels |
 
-Rebalancing anything is a data change. No tuning number lives in code.
+Rebalancing anything is a data change. A few fixed limits still live in code, such as the zoom limits, the depths of the special levels and the pause before the end screen; they are logged on the tracker to move into the data files.
 
 ## 4. The Dungeon
 
@@ -297,7 +345,7 @@ The prospector sees what is lit and in line of sight, worked out by shadowcastin
 
 - A lit room is seen in full once the prospector is inside it or looking in through a door.
 - In the dark, the lantern lights 2 squares around the prospector. A potion of night sight raises it to 5 for the potion’s length.
-- Squares once seen are remembered and drawn dim.
+- Squares once seen are remembered and drawn dim, but never so dim that a remembered passage is lost against rock.
 - Leaving a level and coming back keeps only part of the memory. Each remembered square survives with a chance of 50%, plus the Cartography skill’s total, up to 100%.
 - A scroll of amnesia wipes the memory of the current level. The memory moth wipes a random patch.
 
@@ -570,7 +618,7 @@ Every magic item is unknown until it is tried, as in Hack. Appearances are shuff
 
 - Drinking, reading, zapping or wearing an item identifies its type if the effect is obvious.
 - Throwing a potion at a monster, or zapping a wand at one, identifies it if the effect is seen.
-- A scroll of identify names one item type, or all carried items one time in five.
+- A scroll of identify names one item type, or all carried items one time in five. It is known from the start of every run, and a scroll of amnesia never forgets it, so reading one asks which item to name when there is an unknown one.
 - The player can give any unknown type their own name, as in NetHack.
 - Unknown items show their appearance only: “a fizzy blue potion”, “a scroll labelled XOR FEB”, “an oak wand”, “a jade ring”.
 - Weapon and armour quality and enchantment are found by Smithing or by wielding or wearing (section 5.3).
@@ -797,7 +845,7 @@ Any monster except a trap, a berserker or a guardian flees when its health drops
 | Rusts metal | Each touch has a 1 in 2 chance of −1 to metal armour, or the weapon if no armour is worn |
 | Steals gems / items | On a hit, takes one stack of gems, or one item not wielded or worn, then teleports away |
 | Teleports | Teleports away below half health |
-| Digs, through rock | Moves through rock. Digs leave a passage; through rock leaves none |
+| Digs, through rock | Moves through rock. Digs leave a passage; through rock leaves none. Digging one square of rock or wall takes 5 of the digger's moves, the same as the prospector's pick, so a digger walks round when the way round is quicker. The message log says when a digger in sight starts digging, such as “The gnome starts digging.” Through rock costs no time |
 | Throws | Throws at range 6 with its own attack and damage |
 | Flies | Crosses chasms and pits |
 | Erratic | One move in three goes in a random direction |

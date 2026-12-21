@@ -1,6 +1,5 @@
-import type { Message } from '../play/messages';
-import { skills } from '../play/screen';
 import type { Game } from '../rules/game/game';
+import { CLASSIC } from './edition';
 import { letters } from './letters';
 import { button, type Layer } from './overlays';
 import type { HighScore, Options, WalkSpeed } from './store';
@@ -18,42 +17,32 @@ function textBlock(lines: readonly string[]): HTMLElement {
   return div;
 }
 
-export function showSkills(layer: Layer, game: Game): void {
-  layer.panel('Skills', 'STATS, SKILLS AND FIGHTING NUMBERS', textBlock(skills(game)));
-}
-
-export function showHistory(layer: Layer, history: readonly Message[]): void {
-  const list = document.createElement('ol');
-  list.className = 'history';
-  list.style.listStyle = 'none';
-  list.style.padding = '0';
-  for (const m of history) {
-    const li = document.createElement('li');
-    li.className = m.tone;
-    li.textContent = m.text;
-    list.append(li);
-  }
-  layer.panel('Messages', `${history.length} THIS RUN`, list);
-  list.lastElementChild?.scrollIntoView({ block: 'end' });
-}
-
 export const HOW_TO_PLAY: readonly string[] = [
   'Go down through the dungeon. Gather gems on the way. The Amulet of Yoblled waits on the deepest level: bring it back up to win.',
   'Tap a square next to you to step there, or to attack what is there. Tap a square further off to walk to it by the way you know. A walk stops when a monster comes into view.',
   'The middle key of the pad does what suits your square, and its picture shows what: pick up, take the stairs, read an obelisk next to you, or search. Tapping yourself does the same. Hold it, or hold a finger on any square, or right-click it, for more choices: look, walk, throw or zap.',
   'Autopickup picks up what lies where you stop, after a step, a walk or a run, as part of the step and at no cost in time, but not what you dropped yourself. Things you throw or fire are picked up again. Turn it off in Options.',
   'Look moves a cursor with the pad, so you can see the whole map without touching it. The middle key looks at the square under the cursor; hold it to walk, throw or zap there. Press Look again to stop. Zoom in and out from the menu.',
-  'The keys under the map use the item they show. Hold one to choose from all of that kind; the one you choose is shown from then on. Throw, fire and wands then ask for a square or a direction.',
-  'Search looks for traps, hidden doors and hidden monsters. Rest heals. The first rest is safe; rest again soon after and you may snore and wake what is near. The Rest key shows the risk.',
-  'Keys: arrows, the number pad, or q w e a d z x c to move; Shift with them to run. Space, s or . to search. Enter does what the middle key does. h rest. g or comma to pick up. u use. t throw. f fire. Shift W wield or wear, Shift T take off, Shift D drop, Shift C name. i the bag. > and < the stairs. ; or l look; while looking, Enter looks and Space gives more choices. + and - zoom. Shift K skills. Ctrl P messages. Shift N new run. Escape to cancel.',
+  'Potion, Scroll and Wand list what you carry: tap one to use it. Throw and Fire use the item they show; hold one to choose another, and it is shown from then on. Wands, throw and fire then ask for a square or a direction.',
+  'The Bag opens one screen with four tabs. Bag: wield, wear, put on rings and drop, and the bag stays open while you do. Character: your stats and skills, with what has improved this run in gold. Journal: what you have identified, and a manual of the monsters you have met. Messages: everything said this run. Tap the status strip to open Character, or the message log to open Messages. NEW marks what you have not yet looked at.',
+  'The middle key searches for traps, hidden doors and hidden monsters when there is nothing else to do. Rest heals. The first rest is safe; rest again soon after and you may snore and wake what is near. The Rest key shows the risk.',
+  CLASSIC
+    ? 'Options can show monsters as their classic letters instead of pictures.'
+    : 'Options can show the map in 3D, as a board seen from behind the prospector, and can show monsters as their classic letters instead of pictures.',
+  'Keys: arrows, the number pad, or q w e a d z x c to move; Shift with them to run. Space, s or . to search. Enter does what the middle key does. h rest. g or comma to pick up. u use. t throw. f fire. Shift W wield or wear, Shift T take off, Shift D drop, Shift C name. i the bag. > and < the stairs. ; or l look; while looking, Enter looks and Space gives more choices. + and - zoom. Shift K character. Shift J journal. Left and right arrows change tab. Ctrl P messages. Shift N new run. Escape to cancel.',
 ];
 
 export function showHowToPlay(layer: Layer): void {
   layer.panel('How to play', 'TAP, HOLD, OR USE THE KEYS', textBlock(HOW_TO_PLAY));
 }
 
-/** The options screen. During a run it also shows the run's seed, with a button to copy it. */
-export function showOptions(layer: Layer, options: Options, change: (options: Options) => void, seed?: number): void {
+/**
+ * The options screen. During a run it also shows the run's seed, with a button to copy it.
+ * Options are read afresh for each choice, as the game can change one itself, such as
+ * turning 3D back off on a device that cannot draw it.
+ */
+export function showOptions(layer: Layer, read: () => Options, change: (options: Options) => void, seed?: number): void {
+  const options = read();
   const body = document.createElement('div');
   body.className = 'options';
   if (seed !== undefined) {
@@ -76,44 +65,33 @@ export function showOptions(layer: Layer, options: Options, change: (options: Op
     body.append(seedRow);
   }
   // Each choice changes the options as they stand now, so one choice does not undo another.
-  let current = options;
-  const set = (next: Options): void => {
-    current = next;
-    change(current);
+  /** A row of buttons, one per choice, with the chosen one marked. */
+  const choices = <T,>(label: string, values: readonly T[], names: readonly string[], chosen: T, pick: (value: T) => Options): HTMLElement => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const name = document.createElement('span');
+    name.className = 'label';
+    name.textContent = label;
+    row.append(name);
+    const buttons = values.map((value, i) => {
+      const b = button(names[i]!, () => {
+        change(pick(value));
+        buttons.forEach((x, k) => x.classList.toggle('selected', k === i));
+      });
+      b.classList.toggle('selected', value === chosen);
+      return b;
+    });
+    row.append(...buttons);
+    return row;
   };
-  const row = document.createElement('div');
-  row.className = 'row';
-  const label = document.createElement('span');
-  label.className = 'label';
-  label.textContent = 'WALK SPEED';
-  row.append(label);
   const speeds: WalkSpeed[] = ['slow', 'normal', 'fast'];
-  const buttons = speeds.map((speed) => {
-    const b = button(speed, () => {
-      set({ ...current, walkSpeed: speed });
-      buttons.forEach((x, i) => x.classList.toggle('selected', speeds[i] === speed));
-    });
-    b.classList.toggle('selected', options.walkSpeed === speed);
-    return b;
-  });
-  row.append(...buttons);
-  body.append(row);
-  const pickRow = document.createElement('div');
-  pickRow.className = 'row';
-  const pickLabel = document.createElement('span');
-  pickLabel.className = 'label';
-  pickLabel.textContent = 'AUTOPICKUP';
-  pickRow.append(pickLabel);
-  const onOff = [true, false].map((on) => {
-    const b = button(on ? 'on' : 'off', () => {
-      set({ ...current, autopickup: on });
-      onOff.forEach((x, i) => x.classList.toggle('selected', (i === 0) === on));
-    });
-    b.classList.toggle('selected', options.autopickup === on);
-    return b;
-  });
-  pickRow.append(...onOff);
-  body.append(pickRow);
+  body.append(choices('WALK SPEED', speeds, speeds, options.walkSpeed, (walkSpeed) => ({ ...read(), walkSpeed })));
+  body.append(choices('AUTOPICKUP', [true, false], ['on', 'off'], options.autopickup, (autopickup) => ({ ...read(), autopickup })));
+  // Prospector Classic has the flat map only.
+  if (!CLASSIC) body.append(choices('MAP', ['classic', '3d'] as const, ['classic', '3D'], options.map, (map) => ({ ...read(), map })));
+  body.append(choices('MONSTERS', ['pictures', 'letters'] as const, ['pictures', 'letters'], options.monsters, (monsters) => ({ ...read(), monsters })));
+  // Vibration: phones that allow it buzz when something hits hard. iPhones do not allow it, so only phones that can vibrate show the switch.
+  if (typeof navigator.vibrate === 'function') body.append(choices('VIBRATION', [true, false], ['on', 'off'], options.vibrate, (vibrate) => ({ ...read(), vibrate })));
   layer.panel('Options', 'KEPT IN THIS BROWSER', body);
 }
 

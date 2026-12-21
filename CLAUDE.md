@@ -1,5 +1,9 @@
 # Prospector: Project Instructions
 
+> **How this game is run from 20 December 2026.** The game is now developed without GitHub day to day, using the ShalliGames method skill (shalligames-method). The source lives as one zip per version in the game's folder in the ShalliGames folder of Steve's Google Drive. Builds are played in the ShalliGames Arcade. The backlog and the version record live in the game's tracker. GitHub keeps only released versions, tagged, and runs the itch.io publishing job.
+>
+> Where this file describes the GitHub change flow (branches, pull requests, branch protection, merges and CI), the skill replaces it: the same checks run before a version is saved to Drive. The design principles, guardrails and technical rules below still apply.
+
 Claude reads this file at the start of every session. It is the working model for the project. Steve approves every change to it. A new project in the series starts from this file.
 
 ## Purpose

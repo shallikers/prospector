@@ -197,7 +197,7 @@
     "fast learner": "Grows tougher deeper down faster than most"
   },
   "rules": {
-    "about": "How monster behaviours and specials work in play (stage 0 spec, sections 9.3 and 9.4). Every number here is a tuning dial. Dice are written as dice, chances as 0 to 1, ranges in squares.",
+    "about": "How monster behaviours and specials work in play (stage 0 spec, sections 9.3 and 9.4). Every number here is a tuning dial. Dice are written as dice, chances as 0 to 1, ranges in squares. digTurns is how many turns a digging monster takes to dig through one square of rock or wall.",
     "noticeRange": 10,
     "fleeBelow": 0.25,
     "cleverRetreatBelow": 0.5,
@@ -214,6 +214,7 @@
     "berserkPerQuarter": 10,
     "ambushBonus": 20,
     "neverSurprisedRange": 3,
+    "digTurns": 5,
     "dimsLanternRange": 10,
     "warnsKinRange": 10,
     "teleportBelow": 0.5,

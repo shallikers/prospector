@@ -156,9 +156,23 @@ export function mayEnter(game: Game, m: Monster, from: Point, to: Point, digging
   return true;
 }
 
+/** A digger that leaves a passage: it takes RULES.digTurns turns for each square of rock or wall. */
+function slowDigger(m: Monster): boolean {
+  return has(m, 'digs') && !has(m, 'through rock');
+}
+
 function moveTo(game: Game, m: Monster, to: Point): void {
   const level = game.level;
-  if (has(m, 'digs') && !has(m, 'through rock') && level.diggable(to)) {
+  if (!level.diggable(to)) m.digging = null;
+  else if (slowDigger(m)) {
+    // Digging takes time: the first turn starts it, and the digger breaks through after RULES.digTurns turns in all.
+    const going = m.digging && samePoint(m.digging.at, to) ? m.digging : null;
+    if (!going) {
+      m.digging = { at: { ...to }, left: RULES.digTurns - 1 };
+      game.emit({ kind: 'digging', who: m.id, at: { ...to } });
+    } else going.left -= 1;
+    if (m.digging!.left > 0) return;
+    m.digging = null;
     level.setSquare(to, level.square(to) === 'rock' ? 'corridor' : 'door');
   }
   const from = { ...m.pos };
@@ -180,18 +194,56 @@ function approach(game: Game, m: Monster, target: Point, home: Point | null): vo
   const now = stepsBetween(m.pos, target);
   let next: Point | null = null;
   if (lineClear(game, m.pos, target)) {
-    next = bestStep(game, m, (at) => -stepsBetween(at, target), true);
+    // With a clear line a walking step exists, so a slow digger does not start on a wall beside it.
+    next = bestStep(game, m, (at) => -stepsBetween(at, target), !slowDigger(m));
     if (next && stepsBetween(next, target) >= now) next = null;
   }
   if (!next) {
-    const path = findPath(m.pos, target, (from, to) => samePoint(to, target) || mayEnter(game, m, from, to, true), 400);
+    const path = slowDigger(m) ? diggerPath(game, m, target) : findPath(m.pos, target, (from, to) => samePoint(to, target) || mayEnter(game, m, from, to, true), 400);
     const first = path?.[0];
     if (first && samePoint(first, target)) return;
-    next = first ?? bestStep(game, m, (at) => -stepsBetween(at, target), true);
+    // With no route found, a slow digger still prefers a walking step to a square of rock.
+    const score = slowDigger(m) ? (at: Point): number => -stepsBetween(at, target) - (game.level.diggable(at) ? 0.5 : 0) : (at: Point): number => -stepsBetween(at, target);
+    next = first ?? bestStep(game, m, score, true);
   }
+  if (next && slowDigger(m)) next = keepDigging(game, m, next, target);
   if (!next) return;
   if (home && stepsBetween(next, home) > RULES.hoardRange) return;
   moveTo(game, m, next);
+}
+
+/**
+ * A slow digger's way to a point. It walks round when it can, and digs
+ * only when no way round exists, or the way round is longer than the
+ * digging would take.
+ */
+function diggerPath(game: Game, m: Monster, target: Point): Point[] | null {
+  const level = game.level;
+  const route = (digging: boolean): Point[] | null =>
+    findPath(m.pos, target, (from, to) => samePoint(to, target) || mayEnter(game, m, from, to, digging), 400);
+  const walk = route(false);
+  const dig = route(true);
+  let path = walk;
+  if (dig && !walk) path = dig;
+  else if (dig && walk) {
+    const digTime = dig.length + dig.filter((at) => level.diggable(at)).length * (RULES.digTurns - 1);
+    if (digTime < walk.length) path = dig;
+  }
+  return path;
+}
+
+/**
+ * A slow digger about to dig a square carries on with the square it has
+ * begun instead, if that one is still next to it, still rock or wall, and
+ * no further from the target. So the count is not lost to a choice
+ * between equally good squares.
+ */
+function keepDigging(game: Game, m: Monster, next: Point, target: Point): Point {
+  const level = game.level;
+  const started = m.digging;
+  if (!started || !level.diggable(next) || samePoint(next, started.at)) return next;
+  const fit = level.diggable(started.at) && stepsBetween(m.pos, started.at) <= 1 && mayEnter(game, m, m.pos, started.at, true);
+  return fit && stepsBetween(started.at, target) <= stepsBetween(next, target) ? started.at : next;
 }
 
 /** The neighbouring square it may enter that scores highest, or null. Ties are broken at random. */

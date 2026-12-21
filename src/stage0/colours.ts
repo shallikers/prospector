@@ -57,10 +57,15 @@ function toHex(r: number, g: number, b: number): string {
   return `#${c(r)}${c(g)}${c(b)}`;
 }
 
-/** A colour as a remembered square shows it: grey, dimmed, with a faint tint. */
+/**
+ * A colour as a remembered square shows it: grey, dimmed, with a faint
+ * tint. Dimming starts from a least brightness rather than black, so even
+ * the darkest remembered square, a passage, stays visible against rock.
+ */
 export function remembered(hex: string): string {
   const [r, g, b] = channels(hex);
-  const grey = (0.3 * r + 0.59 * g + 0.11 * b) * tiles.remembered.brightness;
+  const { brightness, least } = tiles.remembered;
+  const grey = least + (0.3 * r + 0.59 * g + 0.11 * b) * brightness * (1 - least / 255);
   const [tr, tg, tb] = channels(tiles.remembered.tint);
   return toHex(grey * (tr / 255) * 1.1, grey * (tg / 255) * 1.1, grey * (tb / 255) * 1.1);
 }

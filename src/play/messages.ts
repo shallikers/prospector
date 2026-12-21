@@ -149,6 +149,7 @@ export function toneOf(e: GameEvent): Tone {
     case 'obeliskRead':
     case 'appeared':
     case 'noticed':
+    case 'digging':
       return 'found';
     default:
       return 'plain';
@@ -268,6 +269,8 @@ export class MessageWriter {
         return this.#told(e.who) ? `${capital(this.#name(e.who))} wakes up.` : null;
       case 'noticed':
         return this.#told(e.who) ? `${capital(this.#name(e.who))} notices you.` : null;
+      case 'digging':
+        return this.#told(e.who) ? `${capital(this.#name(e.who))} starts digging.` : null;
       case 'fled':
         return this.#told(e.who) ? `${capital(this.#name(e.who))} turns to flee.` : null;
       case 'appeared': {

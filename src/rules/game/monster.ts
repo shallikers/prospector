@@ -51,6 +51,8 @@ export interface Monster extends Creature {
   lore: boolean | null;
   /** A monster that dropped from the ceiling gets a bonus on its first strike. */
   ambush: boolean;
+  /** The square a digger is digging into, and the turns left until it breaks through. */
+  digging: { readonly at: Point; left: number } | null;
 }
 
 export function has(m: Monster, special: Special): boolean {
@@ -100,6 +102,7 @@ export function makeMonster(random: SeededRandom, serial: number, kind: string, 
     lastSeen: null,
     lore: null,
     ambush: def.specials.includes('drops from ceiling'),
+    digging: null,
   };
   if (has(m, 'fire breath') || has(m, 'cold breath') || has(m, 'lightning breath')) m.timers.breath = roll(random, COMBAT.breath.every);
   if (has(m, 'webs')) m.timers.web = scales.rules.webs.every;

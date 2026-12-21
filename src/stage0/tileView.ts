@@ -1,8 +1,16 @@
 import browser from '../data/browser.json';
+import feedback from '../data/feedback.json';
 import type { Game } from '../rules/game/game';
 import type { Item } from '../rules/game/items';
 import type { Level, Square } from '../rules/game/level';
 import { key, type Point } from '../rules/grid';
+import { haloOf } from '../play/halos';
+import { GEAR, gearName } from './gear';
+import { figureOf } from './figures';
+import { drawPicture } from './picture';
+import type { MapView, Marks } from './mapView';
+import { type Motion, NO_MOTION, along } from '../play/motion';
+import type { Who } from '../rules/game/events';
 import { TILES, itemColour, monsterColour, remembered, shade } from './colours';
 
 /**
@@ -27,26 +35,29 @@ const MOST_ZOOMED_IN = 2.5;
 const SMALLEST_PX = 8;
 const LARGEST_PX = 80;
 
-/** Something extra to mark on the map: the square under the pointer, or the target being chosen. */
-export interface Marks {
-  readonly hover?: Point | null;
-  readonly target?: Point | null;
-  /** The square the view follows instead of the prospector, such as the look cursor. */
-  readonly focus?: Point | null;
-}
-
-export class TileView {
+export class TileView implements MapView {
   readonly canvas: HTMLCanvasElement;
+  /** Creatures drawn as pictures, the classic view's way, or as their Hack letters, chosen in Options. */
+  pictures = true;
   readonly #ctx: CanvasRenderingContext2D;
   /** The size of a tile in CSS pixels, and the map square at the view's top left. */
   #tile = 24;
   #origin = { x: 0, y: 0 };
+  /** Where the view's origin settles once a glide ends: pop-ups and words are placed by it. */
+  #settled = { x: 0, y: 0 };
   #width = 0;
   #height = 0;
   /** How far the player has zoomed, and panned in squares. A move of the prospector ends a pan. */
   #zoom = 1;
   #pan = { x: 0, y: 0 };
   #followed: Point | null = null;
+  /** This turn's motion, played over the next frames: slides, fades, and the view gliding after the prospector. */
+  #motion: Motion = NO_MOTION;
+  #motionStart = 0;
+  #motionMs = 0;
+  #originFrom: Point | null = null;
+  #last: { game: Game; marks: Marks } | null = null;
+  #frame = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -59,6 +70,15 @@ export class TileView {
     return this.#tile;
   }
 
+  /** Leave the canvas clear, so a view drawn beneath it shows through, and stop any slide. */
+  clear(): void {
+    cancelAnimationFrame(this.#frame);
+    this.#motion = NO_MOTION;
+    this.#last = null;
+    this.#fit();
+    this.#ctx.clearRect(0, 0, this.#width, this.#height);
+  }
+
   /** The map square under a point on the page, or null if off the level. */
   squareAt(clientX: number, clientY: number, level: Level): Point | null {
     const box = this.canvas.getBoundingClientRect();
@@ -67,10 +87,10 @@ export class TileView {
     return level.inside({ x, y }) ? { x, y } : null;
   }
 
-  /** Where a square's centre is on the page, for tests and for placing pop-ups. */
+  /** Where a square's centre is on the page once the view has settled, for tests and for placing pop-ups and words. */
   pageOf(at: Point): { x: number; y: number } {
     const box = this.canvas.getBoundingClientRect();
-    return { x: box.left + (at.x - this.#origin.x + 0.5) * this.#tile, y: box.top + (at.y - this.#origin.y + 0.5) * this.#tile };
+    return { x: box.left + (at.x - this.#settled.x + 0.5) * this.#tile, y: box.top + (at.y - this.#settled.y + 0.5) * this.#tile };
   }
 
   /** Move the view by a drag of this many CSS pixels. */
@@ -83,7 +103,30 @@ export class TileView {
     this.#zoom = Math.max(MOST_ZOOMED_OUT, Math.min(MOST_ZOOMED_IN, this.#zoom * by));
   }
 
+  /** Play a turn's motion over the next draws. Creatures slide from square to square, teleports fade out and in, and the view glides. */
+  slide(motion: Motion, ms: number): void {
+    this.#motion = motion;
+    this.#motionMs = ms;
+    this.#motionStart = performance.now();
+    this.#originFrom = { ...this.#origin };
+  }
+
+  /** How far through the motion the view is, from 0 to 1, eased so it slows into place. */
+  #part(): number {
+    if (this.#motion === NO_MOTION || this.#motionMs <= 0) return 1;
+    const raw = Math.min(1, (performance.now() - this.#motionStart) / this.#motionMs);
+    return 1 - (1 - raw) * (1 - raw);
+  }
+
+  /** Whether a creature is drawn by the motion pass rather than on its square. */
+  #moving(who: string): boolean {
+    return this.#motion.ways.has(who as Who) || this.#motion.fades.has(who as Who);
+  }
+
   draw(game: Game, marks: Marks = {}): void {
+    this.#last = { game, marks };
+    const part = this.#part();
+    if (part >= 1) this.#motion = NO_MOTION;
     this.#fit();
     const ctx = this.#ctx;
     const level = game.level;
@@ -104,10 +147,17 @@ export class TileView {
     this.#followed = { ...pos };
     // A pan may not take the level wholly out of view.
     const panned = (start: number, span: number, size: number, by: number): number => Math.max(-span / 2, Math.min(size - span / 2, start + by));
-    this.#origin = {
+    const target = {
       x: panned(follow(pos.x, cols, level.width), cols, level.width, this.#pan.x),
       y: panned(follow(pos.y, rows, level.height), rows, level.height, this.#pan.y),
     };
+    this.#settled = target;
+    // While the prospector slides, the view glides after them; a jump, such as a teleport, moves it at once.
+    const from = this.#originFrom;
+    this.#origin =
+      part < 1 && from && !this.#motion.viewJumps
+        ? { x: from.x + (target.x - from.x) * part, y: from.y + (target.y - from.y) * part }
+        : target;
     ctx.fillStyle = S.rock;
     ctx.fillRect(0, 0, this.#width, this.#height);
     const x0 = Math.floor(this.#origin.x);
@@ -118,9 +168,45 @@ export class TileView {
         this.#square(game, { x, y });
       }
     }
-    this.#glow(game);
+    const way = this.#motion.ways.get('prospector');
+    this.#glow(way ? along(way, part) : pos);
+    this.#movers(game, part);
     if (marks.hover) this.#outline(marks.hover, TILES.marks.hover, 1.5);
     if (marks.target) this.#outline(marks.target, TILES.marks.target, 2.5);
+    // Keep drawing until the motion ends.
+    cancelAnimationFrame(this.#frame);
+    if (part < 1) {
+      this.#frame = requestAnimationFrame(() => {
+        const last = this.#last;
+        if (last) this.draw(last.game, last.marks);
+      });
+    }
+  }
+
+  /** The creatures in motion, drawn part of the way along their ways, fading where they teleport or leave sight. */
+  #movers(game: Game, part: number): void {
+    const ctx = this.#ctx;
+    const badge = (who: Who, at: Point, alpha: number): void => {
+      if (alpha <= 0) return;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, alpha);
+      if (who === 'prospector') this.#badge(at, 'prospector', '@', TILES.prospector, true);
+      else {
+        const m = game.level.monsters.find((x) => x.id === who);
+        if (m?.alive) {
+          const halo = game.prospector.conditions.hallucinating > 0 ? null : haloOf(m);
+          if (halo) this.#halo(at, halo.colour);
+          this.#badge(at, m.kind, m.def.letter, monsterColour(m.kind), false);
+          if (m.lore) this.#healthBar(at, m.health / m.maxHealth);
+        }
+      }
+      ctx.restore();
+    };
+    for (const [who, way] of this.#motion.ways) badge(who, along(way, part), this.#motion.leaving.has(who) ? 1 - part : 1);
+    for (const [who, f] of this.#motion.fades) {
+      if (part < 0.5) badge(who, f.from, 1 - part * 2);
+      else if (!this.#motion.leaving.has(who)) badge(who, f.to, part * 2 - 1);
+    }
   }
 
   /** Size the canvas to its box, at the screen's pixel density, and pick the tile size. */
@@ -165,11 +251,55 @@ export class TileView {
     }
     if (level.detectedStones.has(k) && !(inSight && level.itemsAt(at).length > 0)) this.#gem(at, remembered(TILES.marks.detectedStone));
     if (isProspector) {
-      this.#badge(at, '@', TILES.prospector, true);
+      if (!this.#moving('prospector')) this.#badge(at, 'prospector', '@', TILES.prospector, true);
       return;
     }
     const m = level.monsterAt(at);
-    if (m && (inSight || game.monstersDetected) && game.sees(m)) this.#badge(at, m.def.letter, monsterColour(m.kind), false);
+    if (m && !this.#moving(m.id) && (inSight || game.monstersDetected) && game.sees(m)) {
+      // Seeing things, the prospector cannot trust a halo either.
+      const halo = game.prospector.conditions.hallucinating > 0 ? null : haloOf(m);
+      if (halo) this.#halo(at, halo.colour);
+      this.#badge(at, m.kind, m.def.letter, monsterColour(m.kind), false);
+      // Monster Lore has told the prospector its health, so a bar shows it: the skill earns the bar.
+      if (m.lore) this.#healthBar(at, m.health / m.maxHealth);
+    }
+  }
+
+  /** A soft coloured ring round a monster's badge: the sign of a condition, learned by looking. */
+  #halo(at: Point, colour: string): void {
+    const ctx = this.#ctx;
+    const t = this.#tile;
+    const { x, y } = this.#at(at);
+    const width = Math.max(2.5, t * 0.14);
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x + t * 0.02, y + t * 0.02, t * 0.96, t * 0.96, t * 0.3);
+    // A dark edge first, so the colour reads on a light floor as well as a dark one.
+    ctx.strokeStyle = TILES.marks.itemHalo;
+    ctx.lineWidth = width + 2;
+    ctx.stroke();
+    ctx.shadowColor = colour;
+    ctx.shadowBlur = t * 0.5;
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = width;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** A thin health bar along the foot of a square. */
+  #healthBar(at: Point, share: number): void {
+    const ctx = this.#ctx;
+    const t = this.#tile;
+    const { x, y } = this.#at(at);
+    const c = feedback.colours;
+    const h = Math.max(2, t * 0.1);
+    const w = t * 0.72;
+    const left = x + (t - w) / 2;
+    const top = y + t - h - 1;
+    ctx.fillStyle = c.healthBarBack;
+    ctx.fillRect(left, top, w, h);
+    ctx.fillStyle = share < feedback.lowHealth ? c.healthBarLow : c.healthBar;
+    ctx.fillRect(left, top, w * Math.max(0, Math.min(1, share)), h);
   }
 
   #ground(level: Level, at: Point, square: Square, colour: (hex: string) => string, game: Game): void {
@@ -268,20 +398,23 @@ export class TileView {
         return;
       }
       case 'obelisk': {
+        // A monolith: a tall black slab in the proportions 4 by 9, with a glowing edge. Once read, the glow fades.
         tile(floor);
-        ctx.fillStyle = colour(S.obelisk);
-        ctx.beginPath();
-        ctx.moveTo(x + t * 0.5, y + t * 0.06);
-        ctx.lineTo(x + t * 0.72, y + t * 0.5);
-        ctx.lineTo(x + t * 0.5, y + t * 0.94);
-        ctx.lineTo(x + t * 0.28, y + t * 0.5);
-        ctx.closePath();
-        ctx.fill();
         const read = level.obelisks.get(key(at))?.read ?? false;
-        if (read) {
-          ctx.fillStyle = colour(S.obeliskRead);
-          ctx.fillRect(x + t * 0.44, y + t * 0.3, t * 0.12, t * 0.4);
-        }
+        const w = t * 0.4;
+        const h = t * 0.9;
+        const left = x + (t - w) / 2;
+        const top = y + (t - h) / 2;
+        const rim = colour(read ? S.obeliskRead : S.obeliskRim);
+        ctx.save();
+        ctx.shadowColor = rim;
+        ctx.shadowBlur = read ? t * 0.15 : t * 0.45;
+        ctx.fillStyle = colour(S.obelisk);
+        ctx.fillRect(left, top, w, h);
+        ctx.restore();
+        ctx.strokeStyle = rim;
+        ctx.lineWidth = Math.max(1, t * 0.05);
+        ctx.strokeRect(left + 0.5, top + 0.5, w - 1, h - 1);
         return;
       }
       case 'well': {
@@ -425,24 +558,14 @@ export class TileView {
         return;
       case 'weapon':
       case 'ammo':
-        ctx.beginPath();
-        ctx.moveTo(x + t * 0.26, y + t * 0.74);
-        ctx.lineTo(x + t * 0.74, y + t * 0.26);
-        ctx.moveTo(x + t * 0.3, y + t * 0.56);
-        ctx.lineTo(x + t * 0.44, y + t * 0.7);
-        ctx.stroke();
-        return;
       case 'armour':
-      case 'shield':
-        ctx.beginPath();
-        ctx.moveTo(x + t * 0.3, y + t * 0.28);
-        ctx.lineTo(x + t * 0.7, y + t * 0.28);
-        ctx.lineTo(x + t * 0.66, y + t * 0.6);
-        ctx.lineTo(x + t * 0.5, y + t * 0.76);
-        ctx.lineTo(x + t * 0.34, y + t * 0.6);
-        ctx.closePath();
-        ctx.fill();
+      case 'shield': {
+        // Each has its own picture, the same as in the bag.
+        const parts = GEAR[gearName(item.kind, item.type) ?? ''] ?? [];
+        const size = t * 0.78;
+        drawPicture(ctx, parts, x + (t - size) / 2, y + (t - size) / 2, size);
         return;
+      }
       case 'amulet':
         ctx.beginPath();
         ctx.arc(x + t / 2, y + t * 0.42, t * 0.16, Math.PI * 0.1, Math.PI * 0.9, true);
@@ -454,8 +577,8 @@ export class TileView {
     }
   }
 
-  /** A letter in a round badge: monsters in their colour, the prospector in white. */
-  #badge(at: Point, letter: string, colour: string, prospector: boolean): void {
+  /** A creature in a round badge, as its picture or its letter: monsters in their colour, the prospector in white. */
+  #badge(at: Point, kind: string, letter: string, colour: string, prospector: boolean): void {
     const ctx = this.#ctx;
     const t = this.#tile;
     const { x, y } = this.#at(at);
@@ -467,6 +590,11 @@ export class TileView {
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = colour;
+    if (this.pictures) {
+      const size = t * 0.76;
+      drawPicture(ctx, figureOf(kind), x + (t - size) / 2, y + (t - size) / 2, size);
+      return;
+    }
     ctx.font = `700 ${Math.round(t * 0.64)}px 'Chakra Petch', 'Arial Narrow', sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -474,10 +602,10 @@ export class TileView {
   }
 
   /** A warm glow from the lantern around the prospector. */
-  #glow(game: Game): void {
+  #glow(at: Point): void {
     const ctx = this.#ctx;
     const t = this.#tile;
-    const p = this.#at(game.prospector.pos);
+    const p = this.#at(at);
     const cx = p.x + t / 2;
     const cy = p.y + t / 2;
     const g = ctx.createRadialGradient(cx, cy, t * 0.5, cx, cy, t * 4);

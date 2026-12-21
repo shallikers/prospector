@@ -255,6 +255,30 @@ describe('look cursor', () => {
   });
 });
 
+describe('the scroll of identify', () => {
+  it('is known from the start, so reading one asks which item to identify', () => {
+    const g = testGame();
+    const scroll = g.factory.scroll('identify');
+    const potion = g.factory.potion('speed');
+    g.prospector.bag.push(scroll, potion);
+    expect(g.isKnown(scroll)).toBe(true);
+    const use = useFor('scroll', scroll, g);
+    expect(use.kind).toBe('pick');
+    expect(use.kind === 'pick' && use.choices.map((i) => i.uid)).toContain(potion.uid);
+  });
+
+  it('is never forgotten by a scroll of amnesia', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const g = testGame(seed);
+      g.known.add('potion:healing');
+      const amnesia = g.factory.scroll('amnesia');
+      g.prospector.bag.push(amnesia);
+      g.act({ kind: 'read', item: amnesia.uid });
+      expect(g.known.has('scroll:identify'), `seed ${seed}`).toBe(true);
+    }
+  });
+});
+
 describe('item keys', () => {
   it('shows the first found, then the one used last', () => {
     const g = testGame();
@@ -263,7 +287,7 @@ describe('item keys', () => {
     g.prospector.bag.push(a, b);
     const keys = new ItemKeys();
     expect(keys.shown('potion', g)!.uid).toBe(g.prospector.bag.find((i) => i.kind === 'potion')!.uid);
-    keys.remember('potion', b.uid, g);
+    keys.remember('potion', b.uid);
     expect(keys.shown('potion', g)).toBe(b);
     expect(countFor('potion', g)).toBe(itemsFor('potion', g).reduce((n, i) => n + i.count, 0));
     expect(useFor('potion', b, g)).toEqual({ kind: 'now', action: { kind: 'drink', item: b.uid } });
@@ -275,24 +299,14 @@ describe('item keys', () => {
     expect(itemsFor('fire', g)).toEqual([]);
   });
 
-  it('swaps weapons, and takes off what is worn', () => {
+  it('wields, puts away, and takes off what is worn', () => {
     const g = testGame();
     const p = g.prospector;
     const pick = p.bag.find((i) => i.uid === p.wielded)!;
     const sword = g.factory.weapon(SWORD, 1);
     p.bag.push(sword);
-    const keys = new ItemKeys();
-    expect(keys.shown('weapon', g)).toBe(sword);
     expect(useFor('weapon', sword, g)).toEqual({ kind: 'now', action: { kind: 'wield', item: sword.uid } });
-    // Two taps in a row swap and swap back: the old weapon takes the key.
-    keys.remember('weapon', sword.uid, g);
-    g.act({ kind: 'wield', item: sword.uid });
-    expect(p.wielded).toBe(sword.uid);
-    expect(keys.shown('weapon', g)).toBe(pick);
-    keys.remember('weapon', pick.uid, g);
-    g.act({ kind: 'wield', item: pick.uid });
-    expect(p.wielded).toBe(pick.uid);
-    expect(keys.shown('weapon', g)).toBe(sword);
+    expect(useFor('weapon', pick, g)).toEqual({ kind: 'now', action: { kind: 'wield', item: null } });
     const worn = p.bag.find((i) => i.uid === p.armour)!;
     expect(useFor('armour', worn, g)).toEqual({ kind: 'now', action: { kind: 'takeOff', item: worn.uid } });
   });
@@ -305,9 +319,10 @@ describe('item keys', () => {
     const zap = useFor('wand', wand, g);
     expect(zap.kind === 'aim' && zap.down).toBe(true);
     expect(zap.kind === 'aim' && zap.make('down')).toEqual({ kind: 'zap', item: wand.uid, aim: 'down' });
-    // An unknown scroll is just read; a known identify asks what to learn.
-    expect(useFor('scroll', scroll, g).kind).toBe('now');
-    g.identify(scroll, 'a test');
+    // An unknown scroll is just read; identify, known from the start, asks what to learn.
+    const unknown = g.factory.scroll('light');
+    g.prospector.bag.push(unknown);
+    expect(useFor('scroll', unknown, g).kind).toBe('now');
     const read = useFor('scroll', scroll, g);
     expect(read.kind).toBe('pick');
     if (read.kind === 'pick') expect(read.choices.some((i) => i.uid === wand.uid)).toBe(true);
@@ -366,11 +381,11 @@ describe('store', () => {
     expect(store.savedRun()).toBeNull();
   });
 
-  it('turns autopickup on by default, and keeps it off once turned off', () => {
+  it('turns autopickup and vibration on and shows monster pictures on the classic map by default, and keeps each choice', () => {
     const store = new Store(memory());
-    expect(store.options()).toEqual({ walkSpeed: 'normal', autopickup: true });
-    store.setOptions({ walkSpeed: 'fast', autopickup: false });
-    expect(store.options()).toEqual({ walkSpeed: 'fast', autopickup: false });
+    expect(store.options()).toEqual({ walkSpeed: 'normal', autopickup: true, vibrate: true, monsters: 'pictures', map: 'classic' });
+    store.setOptions({ walkSpeed: 'fast', autopickup: false, vibrate: false, monsters: 'letters', map: '3d' });
+    expect(store.options()).toEqual({ walkSpeed: 'fast', autopickup: false, vibrate: false, monsters: 'letters', map: '3d' });
   });
 
   it('still plays with no storage', () => {
@@ -399,5 +414,20 @@ describe('attract recordings', () => {
       // The label shows how the run ends, so the replay must still end that way.
       expect(s.game.ending?.cause, `${r.player} seed ${r.seed}`).toBe(r.cause);
     }
+  });
+});
+
+describe('gear pictures', () => {
+  it('has its own picture for every weapon, piece of ammunition, armour and shield', async () => {
+    const { GEAR } = await import('../../../src/stage0/gear');
+    const weapons = (await import('../../../src/data/weapons.json')).default as { weapons: Record<string, unknown>; ammunition: Record<string, unknown> };
+    const armour = (await import('../../../src/data/armour.json')).default as { armour: Record<string, unknown>; shields: Record<string, unknown> };
+    const want = [
+      ...Object.keys(weapons.weapons).map((t) => `weapon:${t}`),
+      ...Object.keys(weapons.ammunition).map((t) => `ammo:${t}`),
+      ...Object.keys(armour.armour).map((t) => `armour:${t}`),
+      ...Object.keys(armour.shields).map((t) => `shield:${t}`),
+    ];
+    for (const name of want) expect(GEAR[name], name).toBeDefined();
   });
 });

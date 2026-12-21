@@ -1,0 +1,93 @@
+# Publish Prospector Classic to itch.io.
+# It runs when a Classic release is pushed to the release-classic branch, and at no other time.
+# Each push there is one release, made when Steve asks for one. Builds come from `npm run build:classic`:
+# the flat game only, with no 3D view and no look lab.
+name: Publish Prospector Classic to itch.io
+
+on:
+  push:
+    branches: [release-classic]
+
+# Only one publish at a time.
+concurrency:
+  group: publish-itch-classic
+  cancel-in-progress: false
+
+# Read only: the run changes nothing in the repository.
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      # The itch.io page, as user/project. Not secret.
+      PAGE: shallikers/prospector-classic
+    steps:
+      - name: Check out the release
+        uses: actions/checkout@v4
+        with:
+          # The repository's token is not kept on disk while packages install.
+          persist-credentials: false
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Publishing Prospector Classic $version ($(git rev-parse --short HEAD)) to $PAGE."
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Run the unit tests
+        run: npm test
+
+      - name: Type-check and build Prospector Classic
+        run: npm run build:classic
+
+      - name: Check Prospector Classic has no 3D code in it
+        run: |
+          # three.js marks its renderer with isWebGLRenderer; the 3D board is makeBoard.
+          if grep -lE "isWebGLRenderer|makeBoard" dist-classic/assets/*.js; then
+            echo "::error::The Classic build contains 3D code. Something shared now imports the 3D view or three.js."
+            exit 1
+          fi
+          if [ -e dist-classic/lab.html ]; then
+            echo "::error::The Classic build contains the look lab."
+            exit 1
+          fi
+
+      - name: Install butler, itch.io's upload tool
+        run: |
+          curl -sSfL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler
+          chmod +x butler/butler
+          ./butler/butler -V
+
+      - name: Upload to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ -z "$BUTLER_API_KEY" ]; then
+            echo "::error::The BUTLER_API_KEY secret is not set. Steve adds it once, in the repository's Actions secrets."
+            exit 1
+          fi
+          # Each version goes to the page once: the version number only ever goes up.
+          # A page with nothing on it yet has no version to read, and that is fine.
+          status=$(./butler/butler status "$PAGE" 2>&1) || true
+          echo "$status"
+          if printf '%s\n' "$status" | grep -qF " $VERSION ("; then
+            echo "::error::The page already has version $VERSION. Raise the version in package.json first."
+            exit 1
+          fi
+          # The label itch.io shows: the version and the commit, as "<version> (<commit>)".
+          label="$VERSION ($(git rev-parse --short HEAD))"
+          ./butler/butler push dist-classic "$PAGE:html5" --userversion "$label"

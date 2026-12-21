@@ -51,6 +51,11 @@ export class Layer {
     this.#focusBefore = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const onKey = options.onKey;
     this.#input.capture = (event) => {
+      // Ctrl P is the game's message history, never the browser's print, so it goes to the open screen.
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'p') {
+        onKey?.(event);
+        return 'used';
+      }
       if (browserKey(event)) return 'browser';
       if (event.key === 'Escape') {
         this.close();

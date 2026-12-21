@@ -73,9 +73,21 @@ export const SCROLL_IDS = Object.keys(ITEMS.scrolls) as readonly ScrollId[];
 export const WAND_IDS = Object.keys(ITEMS.wands) as readonly WandId[];
 export const RING_IDS = Object.keys(ITEMS.rings) as readonly RingId[];
 export const GEM_IDS = Object.keys(ITEMS.gems) as readonly GemId[];
-export const TRAP_IDS = Object.keys(ITEMS.traps) as readonly TrapId[];
 
 /** A stat's bonus: (stat - 10) x 3, so 14 gives +12 and 8 gives -6. */
 export function statBonus(value: number): number {
   return (value - 10) * PROSPECTOR.stats.bonusPerPoint;
 }
+
+/**
+ * The kinds of magic item known from the start of every run, by type key
+ * such as "scroll:identify": any potion, scroll, wand or ring marked
+ * knownFromStart in items.json. They are never forgotten.
+ */
+export const KNOWN_FROM_START: ReadonlySet<string> = new Set(
+  (['potion', 'scroll', 'wand', 'ring'] as const).flatMap((kind) =>
+    Object.entries(ITEMS[`${kind}s`] as Record<string, { knownFromStart?: boolean }>)
+      .filter(([, def]) => def.knownFromStart === true)
+      .map(([type]) => `${kind}:${type}`),
+  ),
+);

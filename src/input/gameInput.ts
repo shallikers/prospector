@@ -28,6 +28,7 @@ export type Intent =
         | 'up'
         | 'look'
         | 'skills'
+        | 'journal'
         | 'history'
         | 'newGame'
         | 'cancel'
@@ -98,6 +99,7 @@ const KEYS: Readonly<Record<string, IntentKind>> = {
   l: 'look',
   ';': 'look',
   K: 'skills',
+  J: 'journal',
   N: 'newGame',
   Escape: 'cancel',
   Enter: 'confirm',

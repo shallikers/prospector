@@ -1,5 +1,5 @@
 {
-  "about": "Potions, scrolls, wands, rings, gems, glass, traps, wells and obelisks (stage 0 spec, section 8). howCommon sets how often each type turns up within its kind. Appearances are shuffled once per game from the seed.",
+  "about": "Potions, scrolls, wands, rings, gems, glass, traps, wells and obelisks (stage 0 spec, section 8). howCommon sets how often each type turns up within its kind. Appearances are shuffled once per game from the seed. A potion, scroll, wand or ring marked knownFromStart is identified from the start of every run and is never forgotten.",
   "potions": {
     "healing": {
       "effect": "Heals 6d4 and stops bleeding. +1 maximum health if it overheals",
@@ -115,7 +115,8 @@
       "effect": "Names one item type, or all carried items one time in five",
       "howCommon": 25,
       "firstFound": 1,
-      "allChance": 0.2
+      "allChance": 0.2,
+      "knownFromStart": true
     },
     "light": {
       "effect": "Lights the room, or 5 squares around in a passage",

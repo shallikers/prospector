@@ -1,0 +1,146 @@
+{
+  "about": "Feedback on the map as things happen: words that rise over a square, flashes, and phone vibration. A look and feel decision: Steve can change any of these. Strength words are chosen by the share of the victim's most health that one blow took. Vibration patterns are milliseconds of buzz and pause, in turn; iPhones do not vibrate for web pages, so they get none. Words close together stack upwards by spacing.up pixels, and each later word in a turn starts staggerMs after the one before. Halos: a monster with a condition gets a coloured ring, one colour per family of conditions, listed in order of which shows when it has several. Looking at it names the condition and, the first time, what the colour means. Blows against the prospector use their own words (strengthAgainst), so a word says whose blow it was. In melee the attacker lunges lungeShare of the way to its target and back over lungeMs, reaching it lungePeak of the way through (the classic view's lunge in style.css peaks at the same 45%), and the status strip shakes for shakeMs when the prospector is hurt. Creatures slide from square to square over slideMs, or over one walking step when walking or running, whichever is shorter; teleports fade out and in. Words and lunges wait for the slide.",
+  "strength": [
+    {
+      "below": 0.1,
+      "word": "GRAZE"
+    },
+    {
+      "below": 0.25,
+      "word": "HIT"
+    },
+    {
+      "below": 0.5,
+      "word": "HARD HIT"
+    },
+    {
+      "below": 99,
+      "word": "BRUTAL"
+    }
+  ],
+  "words": {
+    "blocked": "BLOCKED",
+    "critical": "CRITICAL",
+    "killed": "KILLED",
+    "levelUp": "LEVEL UP",
+    "knockedBack": "KNOCKED BACK",
+    "digging": "DIGGING"
+  },
+  "conditions": {
+    "asleep": "ASLEEP",
+    "paralysed": "PARALYSED",
+    "stunned": "STUNNED",
+    "confused": "CONFUSED",
+    "blind": "BLIND",
+    "hallucinating": "SEEING THINGS",
+    "fleeing": "FLEEING",
+    "held": "HELD",
+    "swallowed": "SWALLOWED",
+    "inPit": "IN A PIT",
+    "bleeding": "BLEEDING",
+    "poisoned": "POISONED",
+    "slowed": "SLOWED",
+    "levitating": "FLOATING"
+  },
+  "colours": {
+    "yourHit": "#ffd23a",
+    "theirHit": "#ff3b3b",
+    "critical": "#ffc21f",
+    "condition": "#5fe8ff",
+    "reward": "#7cff6b",
+    "monsterFlash": "#ffffff",
+    "prospectorFlash": "#ff3a5a",
+    "healthBar": "#7cff6b",
+    "healthBarLow": "#ff6a9a",
+    "healthBarBack": "#2d1b4f",
+    "blocked": "#b9a6c4"
+  },
+  "riseMs": 900,
+  "flashMs": 260,
+  "lowHealth": 0.34,
+  "vibrate": {
+    "hurt": [
+      40
+    ],
+    "criticalAgainst": [
+      60,
+      40,
+      60
+    ],
+    "yourCriticalOrKill": [
+      15
+    ],
+    "lowHealth": [
+      80,
+      120,
+      80
+    ],
+    "levelUp": [
+      20,
+      40,
+      40,
+      40,
+      60
+    ]
+  },
+  "staggerMs": 140,
+  "spacing": {
+    "across": 70,
+    "up": 20
+  },
+  "halos": [
+    {
+      "id": "still",
+      "colour": "#4a7bff",
+      "colourName": "Blue",
+      "meaning": "it cannot act"
+    },
+    {
+      "id": "wild",
+      "colour": "#ffe14a",
+      "colourName": "Yellow",
+      "meaning": "it is acting wildly"
+    },
+    {
+      "id": "stuck",
+      "colour": "#b45cff",
+      "colourName": "Purple",
+      "meaning": "it is stuck"
+    },
+    {
+      "id": "hurting",
+      "colour": "#ff4a4a",
+      "colourName": "Red",
+      "meaning": "it is losing health"
+    },
+    {
+      "id": "fleeing",
+      "colour": "#ff9a3a",
+      "colourName": "Orange",
+      "meaning": "it is running away"
+    }
+  ],
+  "strengthAgainst": [
+    {
+      "below": 0.1,
+      "word": "SCRATCH"
+    },
+    {
+      "below": 0.25,
+      "word": "WOUND"
+    },
+    {
+      "below": 0.5,
+      "word": "BAD WOUND"
+    },
+    {
+      "below": 99,
+      "word": "SAVAGE"
+    }
+  ],
+  "lungeMs": 140,
+  "lungeShare": 0.35,
+  "lungePeak": 0.45,
+  "shakeMs": 320,
+  "slideMs": 110
+}

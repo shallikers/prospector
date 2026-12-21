@@ -3,6 +3,7 @@ import { criticalEffect } from '../../../src/rules/game/combat';
 import { applyCritical, prospectorMeleeStrike } from '../../../src/rules/game/fight';
 import { Game } from '../../../src/rules/game/game';
 import { Level } from '../../../src/rules/game/level';
+import { RULES } from '../../../src/rules/game/monster';
 import { MAP, STATS, testGame } from './helpers';
 
 /** A long lit room, 40 wide, with an obelisk. */
@@ -68,6 +69,58 @@ describe('being swallowed', () => {
     g.act({ kind: 'read', item: scroll.uid });
     expect(g.prospector.conditions.swallowedBy).toBeNull();
     expect(g.prospector.pos).not.toEqual(worm.pos);
+  });
+});
+
+describe('digging monsters', () => {
+  it('take five turns to dig through a square, and say so when they start', () => {
+    // The hall with solid rock under it.
+    const g = new Game({ seed: 6, stats: { ...STATS }, makeLevel: (d) => Level.parse(d, [...HALL, ' '.repeat(42), ' '.repeat(42), ' '.repeat(42), ' '.repeat(42)]), noLateArrivals: true });
+    g.prospector.pos = { x: 5, y: 1 };
+    // A gnome buried in the rock under the hall, hunting the prospector.
+    const gnome = g.spawn('gnome', { x: 5, y: 7 }, g.newGroup(), true);
+    gnome.hostile = true;
+    gnome.provoked = true;
+    gnome.noticed = true;
+    gnome.lastSeen = { x: 5, y: 1 };
+    gnome.speed = 1;
+    const first = g.act({ kind: 'wait' });
+    expect(first.some((e) => e.kind === 'digging' && e.who === gnome.id)).toBe(true);
+    for (let turn = 2; turn < RULES.digTurns; turn++) {
+      const events = g.act({ kind: 'wait' });
+      expect(gnome.pos, `turn ${turn}`).toEqual({ x: 5, y: 7 });
+      expect(events.some((e) => e.kind === 'digging'), `turn ${turn}`).toBe(false);
+    }
+    g.act({ kind: 'wait' });
+    expect(gnome.pos.y).toBe(6);
+    expect(g.level.square(gnome.pos)).toBe('corridor');
+  });
+
+  it('keep to one square at a time when buried far from their target, so each square is started once', () => {
+    const rock = Array.from({ length: 24 }, () => ' '.repeat(42));
+    for (let seed = 1; seed <= 10; seed++) {
+      const g = new Game({ seed, stats: { ...STATS }, makeLevel: (d) => Level.parse(d, [...HALL, ...rock]), noLateArrivals: true });
+      g.prospector.pos = { x: 5, y: 1 };
+      const gnome = g.spawn('gnome', { x: 5, y: 22 }, g.newGroup(), true);
+      Object.assign(gnome, { hostile: true, provoked: true, noticed: true, lastSeen: { x: 5, y: 1 }, speed: 1 });
+      let started = 0;
+      for (let turn = 0; turn < RULES.digTurns * 3; turn++) started += g.act({ kind: 'wait' }).filter((e) => e.kind === 'digging').length;
+      expect(started, `seed ${seed}`).toBe(3);
+      expect(gnome.pos.y, `seed ${seed}`).toBe(19);
+    }
+  });
+
+  it('walk beside a wall rather than starting to dig it, when the way is clear', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const g = hall(seed);
+      g.prospector.pos = { x: 30, y: 1 };
+      const gnome = g.spawn('gnome', { x: 3, y: 1 }, g.newGroup(), true);
+      Object.assign(gnome, { hostile: true, provoked: true, noticed: true, lastSeen: { x: 30, y: 1 } });
+      for (let turn = 0; turn < 20; turn++) {
+        const events = g.act({ kind: 'wait' });
+        expect(events.some((e) => e.kind === 'digging'), `seed ${seed} turn ${turn}`).toBe(false);
+      }
+    }
   });
 });
 

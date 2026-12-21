@@ -9,7 +9,7 @@ interface Hook {
       turn: number;
       depth: number;
       ending: unknown;
-      readonly prospector: { readonly pos: { x: number; y: number }; readonly bag: readonly unknown[] };
+      readonly prospector: { readonly pos: { x: number; y: number }; readonly bag: readonly unknown[]; readonly wielded: number | null };
       readonly level: { walkable(at: { x: number; y: number }): boolean; square(at: { x: number; y: number }): string };
     };
     readonly commandCount: number;

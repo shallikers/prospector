@@ -17,11 +17,19 @@ export interface HighScore {
 }
 
 export type WalkSpeed = 'slow' | 'normal' | 'fast';
+/** How creatures are shown on the classic map: as pictures, or as their Hack letters. */
+export type MonsterLook = 'pictures' | 'letters';
+/** Which way the map is drawn: the classic flat view from above, or low-poly 3D. */
+export type MapKind = 'classic' | '3d';
 
 export interface Options {
   readonly walkSpeed: WalkSpeed;
   /** Pick up what is on the square where a step, walk or run stops, except what the prospector dropped. */
   readonly autopickup: boolean;
+  /** Buzz on phones that can vibrate, when something hits hard. iPhones cannot, so this does nothing there. */
+  readonly vibrate: boolean;
+  readonly monsters: MonsterLook;
+  readonly map: MapKind;
 }
 
 export interface SavedRun {
@@ -34,7 +42,7 @@ export const WALK_MS: Readonly<Record<WalkSpeed, number>> = browser.walkMs;
 
 const KEEP = 10;
 const KEYS = { scores: 'prospector.stage0.scores', options: 'prospector.stage0.options', run: 'prospector.stage0.run' } as const;
-const DEFAULT_OPTIONS: Options = { walkSpeed: 'normal', autopickup: true };
+const DEFAULT_OPTIONS: Options = { walkSpeed: 'normal', autopickup: true, vibrate: true, monsters: 'pictures', map: 'classic' };
 
 /** The part of the browser's Storage used here, so tests can give a stand-in. */
 export type KeyValue = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -63,7 +71,10 @@ export class Store {
     const o = this.#read<Partial<Options>>(KEYS.options);
     const walkSpeed = o?.walkSpeed && o.walkSpeed in WALK_MS ? o.walkSpeed : DEFAULT_OPTIONS.walkSpeed;
     const autopickup = typeof o?.autopickup === 'boolean' ? o.autopickup : DEFAULT_OPTIONS.autopickup;
-    return { walkSpeed, autopickup };
+    const vibrate = typeof o?.vibrate === 'boolean' ? o.vibrate : DEFAULT_OPTIONS.vibrate;
+    const monsters = o?.monsters === 'letters' || o?.monsters === 'pictures' ? o.monsters : DEFAULT_OPTIONS.monsters;
+    const map = o?.map === '3d' || o?.map === 'classic' ? o.map : DEFAULT_OPTIONS.map;
+    return { walkSpeed, autopickup, vibrate, monsters, map };
   }
 
   setOptions(options: Options): void {

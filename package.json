@@ -1,12 +1,14 @@
 {
   "name": "prospector",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && tsc --noEmit -p tools && vite build",
+    "build:classic": "tsc --noEmit && tsc --noEmit -p tools && vite build --mode classic",
     "preview": "vite preview",
+    "preview:classic": "vite preview --outDir dist-classic",
     "test": "vitest run",
     "test:e2e": "playwright test --trace off",
     "play": "tsx tools/play.ts",

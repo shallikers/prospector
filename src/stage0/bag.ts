@@ -6,12 +6,15 @@ import type { Item } from '../rules/game/items';
 import { bagSlots, slotLetter } from '../rules/game/prospector';
 import { itemColour } from './colours';
 import { icon, itemIcon } from './icons';
-import { bagButtons, type BagButton } from './itemKeys';
-import { button, type Layer } from './overlays';
+import { bagButtons, type BagButton, staysOpen } from './itemKeys';
+import { button } from './overlays';
+import type { Page } from './book';
 
 /**
- * The bag: everything carried, in groups, with the chosen item's details
- * and what can be done with it. A letter key or a tap chooses an item.
+ * The bag tab: everything carried, in groups, with the chosen item's
+ * details and what can be done with it. A letter key or a tap chooses an
+ * item. Everything done in the bag keeps it open, except zapping,
+ * throwing and firing, which need a square on the map to aim at.
  */
 
 const GROUPS: readonly { readonly title: string; readonly kinds: readonly string[] }[] = [
@@ -26,13 +29,14 @@ const GROUPS: readonly { readonly title: string; readonly kinds: readonly string
 ];
 
 export interface BagHandlers {
-  /** A button was pressed for an item. The bag has closed. */
+  /** A button was pressed for an item. The bag has already closed if the button closes it. */
   use(item: Item, button: BagButton): void;
   /** The player gave an unknown kind of item a name. */
   name(item: Item, name: string): void;
 }
 
-export function openBag(layer: Layer, game: Game, handlers: BagHandlers, chosenUid?: number, naming = false): void {
+/** Build the bag tab. Close shuts the whole screen. */
+export function bagPage(game: Game, handlers: BagHandlers, close: () => void, chosenUid?: number, naming = false): Page {
   const p = game.prospector;
   const body = document.createElement('div');
   body.className = 'bag';
@@ -56,7 +60,7 @@ export function openBag(layer: Layer, game: Game, handlers: BagHandlers, chosenU
       const row = document.createElement('button');
       row.type = 'button';
       row.className = 'choice';
-      row.innerHTML = `<span class="letter">${slotLetter(p.bag.indexOf(it))}</span>${icon(itemIcon(it.kind), itemColour(it, game))}<span class="label"></span>`;
+      row.innerHTML = `<span class="letter">${slotLetter(p.bag.indexOf(it))}</span>${icon(itemIcon(it.kind, it.type), itemColour(it, game))}<span class="label"></span>`;
       row.querySelector('.label')!.textContent = game.name(it).shown;
       if (inUse(game, it)) row.insertAdjacentHTML('beforeend', `<span class="in-use">${useWord(game, it)}</span>`);
       row.addEventListener('click', () => choose(it));
@@ -75,11 +79,7 @@ export function openBag(layer: Layer, game: Game, handlers: BagHandlers, chosenU
     const h = document.createElement('h4');
     h.textContent = game.name(it).shown;
     detail.append(h);
-    for (const line of detailLines(game, it)) {
-      const para = document.createElement('p');
-      para.textContent = line;
-      detail.append(para);
-    }
+    // The buttons come straight after the name, so they are in view as soon as an item is chosen.
     const buttons = document.createElement('div');
     buttons.className = 'buttons';
     for (const b of bagButtons(it, game)) {
@@ -89,12 +89,17 @@ export function openBag(layer: Layer, game: Game, handlers: BagHandlers, chosenU
             choose(it, true);
             return;
           }
-          layer.close();
+          if (!staysOpen(b)) close();
           handlers.use(it, b);
         }),
       );
     }
     detail.append(buttons);
+    for (const line of detailLines(game, it)) {
+      const para = document.createElement('p');
+      para.textContent = line;
+      detail.append(para);
+    }
     if (name) {
       const input = document.createElement('input');
       input.type = 'text';
@@ -105,9 +110,7 @@ export function openBag(layer: Layer, game: Game, handlers: BagHandlers, chosenU
         event.stopPropagation();
         if (event.key === 'Enter') event.preventDefault();
         if (event.key === 'Enter' && input.value.trim()) {
-          const named = input.value.trim();
-          layer.close();
-          handlers.name(it, named);
+          handlers.name(it, input.value.trim());
         } else if (event.key === 'Escape') choose(it);
       });
       detail.append(input);
@@ -115,7 +118,7 @@ export function openBag(layer: Layer, game: Game, handlers: BagHandlers, chosenU
     }
   }
 
-  layer.panel('Bag', `${p.bag.length} OF ${bagSlots(p)} SLOTS`, body, (event) => {
+  const onKey = (event: KeyboardEvent): boolean => {
     const index = p.bag.findIndex((_, i) => slotLetter(i) === event.key);
     if (index >= 0) {
       choose(p.bag[index]);
@@ -133,8 +136,9 @@ export function openBag(layer: Layer, game: Game, handlers: BagHandlers, chosenU
       return true;
     }
     return false;
-  });
+  };
   choose(chosen, naming);
+  return { body, sub: `${p.bag.length} OF ${bagSlots(p)} SLOTS`, onKey, chosen: () => chosen?.uid };
 }
 
 function useWord(game: Game, it: Item): string {

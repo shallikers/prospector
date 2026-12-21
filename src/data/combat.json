@@ -5,7 +5,6 @@
   "openEndedMin": 96,
   "fumbleSelfDamageOn": 1,
   "unseenAttackBonus": 20,
-  "unseenDaggerBonus": 40,
   "criticals": [
     { "level": "light", "margin": 50, "multiplier": 1.5 },
     { "level": "hard", "margin": 75, "multiplier": 2 },

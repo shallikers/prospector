@@ -6,7 +6,7 @@ import type { Action } from './action';
 import { fall, perform } from './actions';
 import { lineClear, monsterTurn } from './ai';
 import { type Creature, canAct } from './creature';
-import { ITEMS, PROSPECTOR, type SkillName, type StatName } from './data';
+import { ITEMS, KNOWN_FROM_START, PROSPECTOR, type SkillName, type StatName } from './data';
 import { chance, roll, tenth } from './dice';
 import type { ConditionName, GameEvent, ItemName, Score } from './events';
 import { Appearances, type Item, ItemFactory } from './items';
@@ -19,6 +19,7 @@ import {
   experienceFor,
   lanternRadius,
   newProspector,
+  poisonResist,
   type Prospector,
   skillTotal,
   speed,
@@ -64,6 +65,8 @@ export interface RunRecord {
   obelisksRead: number;
   skillsImproved: number;
   readonly levels: { depth: number; turns: number; healthOnLeaving: number }[];
+  /** Each kind of monster the prospector has seen, by the depth and turn it was first seen. Seeing a monster costs nothing and rolls nothing. */
+  readonly met: Map<string, { readonly depth: number; readonly turn: number }>;
 }
 
 /** What the prospector learns by looking at a monster. */
@@ -97,6 +100,7 @@ export class Game {
     obelisksRead: 0,
     skillsImproved: 0,
     levels: [],
+    met: new Map(),
   };
   turn = 0;
   depth = 1;
@@ -107,6 +111,12 @@ export class Game {
   visible = new Set<string>();
   /** Squares in line of sight, lit or not: what monsters use to notice the prospector. */
   lineOfSight = new Set<string>();
+  /**
+   * How many of the last act's events came from the prospector's own action,
+   * before the world took its turn. The screen uses it to say what an action
+   * did without blaming it for what monsters did after. It rolls nothing.
+   */
+  actionEvents = 0;
   /** Every monster is shown this turn, after a potion of detect monsters. */
   monstersDetected = false;
 
@@ -129,6 +139,8 @@ export class Game {
     this.#makeLevel = options.makeLevel;
     this.#lateArrivals = options.noLateArrivals !== true;
     this.prospector = newProspector(this.random, options.stats);
+    // Some kinds are known from the start, such as the scroll of identify, so reading one lets the player choose what it names.
+    for (const k of KNOWN_FROM_START) this.known.add(k);
     if (!options.noKit) this.#giveKit();
     const level = this.#levelAt(1);
     this.prospector.pos = { ...level.arrival };
@@ -152,8 +164,10 @@ export class Game {
     this.monstersDetected = false;
     if (action.kind === 'rest') {
       this.#rest();
+      this.actionEvents = this.#events.length;
     } else {
       const cost = perform(this, action);
+      this.actionEvents = this.#events.length;
       if (cost > 0) {
         this.prospector.actionPoints -= cost;
         this.#runWorld();
@@ -556,7 +570,18 @@ export class Game {
       }
     }
     for (const at of this.visible) level.seen.add(at);
+    this.#meet();
     this.#notice((m) => this.lineOfSight.has(key(m.pos)));
+  }
+
+  /** Note each kind of monster seen for the first time. A prospector seeing things learns nothing true. */
+  #meet(): void {
+    if (this.prospector.conditions.hallucinating > 0) return;
+    for (const m of this.level.monsters) {
+      if (m.alive && !m.hidden && this.visible.has(key(m.pos)) && !this.record.met.has(m.kind)) {
+        this.record.met.set(m.kind, { depth: this.depth, turn: this.turn });
+      }
+    }
   }
 
   /** Awake monsters within the notice range that can see the prospector notice them. */
@@ -777,9 +802,7 @@ export class Game {
 
   /** Whether the prospector resists by Constitution: the poison rule's chance. */
   resists(): boolean {
-    const p = this.prospector;
-    const percent = Math.min(PROSPECTOR.stats.poisonResistMax, stat(p, 'constitution') * PROSPECTOR.stats.poisonResistPerConstitution);
-    return chance(this.random, percent / 100);
+    return chance(this.random, poisonResist(this.prospector) / 100);
   }
 
   // ---- Growth ----

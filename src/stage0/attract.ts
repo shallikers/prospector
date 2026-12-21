@@ -3,7 +3,7 @@ import recordings from '../data/attract.json';
 import { PlaySession } from '../play/session';
 import type { Console } from './console';
 import { ItemKeys } from './itemKeys';
-import type { TileView } from './tileView';
+import type { MapView } from './mapView';
 
 /**
  * The attract replay behind the start screen: recorded runs played back,
@@ -27,7 +27,7 @@ const STEP_MS = browser.attract.stepMs;
 const END_PAUSE_MS = browser.attract.endPauseMs;
 
 export interface AttractParts {
-  readonly view: TileView;
+  readonly view: MapView;
   readonly console: Console;
   /** Show the label, such as "RUN 2 OF 6 · CAUTIOUS BOT · SEED 30 · KILLED ON DEPTH 5". */
   readonly label: (text: string) => void;

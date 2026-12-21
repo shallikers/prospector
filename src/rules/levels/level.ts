@@ -521,11 +521,6 @@ export function between(random: SeededRandom, pair: readonly number[]): number {
   return random.int(Math.round(low), Math.round(high));
 }
 
-/** The centre square of a rectangle. */
-export function centreOf(rect: Rect): Point {
-  return { x: rect.x + Math.floor(rect.width / 2), y: rect.y + Math.floor(rect.height / 2) };
-}
-
 /** A small priority queue of square numbers, cheapest first, for finding routes. */
 class MinHeap {
   readonly #keys: number[] = [];

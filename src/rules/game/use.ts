@@ -3,7 +3,7 @@ import type { Aim } from './action';
 import { blocked, inUse, mapLevel } from './actions';
 import { exchange } from './combat';
 import { type Creature, helpless } from './creature';
-import { ARMOUR, COMBAT, ITEMS, type PotionId, PROSPECTOR, statBonus, WEAPONS, weapon } from './data';
+import { ARMOUR, COMBAT, ITEMS, KNOWN_FROM_START, type PotionId, PROSPECTOR, statBonus, WEAPONS, weapon } from './data';
 import { chance, roll, tenth } from './dice';
 import { aName, afterWound, creatureAt, monsterDamage, prospectorStrikes, provoke, removeFromBag, type Strike, strikeProspector, traceLine } from './fight';
 import type { Game } from './game';
@@ -297,7 +297,8 @@ function scroll(game: Game, type: Item['type'], target?: number): boolean {
     }
     case 'amnesia': {
       level.seen.clear();
-      const known = [...game.known].filter((k) => !k.startsWith('gem:') && !k.startsWith('glass:'));
+      // Kinds known from the start, such as the scroll of identify, are never forgotten.
+      const known = [...game.known].filter((k) => !k.startsWith('gem:') && !k.startsWith('glass:') && !KNOWN_FROM_START.has(k));
       const forget = known[game.random.int(0, known.length - 1)];
       if (forget && forget !== 'scroll:amnesia') game.known.delete(forget);
       game.emit({ kind: 'effect', code: 'amnesia' });

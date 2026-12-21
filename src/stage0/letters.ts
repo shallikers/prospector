@@ -61,10 +61,3 @@ export function letters(text: string, className = 'letters'): SVGSVGElement {
     `<path d="${d}" fill="url(#${id})" fill-rule="evenodd"/>`;
   return svg;
 }
-
-/** Put text in the display letters into an element, replacing what was there. */
-export function setLetters(el: Element, text: string): void {
-  if (el.getAttribute('data-text') === text) return;
-  el.setAttribute('data-text', text);
-  el.replaceChildren(letters(text));
-}

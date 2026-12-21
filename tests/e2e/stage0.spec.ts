@@ -89,11 +89,11 @@ test('the bag shows an item and its buttons, and a button acts', async ({ page }
   await expect(bag).toContainText('SLOTS');
   await expect(bag.locator('.detail h4')).not.toBeEmpty();
   const t = await turn(page);
-  // The weapon in hand can be put away.
+  // The weapon in hand can be put away. That is a change of gear, so the bag stays open.
   await page.keyboard.press('a');
   await bag.getByRole('button', { name: 'Put away' }).click();
-  await expect(bag).toHaveCount(0);
   await expect.poll(() => turn(page)).toBeGreaterThan(t);
+  await expect(bag.getByRole('button', { name: 'Wield' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -179,8 +179,9 @@ test('a panel takes keyboard focus, and a screen reader can press a console key'
   const errors = await openGame(page, 4127);
   await page.keyboard.press('i');
   await page.keyboard.press('Tab');
-  const focused = await page.evaluate(() => document.activeElement?.tagName);
-  expect(focused).toBe('BUTTON');
+  // Tab moves on inside the screen: from the tab row to its page, as the tabs pattern asks.
+  const inside = await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') !== null && document.activeElement !== document.body);
+  expect(inside).toBe(true);
   await page.keyboard.press('Escape');
   // A screen reader's click on a console key works as a tap.
   await page.evaluate(() => (document.querySelector('#actions [data-key="bag"]') as HTMLElement).click());
@@ -218,6 +219,9 @@ test('the whole game plays from the console: the middle key suits the square, an
   const bag = page.getByRole('dialog', { name: 'Bag' });
   await bag.getByText(/rocks?/).first().click();
   await bag.getByRole('button', { name: 'Drop' }).click();
+  // Dropping is a change made in the bag, so the bag stays open and says what happened.
+  await expect(bag.locator('.said')).toContainText(/drop/i);
+  await page.keyboard.press('Escape');
   await expect(middle).toHaveAttribute('aria-label', 'Pick up');
   await middle.click();
   await expect.poll(() => page.evaluate(() => window.stage0.session!.game.prospector.bag.length)).toBe(bagSize);
@@ -277,7 +281,7 @@ test('autopickup picks up where a move stops, but not what you dropped, and can 
   // Turned off in the options, a walk that stops on a thrown rock leaves it.
   await page.locator('#actions [data-key="menu"]').click();
   await page.getByRole('menuitem', { name: 'Options' }).click();
-  await page.getByRole('dialog', { name: 'Options' }).getByRole('button', { name: 'off' }).click();
+  await page.getByRole('dialog', { name: 'Options' }).locator('.row', { hasText: 'AUTOPICKUP' }).getByRole('button', { name: 'off' }).click();
   await page.keyboard.press('Escape');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('prospector.stage0.options') ?? '{}').autopickup)).toBe(false);
   const landed = await throwRock(page, await letterOf(), name.replace('Move ', ''));
@@ -290,7 +294,7 @@ test('autopickup picks up where a move stops, but not what you dropped, and can 
   // Turned on again, stepping off and back onto it is a stop, and picks it up.
   await page.locator('#actions [data-key="menu"]').click();
   await page.getByRole('menuitem', { name: 'Options' }).click();
-  await page.getByRole('dialog', { name: 'Options' }).getByRole('button', { name: 'on' }).click();
+  await page.getByRole('dialog', { name: 'Options' }).locator('.row', { hasText: 'AUTOPICKUP' }).getByRole('button', { name: 'on' }).click();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: back }).click();
   await page.getByRole('button', { name }).click();
@@ -320,5 +324,138 @@ test('the seed is in Options during a run, with a copy button, and not on the ma
   await options.getByRole('button', { name: 'copy' }).click();
   await expect(options.getByRole('button', { name: 'copied' })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('4127');
+  expect(errors).toEqual([]);
+});
+
+test('the bag, character, journal and messages are tabs of one screen that stays open for changes of gear', async ({ page }) => {
+  const errors = await openGame(page, 4127);
+  const wielded = () => page.evaluate(() => window.stage0.session!.game.prospector.wielded);
+  const held = await wielded();
+  await page.locator('#actions [data-key="bag"]').click();
+  const screen = page.getByRole('dialog', { name: 'Bag' });
+  await screen.getByText(/pick/).first().click();
+  await screen.getByRole('button', { name: 'Put away' }).click();
+  // Putting the pick away keeps the bag open, and the pick can be taken in hand again from there.
+  await expect.poll(wielded).toBeNull();
+  await expect(screen).toBeVisible();
+  await screen.getByRole('button', { name: 'Wield' }).click();
+  await expect.poll(wielded).toBe(held);
+  await expect(screen).toBeVisible();
+  // The tabs change with a tap or the arrow keys.
+  await page.getByRole('tab', { name: /CHARACTER/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Character' })).toContainText('SKILLS');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('dialog', { name: 'Journal' })).toContainText('MONSTERS');
+  await page.keyboard.press('Escape');
+  // A tap on the message log opens the Messages tab, which holds the run's whole log.
+  await page.locator('#log').click();
+  const messages = page.getByRole('dialog', { name: 'Messages' });
+  await expect(messages).toContainText('THIS RUN');
+  expect(await messages.locator('.history li').count()).toBeGreaterThan(0);
+  // Left from Messages opens the Journal at its top, and Ctrl P goes back to Messages, not the print dialog.
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByRole('dialog', { name: 'Journal' })).toBeVisible();
+  expect(await page.locator('.book .page').evaluate((e) => e.scrollTop)).toBe(0);
+  await page.keyboard.press('Control+p');
+  await expect(page.getByRole('dialog', { name: 'Messages' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /MESSAGES/ })).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // A tap on the status strip opens the character, and so does Enter on it, as it is a real button.
+  await page.locator('#status').click();
+  await expect(page.getByRole('dialog', { name: 'Character' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  const t = await turn(page);
+  await page.locator('#status').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Character' })).toBeVisible();
+  expect(await turn(page)).toBe(t);
+  await page.keyboard.press('Escape');
+  // The potion key always lists the potions, and picking one drinks it and closes the list.
+  await page.evaluate(() => {
+    const g = window.stage0.session!.game as unknown as { prospector: { bag: unknown[] }; factory: { potion(type: string): unknown } };
+    g.prospector.bag.push(g.factory.potion('healing'));
+  });
+  const potions = () => page.evaluate(() => (window.stage0.session!.game.prospector.bag as readonly { kind: string }[]).filter((i) => i.kind === 'potion').length);
+  const before = await potions();
+  await page.locator('#actions [data-key="potion"]').click();
+  const list = page.getByRole('menu');
+  await expect(list).toContainText('Drink which?');
+  await list.getByRole('menuitem').first().click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect.poll(potions).toBe(before - 1);
+  expect(errors).toEqual([]);
+});
+
+test('Shift C names an unknown kind from the keyboard, and the bag stays open', async ({ page }) => {
+  const errors = await openGame(page, 4127);
+  await page.evaluate(() => {
+    const g = window.stage0.session!.game as unknown as { prospector: { bag: unknown[] }; factory: { potion(type: string): unknown } };
+    g.prospector.bag.push(g.factory.potion('sleep'));
+  });
+  await page.keyboard.press('Shift+C');
+  await page.getByRole('menu').getByRole('menuitem').first().click();
+  const box = page.getByRole('textbox', { name: 'Name for this kind of item' });
+  await expect(box).toBeFocused();
+  await page.keyboard.type('nap');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => [...(window.stage0.session!.game as unknown as { called: Map<string, string> }).called.values()])).toEqual(['nap']);
+  await expect(page.getByRole('dialog', { name: 'Bag' })).toContainText('called nap');
+  expect(errors).toEqual([]);
+});
+
+test('a blow plays on the map, and the Journal explains halos', async ({ page }) => {
+  const errors = await openGame(page, 4127);
+  const next = await openNeighbour(page);
+  // A jackal on the open square next to the prospector, then a step into it attacks.
+  const direction = await page.evaluate(({ x, y }) => {
+    const g = window.stage0.session!.game as unknown as { prospector: { pos: { x: number; y: number } }; spawn(kind: string, at: { x: number; y: number }, group: number, awake: boolean): unknown; newGroup(): number; updateSight(): void };
+    g.spawn('jackal', { x, y }, g.newGroup(), true);
+    g.updateSight();
+    const p = g.prospector.pos;
+    return ({ '1,0': 'east', '-1,0': 'west', '0,1': 'south', '0,-1': 'north' } as Record<string, string>)[`${x - p.x},${y - p.y}`]!;
+  }, next);
+  await page.evaluate((d) => window.stage0.command(`move ${d}`), direction);
+  // A blow shows at least the attacker's lunge; a hit adds a word, and a miss shows none.
+  await expect(page.locator('#floats .float-lunge, #floats .float-word').first()).toBeAttached();
+  await expect(page.locator('#floats')).toHaveAttribute('aria-hidden', 'true');
+  await page.keyboard.press('Shift+J');
+  await expect(page.getByRole('dialog', { name: 'Journal' })).toContainText('HALOS');
+  await page.keyboard.press('Escape');
+  expect(errors).toEqual([]);
+});
+
+test('the 3D view draws the run, takes taps, plays blows on the board, and switches back to classic', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('prospector.stage0.options', JSON.stringify({ map: '3d' })));
+  const errors = await openGame(page, 4127);
+  await expect(page.locator('#map3d')).toBeAttached();
+  // A tap on the board walks, the same as on the classic map.
+  const next = await openNeighbour(page);
+  await tapSquare(page, next);
+  await expect.poll(() => where(page)).toEqual(next);
+  // A blow lunges the figure on the board itself, so no floating badge is needed.
+  const back = await page.evaluate(() => {
+    const g = window.stage0.session!.game as unknown as { prospector: { pos: { x: number; y: number } }; level: { square(at: { x: number; y: number }): string }; spawn(kind: string, at: { x: number; y: number }, group: number, awake: boolean): unknown; newGroup(): number; updateSight(): void };
+    const p = g.prospector.pos;
+    for (const [dx, dy, d] of [[1, 0, 'east'], [-1, 0, 'west'], [0, 1, 'south'], [0, -1, 'north']] as const) {
+      const at = { x: p.x + dx, y: p.y + dy };
+      if (g.level.square(at) !== 'floor') continue;
+      g.spawn('jackal', at, g.newGroup(), true);
+      g.updateSight();
+      return d;
+    }
+    throw new Error('No open floor next to the prospector');
+  });
+  await page.evaluate((d) => window.stage0.command(`move ${d}`), back);
+  await page.waitForTimeout(300);
+  await expect(page.locator('#floats .float-lunge')).toHaveCount(0);
+  // Options switches back to the classic map, and the 3D board goes.
+  await page.locator('#actions [data-key="menu"]').click();
+  await page.getByRole('menu').getByRole('menuitem', { name: 'Options' }).click();
+  const options = page.getByRole('dialog', { name: 'Options' });
+  await options.locator('.row', { hasText: 'MAP' }).getByRole('button', { name: 'classic' }).click();
+  await expect(page.locator('#map3d')).toHaveCount(0);
+  await options.locator('.row', { hasText: 'MONSTERS' }).getByRole('button', { name: 'letters' }).click();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('prospector.stage0.options') ?? '{}'))).toMatchObject({ map: 'classic', monsters: 'letters' });
   expect(errors).toEqual([]);
 });

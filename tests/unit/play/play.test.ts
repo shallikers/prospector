@@ -120,6 +120,18 @@ describe('messages', () => {
     }, unseen: false, ranged: false }]);
     expect(lines[0]).toMatch(/^Something hits you\./);
   });
+
+  it('says when a digger in sight starts digging, and nothing for one out of sight', () => {
+    const g = testGame(1, undefined, { noLateArrivals: true });
+    const seen = g.spawn('gnome', { x: 6, y: 2 }, g.newGroup(), true);
+    const unseen = g.spawn('gnome', { x: 13, y: 8 }, g.newGroup(), true);
+    g.updateSight();
+    const lines = new MessageWriter(g).describe([
+      { kind: 'digging', who: seen.id, at: { x: 6, y: 1 } },
+      { kind: 'digging', who: unseen.id, at: { x: 13, y: 7 } },
+    ]);
+    expect(lines).toEqual(['The gnome starts digging.']);
+  });
 });
 
 describe('screens', () => {

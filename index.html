@@ -14,18 +14,21 @@
           <div id="score" class="frame-letters"></div>
           <div id="depth" class="frame-letters"></div>
           <div id="map-foot"></div>
+          <div id="conditions" aria-live="polite"></div>
           <div id="hover-line" aria-live="off"></div>
           <div id="prompt" hidden></div>
         </div>
       </main>
       <section id="console" aria-label="Console">
-        <div id="status" class="plate"></div>
+        <button type="button" id="status" class="plate" title="Open the character"></button>
         <div id="log" class="plate" aria-live="polite"><ol id="messages"></ol></div>
         <div id="actions" class="plate keys"></div>
         <div id="pad" class="plate keys"></div>
       </section>
       <div id="start" class="screen" hidden></div>
+      <div id="floats" aria-hidden="true"></div>
       <div id="layer" hidden></div>
+      <div id="card" role="status" aria-live="polite"></div>
     </div>
     <script type="module" src="/src/stage0/main.ts"></script>
   </body>
