@@ -1,3 +1,9 @@
+# Prospector 0.5.1
+
+- Date: 2026-12-21. Prospector Classic fix for the itch.io page.
+- What changed since 0.5.0: in a narrow console panel (itch.io's 960 by 640 box, a phone held sideways) the HP, LV and XP strip runs onto a second line instead of cutting off its end. Wide windows and phones held upright are unchanged.
+- Checks: type check, unit tests, browser tests, and the strip measured at seven window sizes with start-of-game and late-game numbers: nothing cut off.
+
 # Prospector 0.5.0
 
 - Date: 2026-12-21. Approved by Steve as Prospector Classic, for the Prospector Classic cabinet and itch.io.

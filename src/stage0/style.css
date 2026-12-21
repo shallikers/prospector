@@ -122,8 +122,13 @@ button { font: inherit; color: inherit; }
   min-height: 0;
 }
 
-#status { font-weight: 700; letter-spacing: 0.14em; font-size: 0.82rem; display: flex; flex-direction: column; justify-content: center; cursor: pointer; text-align: left; color: var(--text); width: 100%; touch-action: manipulation; }
+#status { container-type: inline-size; font-weight: 700; letter-spacing: 0.14em; font-size: 0.82rem; display: flex; flex-direction: column; justify-content: center; cursor: pointer; text-align: left; color: var(--text); width: 100%; touch-action: manipulation; }
 #status .row { display: flex; gap: 0.75rem; align-items: center; white-space: nowrap; min-width: 0; }
+/* In a narrow panel (a small embed, a phone held sideways) the strip runs onto a second line rather than cut off its end. */
+@container (max-width: 22rem) {
+  #status .row { flex-wrap: wrap; gap: 0.3rem 0.6rem; letter-spacing: 0.08em; }
+  #status .bar { min-width: 2rem; }
+}
 #status .new { flex: none; margin-left: auto; }
 #status:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 #status.news { border-color: var(--gold-lo); }
